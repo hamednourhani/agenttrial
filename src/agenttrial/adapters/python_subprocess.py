@@ -44,6 +44,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
+sys.dont_write_bytecode = True
+
 payload_path = Path(sys.argv[1])
 result_path = Path(sys.argv[2])
 payload = json.loads(payload_path.read_text(encoding="utf-8"))
@@ -527,6 +529,7 @@ class PythonSubprocessGate:
                     [
                         sys.executable,
                         "-I",
+                        "-B",
                         "-c",
                         _GATE_CHILD_SCRIPT,
                         str(payload_path),
