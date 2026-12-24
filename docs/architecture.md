@@ -183,7 +183,7 @@ agenttrial/
 │   ├── contracts/              # Parametrized contract tests + contract_surface.json
 │   ├── schemas/                # Schema validation, schema_hashes.json, doc/anchor/hygiene tests
 │   └── integration/            # 100%-stub engine, snapshot, resume, fork, fault & CLI tests
-├── .claude/skills/suite-design/ # Vendor-agnostic suite-design skill (draft; verified in Step 9)
+├── .claude/skills/suite-design/ # Vendor-agnostic suite-design skill (verified in Step 9)
 └── docs/
     ├── GLOSSARY.md
     ├── architecture.md         # This file
