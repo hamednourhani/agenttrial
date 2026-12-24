@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agenttrial.dev/schemas/suite/v1.schema.json",
+  "title": "agenttrial suite manifest (v1)",
+  "description": "Language-agnostic, treatment-neutral Suite Pack manifest.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "suite_id",
+    "title",
+    "tasks",
+    "smoke_check",
+    "gate"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "suite_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "standing_brief": {
+      "type": ["string", "null"]
+    },
+    "tasks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dir", "order"],
+      "properties": {
+        "dir": {
+          "type": "string",
+          "minLength": 1
+        },
+        "order": {
+          "const": "natural"
+        }
+      }
+    },
+    "smoke_check": {
+      "$ref": "#/$defs/adapter_config"
+    },
+    "gate": {
+      "$ref": "#/$defs/adapter_config"
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/adapter_config"
+      }
+    }
+  },
+  "$defs": {
+    "adapter_config": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": true,
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

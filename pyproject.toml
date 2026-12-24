@@ -1,0 +1,94 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agenttrial"
+version = "0.1.0"
+description = "Controlled, reproducible, longitudinal A/B experiment runner for AI coding setups."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.27",
+    "jsonschema>=4.23",
+    "radon>=6.0",
+]
+
+[project.scripts]
+agenttrial = "agenttrial.cli:main"
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.1",
+    "pyright>=1.1.390",
+    "pytest>=8.0",
+    "ruff>=0.8",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agenttrial"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "T20", "BLE001", "S110", "S112", "TRY", "PGH"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/agenttrial/cli.py" = ["T20"]
+
+[tool.pyright]
+pythonVersion = "3.11"
+typeCheckingMode = "standard"
+include = ["src", "tests"]
+venvPath = "."
+venv = ".venv"
+
+[tool.importlinter]
+root_package = "agenttrial"
+
+[[tool.importlinter.contracts]]
+name = "Contracts is a leaf layer"
+type = "forbidden"
+source_modules = ["agenttrial.contracts"]
+forbidden_modules = [
+    "agenttrial.core",
+    "agenttrial.adapters",
+    "agenttrial.report",
+    "agenttrial.cli",
+]
+
+[[tool.importlinter.contracts]]
+name = "Core only depends on contracts"
+type = "forbidden"
+source_modules = ["agenttrial.core"]
+forbidden_modules = [
+    "agenttrial.adapters",
+    "agenttrial.report",
+    "agenttrial.cli",
+]
+
+[[tool.importlinter.contracts]]
+name = "Adapters do not depend on core, report, or cli"
+type = "forbidden"
+source_modules = ["agenttrial.adapters"]
+forbidden_modules = [
+    "agenttrial.core",
+    "agenttrial.report",
+    "agenttrial.cli",
+]
+
+[[tool.importlinter.contracts]]
+name = "Report does not depend on adapters or cli"
+type = "forbidden"
+source_modules = ["agenttrial.report"]
+forbidden_modules = [
+    "agenttrial.adapters",
+    "agenttrial.cli",
+]
