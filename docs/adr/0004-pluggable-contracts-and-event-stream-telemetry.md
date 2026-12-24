@@ -4,18 +4,19 @@
 - **Date:** 2026-12-24
 
 ## Context
-Adding new coding agents (e.g., Claude Code, Codex), languages, or metric collectors should never require rewriting the core orchestration loop. At the same time, building speculative multi-language runtimes or complex dynamic plugin loaders before Phase 1 validation wastes effort and weakens mental ownership. On the telemetry side, flat 1-row-per-task logs lose per-iteration detail, while ad-hoc unstructured logs break deterministic reporting.
+Adding new coding agents, languages, or metric collectors should never require rewriting the core orchestration loop. At the same time, running untrusted agent-generated code inside the runner process breaks timeouts, `sys.modules` isolation, and API-key secrecy. On the telemetry side, flat 1-row-per-task logs lose per-iteration detail (needed for MTTR and blast radius), while ad-hoc unstructured logs break deterministic reporting.
 
 ## Decision
-1. **Five typed `Protocol` contracts:** `Workspace`, `Agent`, `SmokeCheck`, `Gate`, and `Metrics` communicate strictly via frozen Request/Result dataclasses. Phase 1 ships **one concrete adapter per seam** and proves extensibility with shared parametrized contract tests (real + stub adapters) plus a 100%-stub engine integration test.
-2. **Explicit in-process `AdapterRegistry` (Option A):** Map `(contract_kind, type_name) -> factory` explicitly in Phase 1; defer `importlib.metadata` entry-point plugin discovery (Option B) until third-party plugins are needed.
-3. **Optional, layered metrics:** `Metrics` is always optional and non-gating. Every `Agent` emits universal core `ExecutionTelemetry` plus optional namespaced `extensions` (e.g., `{"claude": {...}}`). Workspace metrics default to `baseline_git` when unspecified and allow user-selected collectors (e.g., `python_ast`).
-4. **Event-stream `run-log.jsonl` (Option B):** Emit typed, schema-validated events (`task_started`, `iteration_finished`, `task_finished`, `experiment_note`). Keep built-in `agenttrial report` minimal and deterministic (filtering `task_finished` only), leaving deep root-cause narrative analysis to humans and AI agents reading the full stream.
-5. **Hard path-sanitization constraint:** Never persist workstation absolute paths in provenance, treatments, logs, or generated reports.
+1. **Five typed `Protocol` contracts:** `Workspace`, `Agent`, `SmokeCheck`, `Gate`, and `Metrics` communicate strictly via frozen Request/Result/Failure dataclasses. Phase 1 ships the concrete adapters listed in [../reference/contracts.md](../reference/contracts.md) and proves extensibility with shared parametrized contract tests (real + stub adapters) plus a 100%-stub engine integration test.
+2. **Subprocess isolation for smoke and gate:** Both `python_callable` and `python_subprocess` execute agent-written code in a fresh child Python subprocess with a hard timeout and an allow-listed environment (never provider API keys). Optional `hooks.py` runs inside the gate child process.
+3. **Explicit in-process `AdapterRegistry`:** Map `(contract_kind, type_name)` to `(factory, config_type, config_schema)` explicitly in Phase 1; defer `importlib.metadata` entry-point plugin discovery until third-party plugins are needed.
+4. **Optional, layered metrics:** `Metrics` is always optional and non-gating. Every `Agent` emits universal normalized `ExecutionTelemetry` (`input_tokens` including `cached_tokens`, `reasoning_tokens`, `served_model`, `cost_usd` or `None`) plus optional namespaced `extensions`. Workspace metrics always include `baseline_git` and support `python_ast` in Phase 1.
+5. **Event-stream `run-log.jsonl`:** Emit typed, schema-validated events (`task_started`, `iteration_finished`, `task_finished`, `experiment_note`). `agenttrial report` prints a concise per-arm/per-task summary (no averaging, no pre-judged labels) and atomically writes `REPORT.md`, leaving any human `README.md` untouched.
+6. **Hard path-sanitization constraint:** `PathScrubber` inside `EventLogger` and `FeedbackFormatter` scrubs workstation paths, `$HOME`, and temp roots from every string (including tracebacks) before persisting.
 
 ## Consequences & Trade-Offs
-- **Pros:** Core stays small and fully understandable while remaining cleanly extendable; deterministic reports stay simple while zero per-iteration signal is lost; cross-agent comparisons always share a common core.
+- **Pros:** Core stays small, safe, and extendable; deterministic reports stay honest while preserving full MTTR and blast-radius data; cross-agent comparisons share one normalized core.
 - **Cons:** Event-stream logs are larger than 1-line-per-task summaries (still compact JSONL text).
 
 ## Revisit When
-When integrating external agent CLIs (Phase 2), consider introducing cohesive **Agent Bundles/Profiles** grouping an `Agent` adapter with its native telemetry parser and optional metric collectors while preserving per-component overrides.
+When integrating external CLI coding agents (Phase 2), evaluate cohesive Agent Bundles/Profiles grouping an `Agent` adapter with its native telemetry parser and optional metric collectors while preserving per-component overrides.

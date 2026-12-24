@@ -1,6 +1,6 @@
 # Architecture Decision Records (ADRs)
 
-Short, permanent records of key architectural decisions made for `agenttrial` — capturing **context, decision, and trade-offs** so future contributors and AI agents understand *why* boundaries exist before proposing changes.
+Short, permanent records of key architectural decisions for `agenttrial` - capturing **context, decision, and trade-offs** so contributors and AI agents understand why boundaries exist before proposing changes.
 
 ## Index
 
@@ -11,7 +11,13 @@ Short, permanent records of key architectural decisions made for `agenttrial` �
 | [0003](0003-snapshot-first-experiments-and-treatment-neutral-suites.md) | Snapshot-First Experiments & Treatment-Neutral Suites | Accepted |
 | [0004](0004-pluggable-contracts-and-event-stream-telemetry.md) | Pluggable Contracts & Event-Stream Telemetry | Accepted |
 
-## Rules for Adding a New ADR
+## When to Write a New ADR
+Write an append-only ADR **before** changing:
+- Any `Protocol` signature or core contract invariant
+- Any schema major version
+- Any core principle in [AGENTS.md](../../AGENTS.md)
+
+## Rules
 1. Number sequentially (`0005-...md`).
-2. Keep each ADR under ~1 page: **Context**, **Decision**, **Consequences / Trade-Offs**, and **Revisit When**.
-3. Never rewrite an accepted ADR's core decision — add a new ADR that supersedes it and update the index status.
+2. Keep each ADR under ~1 page: **Context**, **Decision**, **Consequences & Trade-Offs**, and **Revisit When**.
+3. ADRs are append-only: never rewrite an accepted decision; add a new ADR that supersedes it and update the index status.
