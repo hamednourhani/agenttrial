@@ -1,5 +1,6 @@
 """Concrete Phase 1 adapter implementations and scripted stub agent."""
 
+from agenttrial.adapters.baseline_git import BASELINE_GIT_CONFIG_SCHEMA, BaselineGitMetrics
 from agenttrial.adapters.direct_api import (
     DEFAULT_TIMEOUT_SECONDS,
     MAX_RETRIES,
@@ -15,6 +16,7 @@ from agenttrial.adapters.direct_api import (
     normalize_base_url,
 )
 from agenttrial.adapters.local_git import LocalGitWorkspace
+from agenttrial.adapters.python_ast import PYTHON_AST_CONFIG_SCHEMA, PythonAstMetrics
 from agenttrial.adapters.python_callable import (
     PYTHON_CALLABLE_CONFIG_SCHEMA,
     PythonCallableSmokeCheck,
@@ -31,14 +33,18 @@ from agenttrial.adapters.stub_agent import (
 )
 
 __all__ = [
+    "BASELINE_GIT_CONFIG_SCHEMA",
     "DEFAULT_TIMEOUT_SECONDS",
     "MAX_RETRIES",
     "PROMPT_TEMPLATE_VERSION",
+    "PYTHON_AST_CONFIG_SCHEMA",
     "PYTHON_CALLABLE_CONFIG_SCHEMA",
     "PYTHON_SUBPROCESS_CONFIG_SCHEMA",
     "TOOL_SET_VERSION",
+    "BaselineGitMetrics",
     "DirectApiAgent",
     "LocalGitWorkspace",
+    "PythonAstMetrics",
     "PythonCallableSmokeCheck",
     "PythonSubprocessGate",
     "StubAgent",
