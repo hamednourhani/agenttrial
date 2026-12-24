@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -136,6 +138,7 @@ class RunConfig:
     workspace_adapter: str = "local_git"
     console_level: int = logging.INFO
     console_stream: Any = None
+    heartbeat_seconds: float = 30.0
 
 
 @dataclass(frozen=True)
@@ -852,7 +855,27 @@ class ExperimentEngine:
                         step_cap=config.limits.step_cap,
                         session_mode=treatment.session_mode,
                     )
-                    agent_res = agent.run_turn(req)
+                    stop_hb = threading.Event()
+                    hb_start = time.monotonic()
+
+                    def _heartbeat(
+                        _stop: threading.Event = stop_hb,
+                        _start: float = hb_start,
+                    ) -> None:
+                        while not _stop.wait(config.heartbeat_seconds):
+                            elapsed = int(time.monotonic() - _start)
+                            logger.info("agent turn %ds elapsed", elapsed)
+
+                    hb_thread: threading.Thread | None = None
+                    if config.heartbeat_seconds > 0:
+                        hb_thread = threading.Thread(target=_heartbeat, daemon=True)
+                        hb_thread.start()
+                    try:
+                        agent_res = agent.run_turn(req)
+                    finally:
+                        stop_hb.set()
+                        if hb_thread is not None:
+                            hb_thread.join(timeout=1.0)
                     telemetry = agent_res.telemetry
                     agent_stop: AgentStopReason = agent_res.stop_reason
                     turn_error = agent_res.error
