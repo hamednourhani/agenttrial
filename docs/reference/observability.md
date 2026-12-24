@@ -29,7 +29,8 @@
 ```text
 12:00:00 INFO  my-trial guided/run-01 start: 37 tasks, 11 passed, resuming task_12 a2 (limits_changed: max_task_tokens 8000000 -> 16000000)
 12:03:10 WARN  my-trial guided/run-01 task_12 a2 i1 provider retry 1/3: HTTP 429 (backoff 1.2s)
-12:03:40 INFO  my-trial guided/run-01 task_12 a2 i1 gate FAIL 41/44, class=regression, failed: task_03:credit_shared (+2 more)
+12:03:25 WARN  my-trial guided/run-01 task_12 a2 i1 smoke FAIL (boot_syntax) -> retrying 1/3
+12:03:40 INFO  my-trial guided/run-01 task_12 a2 i1 gate FAIL 41/44, class=regression, failed: task_03:credit_shared (+2 more) -> retrying iter 2/5
 12:09:55 ERROR my-trial guided/run-01 task_12 a2 i3 provider error HTTP 503 after 3 retries -> infra_error (exit 7). Resume: agenttrial run --experiment-id my-trial --arm guided
 ```
 
