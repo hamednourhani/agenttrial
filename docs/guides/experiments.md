@@ -54,15 +54,15 @@ agenttrial run \
 ```
 
 Notes:
-- `--context` is **repeatable**. Files enter the system prompt in exact CLI order (folders expand in sorted relative path order, skipping dot-dirs).
-- `--session-mode` defaults to `cold_per_task` (fresh session per `(task_id, attempt)`, continuous across iterations within it).
-- `--tasks task_01..task_10` runs tasks in slices.
+- `--context` is **repeatable**. Files enter the system prompt in exact CLI order (folders expand in sorted relative path order, skipping dot-dirs and recording them in `context_skipped`).
+- Phase 1 uses `cold_per_task` sessions (fresh session per `(task_id, attempt)`, continuous across iterations within it).
+- `--tasks task_01..task_10` runs tasks in slices. Use `-v` for verbose stderr progress or check `.logs/<arm>/<run_id>.log` for DEBUG diagnostics.
 
 ---
 
 ## 3. Resuming After a Stall (With Raised Limits)
 
-If `task_12` stalls at the token cap (exit `6`), the arm stops cleanly without running `task_13` on broken code. You do **not** re-type treatment flags or `--context` files - `agenttrial` loads the frozen treatment directly from `treatments/guided/treatment.json`:
+If `task_12` stalls at the token cap (exit `6`), the arm stops cleanly without running `task_13` on broken code. **Omit all treatment flags** on resume (passing any treatment flag exits `2` with `E_TREATMENT_FROZEN`) - `agenttrial` loads the frozen treatment directly from `treatments/guided/treatment.json`:
 
 ```bash
 agenttrial run \

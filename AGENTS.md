@@ -1,64 +1,50 @@
 # Agent and Contributor Instructions (`agenttrial`)
 
-`CLAUDE.md` is a symlink to this file. Keep every change aligned with these rules and the routing table below.
+This file is for **developing `agenttrial`**. If you are **using `agenttrial`** (running experiments, authoring suites, analyzing runs), read [docs/agents/using-agenttrial.md](docs/agents/using-agenttrial.md) instead. (`CLAUDE.md` is a symlink to this file.)
 
-## Toolchain & Commands
+## Toolchain & Pre-Release Status
 
-Python `>= 3.11`, managed with `uv`:
-- `uv sync` - install dependencies
-- `uv run pytest` - run unit, contract, schema, and integration tests
-- `uv run ruff check` - lint and style check
-- `uv run pyright` - strict static type check
-- `uv run agenttrial validate examples/minimal-v1` - validate bundled toy fixture
+Python `>= 3.11`, managed with `uv`: `uv sync` · `scripts/check.sh` (single DoD gate) · `uv run agenttrial validate examples/minimal-v1`.
+**Draft policy:** Until Step 8 passes and one real experiment is archived, `v1` schemas and `contracts/*.py` are **draft** (breaking tweaks allowed with an ADR note and updated snapshot files, no v2 upcaster). After Step 8, `v1` freezes.
 
 ## Core Principles
 
-1. **Black-box gating only:** Gate experiments strictly on cumulative external behavior ([ADR-0001](docs/adr/0001-pure-runner-and-separate-suites.md)). *(This concerns experiment gating; repository pytest contract, schema, and integration tests are required.)*
-2. **Extensibility first:** Keep `src/agenttrial/core/` small and decoupled behind typed `Protocol` contracts, canonical dataclasses, and JSON Schemas ([ADR-0004](docs/adr/0004-pluggable-contracts-and-event-stream-telemetry.md)).
-3. **Contract-tested Phase 1:** Ship the exact Phase 1 adapter set below and contract-test every boundary against both real and stub adapters ([ADR-0004](docs/adr/0004-pluggable-contracts-and-event-stream-telemetry.md)).
-4. **Pure runner repository:** Keep `agenttrial` free of real experiment suites; hold only the engine, schemas, tests, docs, and `examples/minimal-v1/` ([ADR-0001](docs/adr/0001-pure-runner-and-separate-suites.md)).
-5. **Treatment-neutral suites:** Keep all treatments (`--context`, model, agent, caps) outside `suite.json` and snapshot them under `treatments/<arm>/` ([ADR-0003](docs/adr/0003-snapshot-first-experiments-and-treatment-neutral-suites.md)).
-6. **Schema-first with upcasting:** Validate every external input and output against `schemas/<kind>/vN.schema.json` and consume typed dataclasses only ([ADR-0002](docs/adr/0002-versioned-schemas-and-in-memory-upcaster.md)).
-7. **Snapshot-first execution:** Freeze runtime suite files once into `snapshot/` on experiment creation and execute every arm exclusively from that snapshot ([ADR-0003](docs/adr/0003-snapshot-first-experiments-and-treatment-neutral-suites.md)).
-8. **Zero local paths in outputs:** Scrub workstation paths, `$HOME`, and temp roots from every persisted artifact; never write local paths or secrets ([docs/reference/schemas.md](docs/reference/schemas.md)).
-9. **Honest, unjudged reporting:** Record nulls, negatives, stalls, infra errors, and limit changes verbatim with zero pre-judged labels or cross-run averaging ([ADR-0004](docs/adr/0004-pluggable-contracts-and-event-stream-telemetry.md)).
+1. **Black-box gating only:** Gate experiments strictly on cumulative external behavior ([ADR-0001](docs/adr/0001-pure-runner-and-separate-suites.md)). *(Repo pytest contract/schema/integration tests are required.)*
+2. **Extensibility first:** Keep `src/agenttrial/core/` small behind typed `Protocol` contracts, dataclasses, and JSON Schemas ([ADR-0004](docs/adr/0004-pluggable-contracts-and-event-stream-telemetry.md)).
+3. **Contract-tested Phase 1:** Ship the exact Phase 1 adapter set and contract-test every boundary against real and stub adapters ([ADR-0004](docs/adr/0004-pluggable-contracts-and-event-stream-telemetry.md)).
+4. **Pure runner repo:** Hold only the engine, schemas, tests, docs, and `examples/minimal-v1/` ([ADR-0001](docs/adr/0001-pure-runner-and-separate-suites.md)).
+5. **Treatment-neutral suites:** Keep all treatments outside `suite.json`; snapshot under `treatments/<arm>/` ([ADR-0003](docs/adr/0003-snapshot-first-experiments-and-treatment-neutral-suites.md)).
+6. **Schema-first:** Validate every external input/output against `schemas/<kind>/vN.schema.json`; consume typed dataclasses only ([ADR-0002](docs/adr/0002-versioned-schemas-and-in-memory-upcaster.md)).
+7. **Snapshot-first:** Freeze runtime suite files once into `snapshot/`; run every arm exclusively from it ([ADR-0003](docs/adr/0003-snapshot-first-experiments-and-treatment-neutral-suites.md)).
+8. **Zero local paths in outputs:** Scrub workstation paths, `$HOME`, and temp roots from every written file via `PathScrubber` ([docs/reference/schemas.md](docs/reference/schemas.md)).
+9. **Honest, unjudged reporting:** Record nulls, negatives, stalls, infra errors, and notes verbatim with no averaging ([ADR-0004](docs/adr/0004-pluggable-contracts-and-event-stream-telemetry.md)).
+10. **No silent degradation:** Every caught error maps to a typed outcome and a logged warning or error ([ADR-0006](docs/adr/0006-operator-observability-and-no-silent-degradation.md)).
 
-## Layer & Dependency Rules
+## Working Agreement
 
-- `src/agenttrial/contracts/` depends on Python stdlib only.
-- `src/agenttrial/core/` imports `contracts/` and registry/schema utilities; resolve adapters exclusively via `AdapterRegistry`.
-- `src/agenttrial/adapters/` implements `contracts/`; adapters stay independent of one another.
-- `src/agenttrial/report/` reads `run-log.jsonl`, `provenance.json`, and `treatments/<arm>/treatment.json`; keep it independent of live workspaces.
-- `src/agenttrial/` contains zero domain-specific identifiers or suite names.
+- Work **one** `docs/phases/phase1-plan.md` step per PR; write the contract/schema test first.
+- **Stop and ask** before expanding Phase 1 scope (adapters: `local_git`, `direct_api`, `python_callable`, `python_subprocess`, `baseline_git`, `python_ast`, `stub`; CLI: `validate`, `inspect`, `adapters`, `schemas`, `run`, `status`, `report`, `guide`).
+- When a check fails, fix the code. Editing checks/snapshots or adding `noqa`, `type: ignore`, `skip`, or `xfail` requires PR justification (and an ADR for snapshot files).
+- **Precedence on conflict:** accepted ADR -> `docs/reference/` -> `docs/adapters/` -> `docs/guides/`.
+- Stdlib `logging` only; no `print` outside CLI output (`ruff` `T20`); no swallowed exceptions (`BLE001`, `S110`, `S112`, `TRY`).
 
-## Phase 1 Scope (Stop and Ask Before Expanding)
+## Enforcement & Definition of Done
 
-- **Adapters (6 concrete + scripted `stub` agent):** `local_git`, `direct_api`, `python_callable`, `python_subprocess`, `baseline_git`, `python_ast`, plus `stub` (details: [docs/reference/contracts.md](docs/reference/contracts.md)).
-- **CLI commands (7):** `validate`, `inspect`, `adapters`, `schemas`, `run` (incl. `--tasks`, `--fork-from`), `status`, `report`.
-- Deferred items live in [docs/roadmap.md](docs/roadmap.md).
+Run **`scripts/check.sh`** (must exit `0`; docs-only PRs run doc/hygiene checks):
+- Tests, lint, types: `pytest`, `ruff check`, `pyright`.
+- Architecture: `import-linter` (`core` -> `contracts` only; adapters independent; `report` off workspaces), stdlib-only `contracts/` AST check, vendor/domain denylist, dependency allow-list.
+- Drift guards: `contract_surface.json` & `schema_hashes.json` snapshots, registry completeness, tagged JSON examples validate, doc `agenttrial` bash commands parse cleanly, relative links & `#anchor` slugs resolve.
+- Hygiene: zero long dashes (ASCII `-` only), zero real local paths/secrets, zero generated artifacts tracked.
 
 ## Doc Routing Table
 
-Open only the doc matching the area you are touching:
-
 | Task Trigger | Read First |
 | --- | --- |
-| Editing `src/agenttrial/contracts/` or dataclasses | [docs/reference/contracts.md](docs/reference/contracts.md) |
-| Adding or editing JSON Schemas or upcasters | [docs/reference/schemas.md](docs/reference/schemas.md) |
-| Adding or changing CLI commands, flags, or exit codes | [docs/reference/cli.md](docs/reference/cli.md) |
+| Editing `src/agenttrial/contracts/` or factories | [docs/reference/contracts.md](docs/reference/contracts.md) |
+| Adding or editing JSON Schemas or `PathScrubber` | [docs/reference/schemas.md](docs/reference/schemas.md) |
+| Adding or changing CLI commands, flags, `--json`, or exit codes | [docs/reference/cli.md](docs/reference/cli.md) |
+| Changing logging, console output, `.logs/`, or `status` states | [docs/reference/observability.md](docs/reference/observability.md) |
 | Implementing or changing a Phase 1 adapter | `docs/adapters/<name>.md` |
-| Changing orchestration loop, resume, locking, or layout | [docs/architecture.md](docs/architecture.md) |
-| Checking terminology (arm, run, iteration, attempt, etc.) | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
-| Planning next Phase 1 step | [docs/phases/phase1-plan.md](docs/phases/phase1-plan.md) |
-| Proposing to change a `Protocol`, schema major version, or principle | [docs/adr/README.md](docs/adr/README.md) (write an append-only ADR first) |
-
-## End-of-Iteration Checks (Definition of Done)
-
-Docs-only PRs must pass checks **5-7**; code PRs must pass **all** checks:
-1. `uv run pytest` passes (including `tests/contracts/`, `tests/schemas/`, no-local-paths, traceback-scrub, and zero-domain-leak tests).
-2. `uv run ruff check` and `uv run pyright` pass cleanly.
-3. `uv run agenttrial validate examples/minimal-v1` exits `0`.
-4. Tagged JSON examples in `docs/` validate against `schemas/` and doc/code cross-references match.
-5. Zero long dashes (Unicode em-dash or en-dash) in any tracked code or documentation file - use ASCII `-` only.
-6. Zero developer/agent local machine paths, secrets, API keys, or generated workspace/bytecode artifacts tracked in git.
-7. All relative Markdown links and `#anchor` fragments resolve cleanly.
+| Changing loop, resume, fork, locking, threat model, or layout | [docs/architecture.md](docs/architecture.md) |
+| Checking terminology or next Phase 1 step | [docs/GLOSSARY.md](docs/GLOSSARY.md) · [docs/phases/phase1-plan.md](docs/phases/phase1-plan.md) |
+| Changing a `Protocol`, schema major version, or principle | [docs/adr/README.md](docs/adr/README.md) (append-only ADR first) |

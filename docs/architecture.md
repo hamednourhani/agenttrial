@@ -25,7 +25,7 @@ What `agenttrial` is not:
 | **2. Pluggable Contracts** | Orchestration loop from concrete `Workspace`, `Agent`, `SmokeCheck`, `Gate`, and `Metrics` adapters. | [reference/contracts.md](reference/contracts.md) · [ADR-0004](adr/0004-pluggable-contracts-and-event-stream-telemetry.md) |
 | **3. Local Resolution & Snapshot-First** | Live external suites from active experiments; supports N arms x K runs and resume/fork by ID. | §5 below · [ADR-0003](adr/0003-snapshot-first-experiments-and-treatment-neutral-suites.md) |
 | **4. Provenance & Event-Stream Telemetry** | Suite vs runner identity; minimal deterministic reports vs deep analysis; `--context` snapshots; path scrubbing. | [reference/schemas.md](reference/schemas.md) · [ADR-0004](adr/0004-pluggable-contracts-and-event-stream-telemetry.md) |
-| **5. CLI, `--json` Surface & Living Docs** | Running from any directory with machine-readable outputs for humans and agent skills. | [reference/cli.md](reference/cli.md) |
+| **5. CLI, `--json` & Observability** | Running from any directory with machine-readable outputs and live operator visibility. | [reference/cli.md](reference/cli.md) · [reference/observability.md](reference/observability.md) |
 
 ---
 
@@ -86,7 +86,7 @@ This is the single canonical home for the experiment output layout:
 
 ```text
 <runs_root>/<experiment_id>/        # Default <runs_root> = ./agenttrial_runs
-├── .gitignore                      # Auto-created on create: ignores .workspaces/ and .locks/
+├── .gitignore                      # Auto-created on create: ignores .workspaces/, .locks/, and .logs/
 ├── snapshot/                       # Frozen suite copy (atomic rename; provenance.json written last)
 │   ├── suite.json
 │   ├── standing_brief.md           # Present if declared by suite.json
@@ -100,8 +100,12 @@ This is the single canonical home for the experiment output layout:
 │   └── guided/
 │       ├── treatment.json
 │       └── context/                # Ordered copies from repeatable --context (preserves relative subpaths)
-├── .locks/                         # Local (.gitignored) per-(arm, run_id) flock files
-│   └── <arm>/<run_id>.lock
+├── .locks/                         # Local (.gitignored) per-(arm, run_id) flock + live state file
+│   └── <arm>/
+│       ├── <run_id>.lock
+│       └── <run_id>.state.json     # Atomic stage/PID/heartbeat metadata (no paths)
+├── .logs/                          # Local (.gitignored) always-DEBUG operator logs (never read by report)
+│   └── <arm>/<run_id>.log
 ├── .workspaces/                    # Local (.gitignored) isolated git repos per <arm>/<run_id>
 ├── code/                           # Clean exported final code (no .git/bytecode)
 │   ├── unguided/run-01/
@@ -124,7 +128,7 @@ See [ADR-0005](adr/0005-session-limits-resume-and-fork-semantics.md) and [refere
 1. `agenttrial run` executes selected tasks (`--tasks` range or all remaining) in natural sort order and **stops the arm on the first non-passed task** (engine returns typed outcome; CLI maps stalls to exit `6` and `infra_error` to exit `7`).
 2. Every task-scoped event carries a 1-based `attempt` integer.
 3. On resume of an existing `(arm, run_id)`:
-   - **Load frozen treatment identity directly from `treatments/<arm>/treatment.json`.** Never re-read live `--context` files. If the user passes any treatment flag that differs from the frozen file, exit `5` with a clear diff.
+   - **Load frozen treatment identity directly from `treatments/<arm>/treatment.json`.** Never re-read live `--context` files. Supplying any treatment flag on resume is rejected outright with exit `2` (`E_TREATMENT_FROZEN`).
    - Completed tasks = tasks with a passing `task_finished` event **OR** listed in `forked_from.inherited_task_ids`.
    - Select the first remaining non-completed task.
    - Reset the workspace to `base_commit` recorded on that task's last `task_started` (discarding broken partial edits).
@@ -153,10 +157,12 @@ This is the single canonical home for the `agenttrial` repository layout:
 
 ```text
 agenttrial/
-├── AGENTS.md                   # Always-loaded rules & routing table (CLAUDE.md -> AGENTS.md)
+├── AGENTS.md                   # Contributor rules & enforcement (CLAUDE.md -> AGENTS.md)
 ├── README.md                   # Pitch, offline quickstart, navigation table
+├── llms.txt                    # Index for web-reading AI agents
 ├── LICENSE                     # MIT
-├── pyproject.toml              # uv / [project.scripts] -> agenttrial CLI entrypoint
+├── pyproject.toml              # uv / ruff / import-linter / [project.scripts] -> agenttrial
+├── scripts/check.sh            # Single DoD gate (tests, lint, types, arch & doc checks)
 ├── pricing.json                # Versioned optional pricing table keyed by (host, model)
 ├── schemas/                    # Formal versioned JSON Schemas (5 kinds)
 │   ├── suite/v1.schema.json
@@ -165,7 +171,7 @@ agenttrial/
 │   ├── treatment/v1.schema.json
 │   └── run-log/v1.schema.json
 ├── examples/
-│   └── minimal-v1/             # Toy suite + stub_script.json (CI fixture + offline quickstart)
+│   └── minimal-v1/             # Toy suite + stub_script.json + AGENTS.md template
 ├── src/agenttrial/
 │   ├── cli.py                  # Thin CLI shell (flags, ID validation, --json, exit codes)
 │   ├── core/                   # Engine loop, canonical models, SchemaRegistry, AdapterRegistry,
@@ -174,18 +180,20 @@ agenttrial/
 │   ├── adapters/               # Phase 1 adapters + scripted stub agent + prompt/tool schema assets
 │   └── report/                 # Deterministic CLI + REPORT.md generator
 ├── tests/
-│   ├── contracts/              # Parametrized contract tests (real + stub adapters)
-│   ├── schemas/                # Schema validation, upcaster, doc-example, path-scrub & anchor tests
-│   └── integration/            # 100%-stub engine, snapshot, resume, fork & CLI tests
+│   ├── contracts/              # Parametrized contract tests + contract_surface.json
+│   ├── schemas/                # Schema validation, schema_hashes.json, doc/anchor/hygiene tests
+│   └── integration/            # 100%-stub engine, snapshot, resume, fork, fault & CLI tests
+├── .claude/skills/suite-design/ # Vendor-agnostic suite-design skill (draft; verified in Step 9)
 └── docs/
     ├── GLOSSARY.md
     ├── architecture.md         # This file
     ├── roadmap.md              # Deferred Phase 2+ items only
-    ├── phases/phase1-plan.md   # Ordered Phase 1 implementation steps (Steps 1-8)
-    ├── reference/              # contracts.md, schemas.md, cli.md
+    ├── phases/                 # phase1-plan.md (Steps 1-9) + step-9-suite-design-skill.md build spec
+    ├── agents/                 # User/agent playbooks (using, authoring-suites, analyzing-runs)
+    ├── reference/              # contracts.md, schemas.md, cli.md, observability.md
     ├── guides/                 # suite-authoring.md, experiments.md
     ├── adapters/               # One focused spec page per Phase 1 adapter
-    └── adr/                    # Append-only Architecture Decision Records
+    └── adr/                    # Append-only Architecture Decision Records (0001-0006)
 ```
 
 ### Dependency Direction

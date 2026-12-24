@@ -1,0 +1,25 @@
+# agenttrial
+
+> Controlled, reproducible, longitudinal A/B experiment runner for AI coding setups.
+
+## For Users & Their AI Agents
+- [README.md](README.md) - Overview, offline quickstart, real API example, navigation table
+- [docs/agents/using-agenttrial.md](docs/agents/using-agenttrial.md) - Operator playbook: create, resume, fork, exit codes, troubleshooting
+- [docs/agents/authoring-suites.md](docs/agents/authoring-suites.md) - Suite authoring loop, `handle()` protocol, mutation testing
+- [docs/agents/analyzing-runs.md](docs/agents/analyzing-runs.md) - Reading `run-log.jsonl` and interpreting results honestly
+- [docs/guides/experiments.md](docs/guides/experiments.md) - Step-by-step experiment recipes
+- [docs/guides/suite-authoring.md](docs/guides/suite-authoring.md) - Treatment-neutral Suite Pack rules
+
+## Reference
+- [docs/GLOSSARY.md](docs/GLOSSARY.md) - Exact definitions of all core terms
+- [docs/reference/cli.md](docs/reference/cli.md) - CLI commands, flags, `--json` shapes, exit codes
+- [docs/reference/schemas.md](docs/reference/schemas.md) - All 5 JSON Schemas, examples, `PathScrubber` rules
+- [docs/reference/observability.md](docs/reference/observability.md) - Console, `.logs/`, `.state.json`, no silent degradation
+- [docs/reference/contracts.md](docs/reference/contracts.md) - `Protocol` contracts, factories, scripted `stub` agent
+
+## Architecture & Contributors
+- [AGENTS.md](AGENTS.md) - Contributor rules, enforcement, doc routing table
+- [docs/architecture.md](docs/architecture.md) - Pipeline, lifecycle, threat model, repo layout
+- [docs/phases/phase1-plan.md](docs/phases/phase1-plan.md) - Ordered Phase 1 implementation plan (Steps 1-8)
+- [docs/roadmap.md](docs/roadmap.md) - Deferred Phase 2+ items and non-goals
+- [docs/adr/README.md](docs/adr/README.md) - Architecture Decision Records (ADR-0001 to ADR-0006)

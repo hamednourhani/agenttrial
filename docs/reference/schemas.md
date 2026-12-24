@@ -154,6 +154,7 @@ Single canonical list of **treatment identity** (frozen per arm; cannot change o
   "agent": "direct_api",
   "provider": "openai-compatible",
   "base_url_label": "api.example.com",
+  "base_url_sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
   "api_key_env": "MY_PROVIDER_API_KEY",
   "model": "example-model",
   "temperature": 0.0,
@@ -174,6 +175,7 @@ Single canonical list of **treatment identity** (frozen per arm; cannot change o
       "bytes": 1420
     }
   ],
+  "context_skipped": [],
   "pricing": null,
   "metrics_collectors": ["baseline_git", "python_ast"],
   "forked_from": null
@@ -182,9 +184,11 @@ Single canonical list of **treatment identity** (frozen per arm; cannot change o
 
 Field notes:
 - `api_key_env`: env var **name** only (never value), so resume can reuse it.
+- `base_url_sha256`: SHA-256 of the normalized `--base-url` (distinguishes two endpoints under one host without leaking private paths).
+- `context_skipped`: list of `{"label": "...", "reason": "..."}` entries skipped during folder expansion (e.g., dot-dirs).
 - `model`: `string | null` (required iff `agent == "direct_api"`, `null` for `stub`).
 - `temperature`: `number | null` (`null` omits the parameter for reasoning models that reject it).
-- `session_mode`: default `"cold_per_task"`.
+- `session_mode`: `"cold_per_task"` in Phase 1 (kept in schema for forward compatibility).
 - `pricing`: frozen `{"version", "host", "model", "input_uncached_per_1m", "input_cached_per_1m", "output_per_1m"}` when known, or `null` when unknown.
 - `forked_from`: `null` or `{"arm", "run_id", "task_id", "commit", "inherited_task_ids"}`.
 
@@ -195,20 +199,20 @@ Field notes:
 Each line is one JSON object with `"schema_version": "1"` and `"event"` discriminator (`oneOf`):
 
 - **`task_started`**: includes `attempt`, `base_commit`, `limits`, `runner_version`, `runner_git_commit`.
-- **`iteration_finished`**: `gate_passed` and `failure_class` are **nullable** (set to `null` when aborted by `infra_error`). Includes `active_passed`, `active_total`, `failed_ids` (capped), `regression_task_ids`, `smoke_retries`, `smoke_passed_final`, `diff_stats`, normalized tokens, `reasoning_tokens`, `served_model`, `cost_usd`, `tool_calls`, `wall_time_ms`, and `extensions` (recommended key: `tool_calls_by_name`).
-- **`task_finished`**: `stop_reason` enum `passed | max_iters | token_cap | step_cap | context_overflow | infra_error`, totals, and per-task `metrics`.
-- **`experiment_note`**: `note_kind` enum `limits_changed | task_resumed | runner_changed | arm_forked | free`.
+- **`iteration_finished`**: `gate_passed` and `failure_class` are **nullable** (set to `null` when aborted by `infra_error`). Includes `agent_stop_reason`, `provider_retries`, `backoff_ms` (subset of `wall_time_ms`), `smoke_retries`, `smoke_passed_final`, `smoke_kind`, `smoke_summary` (capped, scrubbed), `active_passed`, `active_total`, `failed_ids` (capped), `failures` (same capped scrubbed list fed back to the agent), `feedback_truncated` (`{"shown", "total"}` or `null`), `regression_task_ids`, `diff_stats`, normalized tokens, `reasoning_tokens`, `served_model`, `cost_usd`, `tool_calls`, `wall_time_ms`, `error` (`{"kind", "http_status", "message"}` or `null`), and `extensions` (recommended key: `tool_calls_by_name`).
+- **`task_finished`**: `stop_reason` enum `passed | max_iters | token_cap | step_cap | context_overflow | infra_error`, `error` (`{"kind", "http_status", "message"}` or `null`), totals, and per-task `metrics`.
+- **`experiment_note`**: `note_kind` enum `limits_changed | task_resumed | runner_changed | arm_forked | runner_error | free`.
 
 ```json schema=run-log/v1
 {"schema_version":"1","event":"task_started","experiment_id":"my-trial","arm":"guided","run_id":"run-01","task_id":"task_01","attempt":1,"timestamp":"2026-12-24T12:00:01Z","base_commit":"0000000000000000000000000000000000000000","runner_version":"0.1.0","runner_git_commit":"fedcba9876543210fedcba9876543210fedcba98","limits":{"max_iters":5,"max_task_tokens":8000000,"auto_smoke_retries":3,"step_cap":60}}
 ```
 
 ```json schema=run-log/v1
-{"schema_version":"1","event":"iteration_finished","experiment_id":"my-trial","arm":"guided","run_id":"run-01","task_id":"task_01","attempt":1,"iteration":1,"timestamp":"2026-12-24T12:00:25Z","smoke_retries":0,"smoke_passed_final":true,"gate_passed":true,"active_passed":2,"active_total":2,"failed_ids":[],"regression_task_ids":[],"failure_class":null,"diff_stats":{"files_changed":2,"lines_added":48,"lines_deleted":0},"input_tokens":4200,"cached_tokens":1800,"output_tokens":620,"reasoning_tokens":null,"served_model":"example-model","cost_usd":null,"tool_calls":5,"wall_time_ms":24000,"extensions":{"direct_api":{"tool_calls_by_name":{"write_file":2,"read_file":3}}}}
+{"schema_version":"1","event":"iteration_finished","experiment_id":"my-trial","arm":"guided","run_id":"run-01","task_id":"task_01","attempt":1,"iteration":1,"timestamp":"2026-12-24T12:00:25Z","agent_stop_reason":"completed","provider_retries":0,"backoff_ms":0,"smoke_retries":0,"smoke_passed_final":true,"smoke_kind":"ok","smoke_summary":"","gate_passed":true,"active_passed":2,"active_total":2,"failed_ids":[],"failures":[],"feedback_truncated":null,"regression_task_ids":[],"failure_class":null,"diff_stats":{"files_changed":2,"lines_added":48,"lines_deleted":0},"input_tokens":4200,"cached_tokens":1800,"output_tokens":620,"reasoning_tokens":null,"served_model":"example-model","cost_usd":null,"tool_calls":5,"wall_time_ms":24000,"error":null,"extensions":{"direct_api":{"tool_calls_by_name":{"write_file":2,"read_file":3}}}}
 ```
 
 ```json schema=run-log/v1
-{"schema_version":"1","event":"task_finished","experiment_id":"my-trial","arm":"guided","run_id":"run-01","task_id":"task_01","attempt":1,"timestamp":"2026-12-24T12:00:26Z","passed":true,"stop_reason":"passed","iterations_used":1,"regression_task_ids":[],"total_input_tokens":4200,"total_cached_tokens":1800,"total_output_tokens":620,"total_reasoning_tokens":null,"total_cost_usd":null,"total_wall_time_ms":25000,"metrics":{"baseline_git":{"available":true,"values":{"files":2,"loc":48,"commits":1},"error":null}}}
+{"schema_version":"1","event":"task_finished","experiment_id":"my-trial","arm":"guided","run_id":"run-01","task_id":"task_01","attempt":1,"timestamp":"2026-12-24T12:00:26Z","passed":true,"stop_reason":"passed","error":null,"iterations_used":1,"regression_task_ids":[],"total_input_tokens":4200,"total_cached_tokens":1800,"total_output_tokens":620,"total_reasoning_tokens":null,"total_cost_usd":null,"total_wall_time_ms":25000,"metrics":{"baseline_git":{"available":true,"values":{"files":2,"loc":48,"commits":1},"error":null}}}
 ```
 
 ```json schema=run-log/v1
@@ -222,8 +226,8 @@ Each line is one JSON object with `"schema_version": "1"` and `"event"` discrimi
 This is the single canonical home for the path-privacy rule:
 
 - Workstation absolute paths (home directories, checkout prefixes, temp roots) **MUST NEVER** appear in `snapshot/provenance.json`, `treatments/`, `run-log.jsonl`, or `REPORT.md`.
-- **`PathScrubber` inside `EventLogger` and `FeedbackFormatter`** scrubs every string value (including Python tracebacks, exception text, and gate `actual` output):
-  1. Replaces **both resolved and unresolved forms** (e.g., symlinked home or `/tmp` vs `/private/tmp`) of: workspace root -> `<WORKSPACE>`, snapshot root -> `<SNAPSHOT>`, runs root -> `<RUNS_ROOT>`, `$HOME` -> `<HOME>`, `tempfile.gettempdir()` -> `<TMP>`.
-  2. Applies a **generic fallback regex** covering Unix and Windows home prefixes (`/home/<user>/...`, `/Users/<user>/...`, `C:\Users\<user>\...`) as defense in depth.
+- **`PathScrubber` inside `EventLogger`, `FeedbackFormatter`, and every stdlib `logging` handler** scrubs every string value (including Python tracebacks, exception text, and gate `actual` output):
+  1. Replaces **both resolved and unresolved forms** (e.g., symlinked home or temp dir variants) of: workspace root -> `<WORKSPACE>`, snapshot root -> `<SNAPSHOT>`, runs root -> `<RUNS_ROOT>`, `$HOME` -> `<HOME>`, `tempfile.gettempdir()` -> `<TMP>`.
+  2. Applies a **generic fallback regex** covering Unix and Windows user-home path prefixes (the hygiene check in `scripts/check.sh` ignores angle-bracketed `<placeholder>` segments).
 - Workspace git commits use pinned neutral identity: `user.name = "agenttrial"`, `user.email = "agenttrial@local"`.
 - Verified by an automated test that triggers a failing smoke traceback and a raising gate exception, then scans all persisted artifacts with the generic regex (not only known roots).

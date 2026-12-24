@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-SessionMode = Literal["cold_per_task", "continuous"]
+SessionMode = Literal["cold_per_task"]  # Forward-compatible; Phase 2+ may add cross-task modes
 TurnKind = Literal["task", "gate_feedback", "smoke_feedback"]
 FailureKind = Literal[
     "step_mismatch",
@@ -78,6 +78,12 @@ class DiffStats:
     lines_deleted: int
 
 @dataclass(frozen=True)
+class ErrorInfo:
+    kind: str                             # e.g. "http_5xx", "rate_limit", "context_overflow", "network"
+    http_status: int | None
+    message: str                          # Size-capped, path-scrubbed
+
+@dataclass(frozen=True)
 class ExecutionTelemetry:
     input_tokens: int                     # TOTAL prompt tokens, INCLUDING cached_tokens
     cached_tokens: int                    # Subset of input_tokens (0 if unsupported)
@@ -87,6 +93,8 @@ class ExecutionTelemetry:
     cost_usd: float | None                # None when pricing is unknown (never guessed as 0)
     tool_calls: int
     wall_time_ms: int
+    provider_retries: int = 0             # Retry attempts during this turn (HTTP 429/5xx/network)
+    backoff_ms: int = 0                   # Subset of wall_time_ms spent in retry backoff
     extensions: dict[str, Any] = field(default_factory=dict)
 ```
 
@@ -117,13 +125,13 @@ class AgentRequest:
 class AgentResult:
     telemetry: ExecutionTelemetry
     stop_reason: AgentStopReason
-    infra_error: str | None = None
+    error: ErrorInfo | None = None        # Populated on infra_error or context_overflow (scrubbed, capped)
 ```
 
 Contract rules:
 - **No `smoke` callback:** `AgentRequest` carries no smoke-check handle; smoke runs exclusively as the post-turn harness stage.
-- **`session_mode` defaults to `"cold_per_task"`:** Fresh session whenever `(task_id, attempt)` changes; continuous across iterations within the same `(task_id, attempt)`. If an adapter cannot honor the requested mode, it fails fast at startup with exit `2`. (`direct_api` supports `"cold_per_task"` in Phase 1.)
-- **Infra vs stall:** Provider 5xx, rate-limit exhaustion, and network errors set `stop_reason = "infra_error"` (exit `7`). HTTP 400 context-length errors set `stop_reason = "context_overflow"` (exit `6`, resumable stall).
+- **`session_mode` is `"cold_per_task"` in Phase 1:** Fresh session whenever `(task_id, attempt)` changes; continuous across iterations within the same `(task_id, attempt)`. The `session_mode` field remains in `treatment.json` for forward compatibility with Phase 2+ agents that manage cross-task memory.
+- **Infra vs stall:** Provider 5xx, rate-limit exhaustion, and network errors set `stop_reason = "infra_error"` and `error = ErrorInfo(...)` (exit `7`). HTTP 400 context-length errors set `stop_reason = "context_overflow"` and `error = ErrorInfo(...)` (exit `6`, resumable stall).
 
 ### Smoke Check & Gate
 
@@ -236,6 +244,7 @@ Unknown `type` names fail fast with exit `2` (or `3` during `validate`).
 
 - Single core implementation shared by every `Gate` adapter so feedback is identical across arms.
 - Caps output at **15 failures** per turn, caps each string field (`expected`, `actual`, error text) to a fixed byte limit (512 bytes default), runs all text through `PathScrubber`, and formats deterministically.
+- Returns `(formatted_text, feedback_truncated)` where `feedback_truncated` is `{"shown": int, "total": int} | None`; when truncated, appends a visible line (`"showing N of M failures"`) to the feedback text itself.
 - Records its version in `treatments/<arm>/treatment.json` (`feedback_formatter_version`).
 
 ---

@@ -78,14 +78,15 @@ Experiments are stored under `--runs-root`, then `$AGENTTRIAL_RUNS_ROOT`, defaul
 
 ## CLI Summary
 
-All read/inspection commands support deterministic `--json` output. See [docs/reference/cli.md](docs/reference/cli.md) for full flags, `--json` shapes, mode inference, and exit codes (`0-7`):
+All logs go to `stderr`; results and deterministic `--json` output go to `stdout`. See [docs/reference/cli.md](docs/reference/cli.md) for full flags, `--json` shapes, error codes, and exit codes (`0-7`):
 
 - `validate <suite_path>` - validate `suite.json`, scenarios, containment, and `hooks.py` syntax
 - `inspect <suite_path>` - print resolved `SuiteSpec`, ordered tasks, and required adapters
 - `adapters` - list registered adapters per contract
-- `schemas` - list supported JSON Schema versions (`suite`, `scenario`, `provenance`, `treatment`, `run-log`)
-- `run` - create a new experiment (`--suite`) or resume/extend/fork an existing one (`--experiment-id`)
-- `status <experiment_id>` - show provenance, arms, task progress, and stalls/infra errors
+- `schemas` / `schemas show <kind>` - list or print bundled JSON Schemas
+- `guide {using,suites,analysis}` - print built-in playbooks for users and AI assistants
+- `run` - create (`--suite`), resume/extend (`--experiment-id`), or fork (`--fork-from`)
+- `status <experiment_id>` - show provenance, live/stale state, progress, and stalls/infra errors
 - `report <experiment_id>` - print per-arm/per-task summary (or `--json`) and write `<experiment_id>/REPORT.md`
 
 ---
@@ -94,17 +95,21 @@ All read/inspection commands support deterministic `--json` output. See [docs/re
 
 | Goal | Document |
 | --- | --- |
+| Run experiments with an AI assistant | [docs/agents/using-agenttrial.md](docs/agents/using-agenttrial.md) |
+| Author a suite with an AI assistant | [docs/agents/authoring-suites.md](docs/agents/authoring-suites.md) |
+| Analyze `run-log.jsonl` honestly with an AI assistant | [docs/agents/analyzing-runs.md](docs/agents/analyzing-runs.md) |
 | Understand exact terms (arm, run, iteration, attempt, regression) | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
-| Understand the pipeline, lifecycle, threat model, and repo layout | [docs/architecture.md](docs/architecture.md) |
+| Understand pipeline, lifecycle, threat model, and repo layout | [docs/architecture.md](docs/architecture.md) |
 | Run experiments, resume stalls, or fork arms | [docs/guides/experiments.md](docs/guides/experiments.md) |
 | Write a treatment-neutral Suite Pack | [docs/guides/suite-authoring.md](docs/guides/suite-authoring.md) |
 | Inspect CLI flags, `--json` contracts, and exit codes | [docs/reference/cli.md](docs/reference/cli.md) |
+| Inspect logging, console output, `.logs/`, and `status` states | [docs/reference/observability.md](docs/reference/observability.md) |
 | Add or review a `Protocol` contract or adapter | [docs/reference/contracts.md](docs/reference/contracts.md) |
 | Inspect JSON Schemas, examples, and path-privacy rules | [docs/reference/schemas.md](docs/reference/schemas.md) |
-| Review Phase 1 implementation order | [docs/phases/phase1-plan.md](docs/phases/phase1-plan.md) |
+| Review Phase 1 implementation order (Steps 1-8) | [docs/phases/phase1-plan.md](docs/phases/phase1-plan.md) |
 | See deferred Phase 2+ plans and non-goals | [docs/roadmap.md](docs/roadmap.md) |
 | Understand key design trade-offs (ADRs) | [docs/adr/README.md](docs/adr/README.md) |
-| Contribute as a human or AI agent | [AGENTS.md](AGENTS.md) |
+| Contribute to `agenttrial` itself | [AGENTS.md](AGENTS.md) |
 
 ---
 

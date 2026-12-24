@@ -33,10 +33,10 @@ The **system** message is assembled deterministically, separated by `\n\n---\n\n
 
 User turns carry `request.prompt` (`kind="task"`, `kind="gate_feedback"`, or `kind="smoke_feedback"`).
 
-## 4. Session Behavior
+## 4. Session Behavior & Logging
 
-- Phase 1 supports **`session_mode = "cold_per_task"`** (the default): `direct_api` starts a fresh message history whenever `(task_id, attempt)` changes, and preserves history across iterations within that same `(task_id, attempt)`.
-- Requesting an unsupported mode exits `2` at startup.
+- Phase 1 uses **`session_mode = "cold_per_task"`** only: `direct_api` starts a fresh message history whenever `(task_id, attempt)` changes, and preserves history across iterations within that same `(task_id, attempt)`.
+- Logs via `logging.getLogger("agenttrial.adapters.direct_api")` (never `print`); records `provider_retries` and `backoff_ms` on `ExecutionTelemetry` and populates `ErrorInfo` on `infra_error` / `context_overflow`.
 
 ## 5. Six Pure Workspace Tools
 
