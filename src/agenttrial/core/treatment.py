@@ -220,6 +220,7 @@ def write_treatment(
             fh.write(json.dumps(payload, indent=2) + "\n")
             fh.flush()
             os.fsync(fh.fileno())
+        os.chmod(tmp_name, 0o644)
         os.replace(tmp_name, treatment_path)
     except OSError:
         if os.path.exists(tmp_name):

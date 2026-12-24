@@ -386,6 +386,11 @@ def render_report_text(data: dict[str, Any]) -> str:
     lines = [
         f"Experiment: {data['experiment_id']} (suite={data['suite_id']})",
     ]
+    tasks_by_arm: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for task in data["tasks"]:
+        key = (str(task["arm"]), str(task["run_id"]))
+        tasks_by_arm.setdefault(key, []).append(task)
+
     for arm in data["arms"]:
         fork_suffix = ""
         if arm["forked_from"] is not None:
@@ -395,15 +400,37 @@ def render_report_text(data: dict[str, Any]) -> str:
             f"  {arm['arm']}/{arm['run_id']}: "
             f"passed={arm['passed']}/{arm['total_tasks']} "
             f"inherited={arm['inherited']} "
-            f"tokens={arm['input_tokens']}+{arm['output_tokens']} "
+            f"tokens={arm['input_tokens']:,}/{arm['cached_tokens']:,}/{arm['output_tokens']:,} "
+            f"(in/cached/out) "
             f"cost={_format_cost(arm['cost_usd'])}{fork_suffix}"
         )
-    for task in data["tasks"]:
-        lines.append(
-            f"    {task['arm']}/{task['run_id']} {task['task_id']}: "
-            f"{task['status']} (iters={task['iterations']}, "
-            f"cost={_format_cost(task['cost_usd'])})"
-        )
+        arm_tasks = tasks_by_arm.get((str(arm["arm"]), str(arm["run_id"])), [])
+        pending_buf: list[str] = []
+
+        def _flush_pending(arm_label: str, run_label: str, buf: list[str]) -> None:
+            if not buf:
+                return
+            if len(buf) == 1:
+                lines.append(f"    {arm_label}/{run_label}: ... (1 pending: {buf[0]})")
+            else:
+                lines.append(
+                    f"    {arm_label}/{run_label}: ... ({len(buf)} pending: {buf[0]}..{buf[-1]})"
+                )
+            buf.clear()
+
+        for task in arm_tasks:
+            if task["status"] == "pending":
+                pending_buf.append(str(task["task_id"]))
+                continue
+            _flush_pending(str(arm["arm"]), str(arm["run_id"]), pending_buf)
+            reg_ids = task.get("regression_task_ids") or []
+            reg_suffix = f", regressions={','.join(reg_ids)}" if reg_ids else ""
+            lines.append(
+                f"    {task['arm']}/{task['run_id']} {task['task_id']}: "
+                f"{task['status']} (iters={task['iterations']}, "
+                f"cost={_format_cost(task['cost_usd'])}{reg_suffix})"
+            )
+        _flush_pending(str(arm["arm"]), str(arm["run_id"]), pending_buf)
     return "\n".join(lines)
 
 
@@ -417,6 +444,7 @@ def write_report_markdown(experiment_dir: Path, data: dict[str, Any]) -> Path:
             fh.write(content)
             fh.flush()
             os.fsync(fh.fileno())
+        os.chmod(tmp_name, 0o644)
         os.replace(tmp_name, report_path)
     except OSError:
         if os.path.exists(tmp_name):

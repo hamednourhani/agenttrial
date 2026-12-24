@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import re
+import shlex
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -48,6 +49,7 @@ from agenttrial.core import (
     ExperimentExistsError,
     ForkError,
     InvalidContextError,
+    IterationFinishedEvent,
     LockHeldError,
     PathScrubber,
     RunConfig,
@@ -86,6 +88,16 @@ _GUIDE_FILES = {
 _DEFAULT_BASE_URL = "https://api.openai.com/v1"
 _PKG_ROOT = Path(__file__).resolve().parent
 _REPO_ROOT = _PKG_ROOT.parents[1]
+
+
+def _runs_root_flag(raw_runs_root: str | None) -> str:
+    if not raw_runs_root:
+        return ""
+    return f" --runs-root {shlex.quote(str(raw_runs_root))}"
+
+
+def _format_cost(cost: float | None) -> str:
+    return "n/a" if cost is None else f"${cost:.4f}"
 
 
 def _resource_path(repo_rel: str, packaged_rel: str) -> Path:
@@ -403,6 +415,7 @@ def _cmd_status(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
         return _emit_error(2, "E_BAD_USAGE", str(exc), as_json=as_json)
 
     runs_root = _resolve_runs_root(args.runs_root)
+    rr_flag = _runs_root_flag(args.runs_root)
     experiment_dir = runs_root / experiment_id
     if not experiment_dir.is_dir():
         return _emit_error(
@@ -463,8 +476,26 @@ def _cmd_status(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
                 if isinstance(e, TaskFinishedEvent) and e.arm == arm and e.run_id == run_id
             ]
             last_tf = finished[-1] if finished else None
-            pending = len(set(all_task_ids) - passed - inherited)
+            pending_ids = [t for t in all_task_ids if t not in passed and t not in inherited]
+            pending = len(pending_ids)
+            next_task: str | None = pending_ids[0] if pending_ids else None
             stop_reason: str | None = last_tf.stop_reason if last_tf is not None else None
+
+            arm_iters = [
+                e
+                for e in events
+                if isinstance(e, IterationFinishedEvent) and e.arm == arm and e.run_id == run_id
+            ]
+            total_in = sum(e.input_tokens for e in arm_iters)
+            total_out = sum(e.output_tokens for e in arm_iters)
+            total_cost: float | None = (
+                sum(e.cost_usd for e in arm_iters if e.cost_usd is not None)
+                if arm_iters and all(e.cost_usd is not None for e in arm_iters)
+                else None
+            )
+
+            resume_cmd = f"agenttrial run --experiment-id {experiment_id} --arm {arm}{rr_flag}"
+            report_cmd = f"agenttrial report {experiment_id}{rr_flag}"
 
             if held:
                 state_str = "running"
@@ -476,19 +507,19 @@ def _cmd_status(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
                 "metrics",
             }:
                 state_str = "stale"
-                next_action = f"agenttrial run --experiment-id {experiment_id} --arm {arm}"
+                next_action = resume_cmd
             elif last_tf is not None and last_tf.stop_reason == "infra_error":
                 state_str = "infra_error"
-                next_action = f"agenttrial run --experiment-id {experiment_id} --arm {arm}"
+                next_action = resume_cmd
             elif last_tf is not None and not last_tf.passed:
                 state_str = "stalled"
-                next_action = f"agenttrial run --experiment-id {experiment_id} --arm {arm}"
+                next_action = resume_cmd
             elif pending == 0 and all_task_ids:
                 state_str = "passed"
-                next_action = f"agenttrial report {experiment_id}"
+                next_action = report_cmd
             else:
                 state_str = "passed" if passed else "pending"
-                next_action = f"agenttrial run --experiment-id {experiment_id} --arm {arm}"
+                next_action = resume_cmd
 
             arms_status.append(
                 {
@@ -498,11 +529,16 @@ def _cmd_status(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
                     "passed": len(passed),
                     "inherited": len(inherited),
                     "pending": pending,
+                    "next_task": next_task,
+                    "input_tokens": total_in,
+                    "output_tokens": total_out,
+                    "cost_usd": total_cost,
                     "stop_reason": stop_reason,
                     "next_action": next_action,
                 }
             )
 
+    total_tasks = len(all_task_ids)
     payload = {
         "experiment_id": experiment_id,
         "suite_sha256": provenance.suite.sha256,
@@ -515,10 +551,14 @@ def _cmd_status(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
             f"Experiment: {experiment_id} (suite_sha256={provenance.suite.sha256[:12]}...)\n"
         )
         for item in arms_status:
+            next_task_part = f" next_task={item['next_task']}" if item["next_task"] else ""
             sys.stdout.write(
                 f"  {item['arm']}/{item['run_id']}: state={item['state']} "
-                f"passed={item['passed']} inherited={item['inherited']} "
-                f"pending={item['pending']} stop_reason={item['stop_reason'] or '-'} "
+                f"passed={item['passed']}/{total_tasks} inherited={item['inherited']} "
+                f"pending={item['pending']}{next_task_part} "
+                f"tokens={item['input_tokens']:,}/{item['output_tokens']:,} "
+                f"cost={_format_cost(item['cost_usd'])} "
+                f"stop_reason={item['stop_reason'] or '-'} "
                 f"next='{item['next_action']}'\n"
             )
     return 0
@@ -682,6 +722,7 @@ def _cmd_run(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
         return _emit_error(2, "E_BAD_USAGE", str(exc), as_json=as_json)
 
     runs_root = _resolve_runs_root(args.runs_root)
+    rr_flag = _runs_root_flag(args.runs_root)
     experiment_dir = runs_root / experiment_id
     is_create = args.suite is not None
     if not is_create and not experiment_dir.is_dir():
@@ -785,11 +826,17 @@ def _cmd_run(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
         if summary.outcome == RunOutcome.PASSED
         else (7 if summary.outcome == RunOutcome.INFRA_ERROR else 6)
     )
-    sys.stderr.write(
-        f"agenttrial done: outcome={summary.outcome.value} tasks_passed={summary.tasks_passed} "
-        f"exit_code={exit_code} "
-        f"resume='agenttrial run --experiment-id {experiment_id} --arm {arm}'\n"
-    )
+    rr_flag = _runs_root_flag(args.runs_root)
+    if exit_code == 0:
+        sys.stderr.write(
+            f"agenttrial done: exit_code={exit_code} "
+            f"next='agenttrial report {experiment_id}{rr_flag}'\n"
+        )
+    else:
+        sys.stderr.write(
+            f"agenttrial done: exit_code={exit_code} "
+            f"resume='agenttrial run --experiment-id {experiment_id} --arm {arm}{rr_flag}'\n"
+        )
     if as_json:
         _write_json(
             {

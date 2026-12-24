@@ -1155,6 +1155,21 @@ class ExperimentEngine:
                     )
 
                     if gate_res.passed:
+                        cost_str = (
+                            f"${sum(c for c in iter_costs if c is not None):.4f}"
+                            if iter_costs and all(c is not None for c in iter_costs)
+                            else "n/a"
+                        )
+                        iter_label = "iter" if iteration == 1 else "iters"
+                        logger.info(
+                            "gate PASS %d/%d (%d %s, %s, %.1fs)",
+                            gate_res.active_passed,
+                            gate_res.active_total,
+                            iteration,
+                            iter_label,
+                            cost_str,
+                            iter_wall_ms / 1000.0,
+                        )
                         final_stop_reason = "passed"
                         final_error = None
                         break
