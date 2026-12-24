@@ -64,7 +64,7 @@ agenttrial/
 - `src/agenttrial/adapters/` implements `contracts/` — adapters do not import each other.
 - `src/agenttrial/report/` reads `run-log.jsonl` and provenance/treatment schemas via the Schema Registry — never live agent workspaces.
 - `src/agenttrial/cli.py` is a thin shell translating arguments to core calls, echoing resolved storage location/resume hints, and formatting `--json` output and exit codes.
-- Zero references to any real domain suite (e.g., `b2b_retail`, `exp01`, ledger bucket prefixes) anywhere inside `src/agenttrial/`.
+- Zero references to any specific domain suite or domain-specific identifiers anywhere inside `src/agenttrial/`.
 
 ---
 

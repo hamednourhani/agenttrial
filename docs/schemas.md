@@ -238,4 +238,4 @@ Persist only sanitized relative paths, repo-relative identifiers, git commit SHA
 3. **In-memory upcaster tests:** Register a simulated `v2` schema and verify `v1` suites and `v1` event streams upcast cleanly to identical canonical objects.
 4. **Deterministic minimal report test:** Verify `report` reads only `task_finished` rows and handles arbitrary N arms × K runs and unknown `extensions`.
 5. **Path-sanitization contract test:** Execute the full pipeline from a nested temporary directory and assert zero workstation absolute/home paths appear in any persisted artifact.
-6. **Zero-domain-leak test:** Static check confirming `src/agenttrial/` contains no real-suite identifiers (e.g., `b2b_retail`, `exp01`).
+6. **Zero-domain-leak test:** Static check confirming `src/agenttrial/` contains no domain-specific suite identifiers.

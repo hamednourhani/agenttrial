@@ -4,12 +4,11 @@
 - **Date:** 2026-12-24
 
 ## Context
-In the predecessor prototype (`agent-decay-harness`), runner engine code, domain-specific grading logic, real experiment suites, and suite-specific tests lived inside the same repository. That made it impossible to test a new domain without modifying the runner, polluted engine tests with domain fixtures, and tangled runner bug fixes with suite changes.
+Bundling runner engine code, domain-specific grading logic, real experiment suites, and suite-specific tests inside a single repository couples runner releases to domain suites. That makes it harder to test new domains without modifying the runner, pollutes engine tests with domain fixtures, and forces users to clone unrelated benchmarks just to use the CLI.
 
 ## Decision
 1. **`agenttrial` is a pure runner repository.** It contains **zero real experiment suites** — only the engine, schemas, contract/integration tests, documentation, and **one minimal toy fixture** (`examples/minimal-v1/`) serving as a living CI schema fixture and copy-paste reference.
 2. **Real suites live in separate repositories** (e.g., `agenttrial-suites`) or any user-owned local git directory.
-3. **Fresh successor repo:** Keep the published v1 prototype (`agent-decay-harness`) untouched so links from prior write-ups remain valid and reproducible; add a deprecation/successor pointer only after `agenttrial` is validated end-to-end.
 
 ## Consequences & Trade-Offs
 - **Pros:** Zero domain leakage in runner code; clean separation of runner versioning vs. suite versioning; users can adopt `agenttrial` without cloning unrelated benchmarks.

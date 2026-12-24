@@ -199,4 +199,4 @@ cli.py ──▶ core/ ──▶ contracts/ ──▶ (stdlib only)
 ```
 - `core/` **never** imports concrete modules under `adapters/` — it resolves them strictly through `AdapterRegistry` using `type` discriminators.
 - `adapters/` **never** import one another.
-- `src/agenttrial/` contains **zero** references to any real domain suite (e.g., `b2b_retail`).
+- `src/agenttrial/` contains **zero** references to any specific domain suite.

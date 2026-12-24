@@ -26,7 +26,7 @@ flowchart LR
 - Implement snapshot-first execution, N arbitrary arms × K runs, mechanically linked `experiment_id` (`exp_<unique_id>`), ordered `--context` snapshots, and zero-local-path sanitization.
 - Implement the 7 CLI commands (`validate`, `inspect`, `adapters`, `schemas`, `run`, `status`, `report`) with deterministic `--json` output and exit codes.
 - Prove extensibility with shared parametrized contract tests (real + stub adapters) and a 100%-stub engine integration test.
-- Migrate `b2b-retail-py` into `agenttrial-suites` and re-run Experiment 1 end-to-end to validate parity before running Experiment 2.
+- Validate end-to-end against a real multi-task suite in `agenttrial-suites` before expanding to Phase 2.
 
 ---
 
