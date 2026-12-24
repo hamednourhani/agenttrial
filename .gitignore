@@ -23,6 +23,9 @@ venv/
 .env.*
 !.env.example
 
+# Personal agent settings (project skills under .claude/skills/ stay tracked)
+.claude/settings.local.json
+
 # OS / editor artifacts
 .DS_Store
 Thumbs.db

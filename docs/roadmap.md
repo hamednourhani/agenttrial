@@ -29,6 +29,7 @@ Includes:
 - 6 concrete adapters (`local_git`, `direct_api`, `python_callable`, `python_subprocess`, `baseline_git`, `python_ast`) + built-in `stub` agent.
 - Snapshot-first execution, N arms x K runs, resume with changed limits, `--fork-from`, `--tasks`, repeatable `--context`, `PathScrubber`, `flock` locking.
 - 7 CLI commands with deterministic `--json`, exit codes `0-7`, terminal report summary, and atomic `REPORT.md`.
+- Vendor-agnostic `suite-design` skill (`.claude/skills/suite-design/`; draft exists, verified in Step 9): interactive playbook for designing an experiment, writing and validating a Suite Pack, running it, and reading the report.
 
 ---
 
@@ -39,7 +40,7 @@ Do not build during Phase 1:
 - **Cohesive Agent Bundles / Profiles:** Group an `Agent` adapter with its native telemetry parser and optional richer metric collector(s) (e.g., `claude`, `codex` bundles) while keeping universal core telemetry and per-component overrides.
 - **Additional language & gate adapters:** `shell_command` smoke check, `http_blackbox` / `cli_subprocess` gates, `ts_ast` / `go_ast` metrics.
 - **Remote git `SuiteResolver`:** Optional `git+https://...@sha#subdir=...` resolver caching fetched suites locally.
-- **Companion Agent Skill:** Orchestrates `agenttrial`'s `--json` CLI commands to design a suite, validate, run an A/B trial, and analyze `run-log.jsonl`.
+- **Vendor-specific skill packaging and richer skills:** The vendor-agnostic `suite-design` playbook ships in Phase 1 (Step 9). Phase 2 may add vendor wrappers, a results-analysis skill, and an installer command if real usage shows demand.
 - **Single-page user docs & installable release.**
 
 ---
