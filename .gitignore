@@ -1,0 +1,33 @@
+# Local experiment outputs and live agent workspaces
+agenttrial_runs/
+.workspaces/
+
+# Python bytecode and packaging
+__pycache__/
+*.py[cod]
+*$py.class
+dist/
+build/
+*.egg-info/
+
+# Virtual environments & caches
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Personal agent settings (project skills under .claude/skills/ stay tracked)
+.claude/settings.local.json
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

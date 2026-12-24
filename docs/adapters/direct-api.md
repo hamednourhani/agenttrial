@@ -1,0 +1,62 @@
+# Adapter: `direct_api` (`Agent`)
+
+> **Status:** Normative
+> **Read this when:** Implementing or testing `src/agenttrial/adapters/direct_api.py`.
+> **Source of truth:** Protocol signature in [../reference/contracts.md](../reference/contracts.md).
+
+---
+
+## 1. Transport, Credentials & Retry Policy
+
+- **OpenAI-compatible chat-completions HTTP only** (covers OpenAI, DeepSeek, OpenRouter, and Gemini's OpenAI-compatible endpoint).
+- **No LangChain, no LangGraph**, and no multi-SDK provider matrix.
+- **`--api-key-env` is required whenever `--base-url` is provided** (exit `2` if omitted; prevents accidentally sending `OPENAI_API_KEY` to a third-party host). The env var **name** (never value) is stored in `treatment.json` so resume can reuse it.
+- **No `.env` auto-loading** from the current working directory.
+- **Protocol policy:** native function calling, sequential tool calls (no parallel tool calls in Phase 1), non-streaming responses, `120s` per-request timeout.
+- **Retry/backoff:** up to `3` retries with exponential backoff (1s, 2s, 4s + jitter) on HTTP `429`, HTTP `5xx`, and transient network errors before returning `AgentResult(stop_reason="infra_error")`.
+- **Context overflow:** HTTP `400` context-length-exceeded errors map to `AgentResult(stop_reason="context_overflow")` (exit `6`, resumable stall - not exit `1` or `infra_error`).
+
+## 2. Reproducibility Knobs & Asset Hashing
+
+- Treatment identity is stored in `treatments/<arm>/treatment.json` (canonical list: [../reference/schemas.md §6](../reference/schemas.md#6-treatmentv1-treatmentsarmtreatmentjson)).
+- **`temperature`**: default `0.0`; `null` omits the parameter from the request payload (for reasoning models that reject it).
+- **Committed prompt & tool schema assets:** The `direct_api/v1` preamble and tool JSON schemas live as versioned asset files under `src/agenttrial/adapters/assets/`. Their SHA-256 digests (`prompt_sha256`, `tool_schema_sha256`) are recorded in `treatment.json` and pinned by a CI test so silent edits without a version bump fail CI.
+- **`step_cap`** (default `60` model responses plus their tool calls per turn) lives on `task_started.limits`.
+
+## 3. Normative System Prompt & `--context` Assembly Order
+
+The **system** message is assembled deterministically, separated by `\n\n---\n\n`:
+
+1. Committed `direct_api/v1` preamble (states tool usage and that no shell/test runner is available).
+2. `standing_brief.md` (if present in the Suite Pack).
+3. Each block from `--context` in exact CLI flag order (folders expand in sorted POSIX relative path order, skipping dot-dirs), prefixed with `## Context: <relative_label>\n\n`.
+
+User turns carry `request.prompt` (`kind="task"`, `kind="gate_feedback"`, or `kind="smoke_feedback"`).
+
+## 4. Session Behavior & Logging
+
+- Phase 1 uses **`session_mode = "cold_per_task"`** only: `direct_api` starts a fresh message history whenever `(task_id, attempt)` changes, and preserves history across iterations within that same `(task_id, attempt)`.
+- Logs via `logging.getLogger("agenttrial.adapters.direct_api")` (never `print`); records `provider_retries` and `backoff_ms` on `ExecutionTelemetry` and populates `ErrorInfo` on `infra_error` / `context_overflow`.
+
+## 5. Six Pure Workspace Tools
+
+These 6 tools belong **only** to `direct_api` (future external CLI agents use their own native tools). There is **no** agent-visible `smoke_check` tool in Phase 1.
+
+| Tool | Behavior & Exact Numeric Caps |
+| --- | --- |
+| `read_file` | Reads UTF-8 file content with optional line range (`start_line`, `end_line`); default window `250` lines, hard cap `32 KB` |
+| `write_file` | Creates/overwrites a UTF-8 file inside the workspace (creates parent dirs) |
+| `edit_file` | Exact-match string replacement; fails cleanly if target is missing or ambiguous |
+| `list_files` | Lists workspace files in sorted relative order (skips `.git/`, `__pycache__/`); max `500` entries |
+| `delete_file` | Deletes a single file inside the workspace |
+| `search_files` | Python `re` regex search across workspace text files; max `50` matches, `200`-char line cap |
+
+All tool paths are strictly path-jailed inside `workspace_path`; any `../` or symlink escaping the workspace returns a structured tool error.
+
+## 6. Telemetry, Tokens & Pricing
+
+- Normalizes token counts so `input_tokens` **always includes `cached_tokens`** (`cached_tokens <= input_tokens`).
+- Captures `reasoning_tokens` (when reported) and `served_model`.
+- Populates `extensions["direct_api"]["tool_calls_by_name"]`.
+- `pricing.json` is keyed by **`(host, model)`** (overridable via `--price-*`) and copied into `treatment.json`. Unknown `(host, model)` pairs produce `cost_usd = None` (reported as `n/a`, never `$0`).
+- Respects `remaining_tokens`: returns `stop_reason = "token_cap"` before starting another API call once budget is exhausted.

@@ -1,0 +1,68 @@
+# Experiment Design: variable, arms, replicates, budget, confounds
+
+Read at stage 3. These are planning heuristics, not rules. State them as recommendations and let the user decide.
+
+## 1. One question, one variable
+
+An experiment answers one question by changing **one thing**. If the user wants to change two things (a guide and a model), run two experiments, or use arms that isolate each change (see ablations below).
+
+What can vary in Phase 1 (the supported choices come from `agenttrial adapters --json`):
+- **Context** (`--context`, repeatable): rules, guides, architecture notes, prompts, skill text. This is how guides and skills are tested.
+- **Model** (`--model`) behind the same OpenAI-compatible endpoint.
+- **Limits** (`--max-iters`, `--max-task-tokens`, `--auto-smoke-retries`, `--step-cap`): useful only when the question is about budgets.
+
+## 2. Number of arms
+
+| Situation | Arms | Example |
+| --- | --- | --- |
+| Does X help? | 2 | no guide vs guide |
+| Which of two models? | 2 | model A vs model B, same context |
+| Which part of a guide matters? (ablation) | 3 | none, short guide, full guide |
+| Dose-response | 3 | none, one page, five pages |
+| Anything larger | avoid | cost grows linearly with arms; split into several experiments |
+
+Always include a **control** arm with no treatment (omit `--context`).
+
+## 3. Replicates
+
+- Model output is nondeterministic even at temperature `0` (providers batch and update models). A single run is a **baseline**, not a verdict.
+- Recommend **3 or more replicates per arm** (`--run-id run-01`, `run-02`, ...) when the budget allows. Replicates are listed individually in reports; the tool never averages them.
+- With one replicate, the write-up must say so and avoid words like "proves" or "significant".
+
+## 4. Same everything except the variable
+
+Hold these identical across arms:
+- model, temperature, `--max-response-tokens`
+- suite snapshot (guaranteed: all arms of one experiment share the frozen snapshot)
+- standing brief and task prompts (part of the suite)
+- limits (decide them once, up front, for all arms)
+- the endpoint (`--base-url`), because providers differ in caching and speed
+
+Known confounds to name in the write-up:
+- **Context size is part of the cost.** A guide adds input tokens on every turn; report it, do not hide it.
+- **Provider behavior over time** (load, caching, model updates): run arms close together in time and note the dates.
+- **Rate limits and retries** inflate wall time; cost and tokens are more comparable than wall time.
+- **Limit changes mid-run** are recorded deviations. If one arm needed a raise, either re-run the others with the same limit or state the deviation.
+- **Forked arms** start from another arm's code, so they test a different question (continuing someone else's code) and do not include the inherited cost.
+
+## 5. What the measures mean
+
+| Measure | Meaning | Caution |
+| --- | --- | --- |
+| Pass or stall per task | Did the cumulative black-box gate pass within the limits | A stall can be a limit effect, not inability |
+| First-try pass | Passed in iteration 1 | Sensitive to task difficulty calibration |
+| Iterations, tokens, cost | Cost to extend | Cost `n/a` means unknown pricing, not zero |
+| Regressions and recovery | Earlier behavior broke, and how long it took to fix | Needs scenarios that exercise earlier behavior |
+| `python_ast` metrics | Structure of the final code | Supporting evidence only; never the verdict |
+
+## 6. Budget
+
+- Plan from a **pilot**, not from a guess: run one arm on 3 tasks and read the measured cost per iteration (stage 7).
+- `estimate = arms x replicates x tasks x iterations_per_task x cost_per_iteration`; later tasks usually cost more because the code is larger.
+- If the estimate is above the ceiling, cut in this order: replicates beyond 3, tasks (shorter suite), then arms. Do not cut the control.
+
+## 7. When a result supports a claim
+
+- **Baseline:** one replicate per arm. Describe what happened; do not generalize.
+- **Suggestive:** 3 or more replicates per arm with arms clearly separated and the same direction in every replicate.
+- **Never claim:** statistical significance (the tool computes none), or causes beyond the single variable changed.
