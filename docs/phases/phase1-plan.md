@@ -17,7 +17,7 @@ Execute steps in order. Cover every step's important behavior with tests in the 
 
 ## Step 1: Contracts, Schemas, Toy Fixture & Enforcement Gate (PR #2)
 - Create `pyproject.toml` (Python `>= 3.11`, `uv`, `ruff` incl. `T20`, `BLE001`, `S110`, `S112`, `TRY`, `PGH`, `pyright`, `import-linter` contracts, `[project.scripts]` -> `agenttrial`) and `pricing.json` keyed by `(host, model)`.
-- Add `scripts/check.sh` (single DoD gate), `CODEOWNERS`, PR template, `tests/allowed_deps.txt`, stdlib-only `contracts/` AST check, and vendor/domain denylist test.
+- Add `scripts/check.sh` (single DoD gate), `.github/workflows/ci.yml` (runs `scripts/check.sh` on pull requests and `main`), `CODEOWNERS`, PR template, `tests/allowed_deps.txt`, stdlib-only `contracts/` AST check, and vendor/domain denylist test.
 - Freeze draft `src/agenttrial/contracts/` dataclasses (`ErrorInfo`, `provider_retries`, `backoff_ms`, `SessionMode = Literal["cold_per_task"]`, `step_index: int | None`) and 5 `Protocol` definitions + factory signatures.
 - Commit all 5 JSON Schemas under `schemas/{suite,scenario,provenance,treatment,run-log}/v1.schema.json`.
 - Create `examples/minimal-v1/` (2 tiny tasks, `scenario/v1` files, `stub_script.json`, and a short `AGENTS.md` template).
@@ -54,7 +54,7 @@ Execute steps in order. Cover every step's important behavior with tests in the 
 ## Step 7: CLI, Console UX, Playbooks, `REPORT.md` & Offline Quickstart
 - Implement CLI commands (`validate`, `inspect`, `adapters`, `schemas` / `schemas show <kind>`, `guide {using,suites,analysis}`, `run`, `status`, `report`) with ID regex, `--runs-root` precedence, stdout-only results / stderr logs, `-v/-q/--log-level/--log-http`, 30s heartbeat, live/stale `status` states, `--json` failure shape + stable error codes, engine-outcome-to-exit-code mapping (`0-7`), exact MTTR calculation, `iteration_finished`-summed totals, and byte-identical `REPORT.md`.
 - Package `docs/agents/*.md` and `schemas/` as resources so installed users have them without cloning the repo.
-- Add `.github/workflows/ci.yml` running `scripts/check.sh` on pull requests and `main` (required status check).
+- Confirm `.github/workflows/ci.yml` (added in Step 1) covers all new CLI/packaging checks and is set as a required status check on `main`.
 - **Done when:** Every command in the [README offline quickstart](../../README.md#offline-quickstart-no-api-key-required) runs cleanly, `agenttrial validate examples/minimal-v1` exits `0`, and `scripts/check.sh` passes cleanly (locally and on CI).
 
 ## Step 8: Real-Suite Conformance & v1 Freeze
