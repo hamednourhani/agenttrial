@@ -8,7 +8,7 @@ import logging
 import random
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -79,11 +79,22 @@ def load_tool_schemas_asset() -> tuple[list[dict[str, Any]], str]:
 
 
 def normalize_base_url(base_url: str) -> tuple[str, str, str]:
-    """Return ``(normalized_url, host_label, url_sha256)`` for an API base URL."""
-    cleaned = base_url.strip().rstrip("/")
+    """Return ``(normalized_url, host_label, url_sha256)`` for an API base URL.
+
+    Strips query strings, fragments, and userinfo (``user:pass@``) while preserving
+    scheme, host, port, and path (trimmed of trailing slashes).
+    """
+    cleaned = base_url.strip()
     parsed = urlparse(cleaned)
-    host_label = parsed.netloc or cleaned
-    return cleaned, host_label, _sha256_bytes(cleaned.encode("utf-8"))
+    if parsed.scheme and parsed.netloc:
+        netloc = parsed.netloc.rsplit("@", 1)[-1]
+        path = parsed.path.rstrip("/")
+        normalized = f"{parsed.scheme}://{netloc}{path}"
+        host_label = netloc
+    else:
+        normalized = cleaned.rstrip("/")
+        host_label = normalized
+    return normalized, host_label, _sha256_bytes(normalized.encode("utf-8"))
 
 
 def lookup_pricing(pricing_path: Path, host: str, model: str) -> PricingSnapshot | None:
@@ -159,21 +170,59 @@ def _jail_path(workspace_path: Path, rel_path: str) -> Path:
     return resolved
 
 
+def _require_str_arg(arguments: Mapping[str, Any], key: str) -> str:
+    if key not in arguments:
+        msg = f"missing required argument: {key}"
+        raise ValueError(msg)
+    val = arguments[key]
+    if not isinstance(val, str):
+        msg = f"argument {key!r} must be a string, got {type(val).__name__}"
+        raise TypeError(msg)
+    return val
+
+
+def _optional_int_arg(arguments: Mapping[str, Any], key: str, default: int) -> int:
+    if key not in arguments or arguments[key] is None:
+        return default
+    val = arguments[key]
+    if type(val) is not int:
+        msg = f"argument {key!r} must be an integer, got {type(val).__name__}"
+        raise TypeError(msg)
+    return val
+
+
 def execute_workspace_tool(
     workspace_path: Path,
     name: str,
     arguments: dict[str, Any],
 ) -> dict[str, Any]:
     """Execute one of the 6 pure path-jailed ``direct_api`` workspace tools."""
+    if not isinstance(arguments, dict):
+        return {"ok": False, "error": "tool arguments must be a JSON object"}
     try:
         if name == "read_file":
-            target = _jail_path(workspace_path, str(arguments["path"]))
+            rel_path = _require_str_arg(arguments, "path")
+            target = _jail_path(workspace_path, rel_path)
             if not target.is_file():
-                return {"ok": False, "error": f"file not found: {arguments['path']}"}
+                return {"ok": False, "error": f"file not found: {rel_path}"}
             text = target.read_text(encoding="utf-8")
             lines = text.splitlines(keepends=True)
-            start_line = int(arguments.get("start_line", 1))
-            end_line = int(arguments.get("end_line", start_line + READ_DEFAULT_LINES - 1))
+            if "start_line" in arguments and arguments["start_line"] is None:
+                return {
+                    "ok": False,
+                    "error": "argument 'start_line' must be an integer, got NoneType",
+                }
+            if "end_line" in arguments and arguments["end_line"] is None:
+                return {
+                    "ok": False,
+                    "error": "argument 'end_line' must be an integer, got NoneType",
+                }
+            start_line = _optional_int_arg(arguments, "start_line", 1)
+            end_line = _optional_int_arg(arguments, "end_line", start_line + READ_DEFAULT_LINES - 1)
+            if start_line < 1:
+                return {"ok": False, "error": "argument 'start_line' must be >= 1"}
+            if end_line < start_line:
+                return {"ok": False, "error": "argument 'end_line' must be >= 'start_line'"}
             selected = "".join(lines[start_line - 1 : end_line])
             encoded = selected.encode("utf-8")
             truncated = len(encoded) > READ_MAX_BYTES
@@ -187,18 +236,20 @@ def execute_workspace_tool(
             }
 
         if name == "write_file":
-            target = _jail_path(workspace_path, str(arguments["path"]))
-            content = str(arguments["content"])
+            rel_path = _require_str_arg(arguments, "path")
+            content = _require_str_arg(arguments, "content")
+            target = _jail_path(workspace_path, rel_path)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, encoding="utf-8")
             return {"ok": True, "bytes_written": len(content.encode("utf-8"))}
 
         if name == "edit_file":
-            target = _jail_path(workspace_path, str(arguments["path"]))
+            rel_path = _require_str_arg(arguments, "path")
+            target = _jail_path(workspace_path, rel_path)
             if not target.is_file():
-                return {"ok": False, "error": f"file not found: {arguments['path']}"}
-            old_text = str(arguments["old_text"])
-            new_text = str(arguments["new_text"])
+                return {"ok": False, "error": f"file not found: {rel_path}"}
+            old_text = _require_str_arg(arguments, "old_text")
+            new_text = _require_str_arg(arguments, "new_text")
             current = target.read_text(encoding="utf-8")
             count = current.count(old_text)
             if count == 0:
@@ -213,7 +264,7 @@ def execute_workspace_tool(
             return {"ok": True, "replacements": 1}
 
         if name == "list_files":
-            rel_sub = str(arguments.get("path", "."))
+            rel_sub = _require_str_arg(arguments, "path") if "path" in arguments else "."
             base = _jail_path(workspace_path, rel_sub)
             if not base.is_dir():
                 return {"ok": False, "error": f"directory not found: {rel_sub}"}
@@ -233,15 +284,16 @@ def execute_workspace_tool(
             return {"ok": True, "files": files, "truncated": truncated}
 
         if name == "delete_file":
-            target = _jail_path(workspace_path, str(arguments["path"]))
+            rel_path = _require_str_arg(arguments, "path")
+            target = _jail_path(workspace_path, rel_path)
             if not target.is_file():
-                return {"ok": False, "error": f"file not found: {arguments['path']}"}
+                return {"ok": False, "error": f"file not found: {rel_path}"}
             target.unlink()
-            return {"ok": True, "deleted": str(arguments["path"])}
+            return {"ok": True, "deleted": rel_path}
 
         if name == "search_files":
-            pattern = re.compile(str(arguments["pattern"]))
-            rel_sub = str(arguments.get("path", "."))
+            pattern = re.compile(_require_str_arg(arguments, "pattern"))
+            rel_sub = _require_str_arg(arguments, "path") if "path" in arguments else "."
             base = _jail_path(workspace_path, rel_sub)
             if not base.is_dir():
                 return {"ok": False, "error": f"directory not found: {rel_sub}"}
@@ -275,7 +327,7 @@ def execute_workspace_tool(
                     break
             return {"ok": True, "matches": matches, "truncated": truncated}
 
-    except (OSError, ValueError, KeyError, re.error) as exc:
+    except (OSError, ValueError, KeyError, TypeError, re.error) as exc:
         return {"ok": False, "error": str(exc)}
     else:
         return {"ok": False, "error": f"unknown tool: {name}"}
@@ -389,7 +441,35 @@ class DirectApiAgent:
             status = response.status_code
             request_id = response.headers.get("x-request-id", "-")
             if status == 200:
-                return response.json(), retries, backoff_ms, None, "ok"
+                try:
+                    parsed_body = response.json()
+                except ValueError as exc:
+                    return (
+                        None,
+                        retries,
+                        backoff_ms,
+                        ErrorInfo(
+                            kind="invalid_json",
+                            http_status=status,
+                            message=_cap_utf8(f"invalid JSON response: {exc}: {response.text}"),
+                        ),
+                        "infra_error",
+                    )
+                if not isinstance(parsed_body, dict):
+                    return (
+                        None,
+                        retries,
+                        backoff_ms,
+                        ErrorInfo(
+                            kind="invalid_json",
+                            http_status=status,
+                            message=_cap_utf8(
+                                f"expected JSON object response, got {type(parsed_body).__name__}"
+                            ),
+                        ),
+                        "infra_error",
+                    )
+                return parsed_body, retries, backoff_ms, None, "ok"
 
             body_text = response.text
             if _is_context_overflow(status, body_text):

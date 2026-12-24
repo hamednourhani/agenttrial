@@ -6,301 +6,303 @@
     }
   },
   "AgentFactory": {
+    "kind": "alias",
+    "origin": "Callable",
     "args": [
       "[<class 'agenttrial.contracts.types.TreatmentSpec'>, str | None]",
       "<class 'agenttrial.contracts.protocols.Agent'>"
-    ],
-    "kind": "alias",
-    "origin": "Callable"
+    ]
   },
   "AgentRequest": {
+    "kind": "dataclass",
     "fields": [
       {
-        "has_default": false,
         "name": "task_id",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "attempt",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "kind",
-        "type": "TurnKind"
+        "type": "TurnKind",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "iteration",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "workspace_path",
-        "type": "Path"
+        "type": "Path",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "prompt",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "standing_brief",
-        "type": "str | None"
+        "type": "str | None",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "context_blocks",
-        "type": "tuple[tuple[str, str], ...]"
+        "type": "tuple[tuple[str, str], ...]",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "max_response_tokens",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "remaining_tokens",
-        "type": "int | None"
+        "type": "int | None",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "step_cap",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       },
       {
-        "has_default": true,
         "name": "session_mode",
-        "type": "SessionMode"
+        "type": "SessionMode",
+        "has_default": true
       }
-    ],
-    "kind": "dataclass"
+    ]
   },
   "AgentResult": {
+    "kind": "dataclass",
     "fields": [
       {
-        "has_default": false,
         "name": "telemetry",
-        "type": "ExecutionTelemetry"
+        "type": "ExecutionTelemetry",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "stop_reason",
-        "type": "AgentStopReason"
+        "type": "AgentStopReason",
+        "has_default": false
       },
       {
-        "has_default": true,
         "name": "error",
-        "type": "ErrorInfo | None"
+        "type": "ErrorInfo | None",
+        "has_default": true
       }
-    ],
-    "kind": "dataclass"
+    ]
   },
   "AgentStopReason": {
+    "kind": "alias",
+    "origin": "Literal",
     "args": [
       "'completed'",
       "'step_cap'",
       "'token_cap'",
       "'context_overflow'",
       "'infra_error'"
-    ],
-    "kind": "alias",
-    "origin": "Literal"
+    ]
   },
   "ContextBlock": {
+    "kind": "dataclass",
     "fields": [
       {
-        "has_default": false,
         "name": "order",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "label",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "snapshot_path",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "sha256",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "bytes",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       }
-    ],
-    "kind": "dataclass"
+    ]
   },
   "ContextSkipped": {
+    "kind": "dataclass",
     "fields": [
       {
-        "has_default": false,
         "name": "label",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "reason",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       }
-    ],
-    "kind": "dataclass"
+    ]
   },
   "DiffStats": {
+    "kind": "dataclass",
     "fields": [
       {
-        "has_default": false,
         "name": "files_changed",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "lines_added",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "lines_deleted",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       }
-    ],
-    "kind": "dataclass"
+    ]
   },
   "ErrorInfo": {
+    "kind": "dataclass",
     "fields": [
       {
-        "has_default": false,
         "name": "kind",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "http_status",
-        "type": "int | None"
+        "type": "int | None",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "message",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       }
-    ],
-    "kind": "dataclass"
+    ]
   },
   "ExecutionTelemetry": {
+    "kind": "dataclass",
     "fields": [
       {
-        "has_default": false,
         "name": "input_tokens",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "cached_tokens",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "output_tokens",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "reasoning_tokens",
-        "type": "int | None"
+        "type": "int | None",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "served_model",
-        "type": "str | None"
+        "type": "str | None",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "cost_usd",
-        "type": "float | None"
+        "type": "float | None",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "tool_calls",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "wall_time_ms",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       },
       {
-        "has_default": true,
         "name": "provider_retries",
-        "type": "int"
+        "type": "int",
+        "has_default": true
       },
       {
-        "has_default": true,
         "name": "backoff_ms",
-        "type": "int"
+        "type": "int",
+        "has_default": true
       },
       {
-        "has_default": true,
         "name": "extensions",
-        "type": "dict[str, Any]"
+        "type": "dict[str, Any]",
+        "has_default": true
       }
-    ],
-    "kind": "dataclass"
+    ]
   },
   "Failure": {
+    "kind": "dataclass",
     "fields": [
       {
-        "has_default": false,
         "name": "kind",
-        "type": "FailureKind"
+        "type": "FailureKind",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "task_id",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "scenario",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "step_index",
-        "type": "int | None"
+        "type": "int | None",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "expected",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "actual",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       }
-    ],
-    "kind": "dataclass"
+    ]
   },
   "FailureClass": {
+    "kind": "alias",
+    "origin": "Literal",
     "args": [
       "'boot_syntax'",
       "'boot_runtime'",
       "'regression'",
       "'semantic'",
       "'timeout'"
-    ],
-    "kind": "alias",
-    "origin": "Literal"
+    ]
   },
   "FailureKind": {
+    "kind": "alias",
+    "origin": "Literal",
     "args": [
       "'step_mismatch'",
       "'raised'",
@@ -311,39 +313,37 @@
       "'boot_runtime'",
       "'timeout'",
       "'crash'"
-    ],
-    "kind": "alias",
-    "origin": "Literal"
+    ]
   },
   "ForkOrigin": {
+    "kind": "dataclass",
     "fields": [
       {
-        "has_default": false,
         "name": "arm",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "run_id",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "task_id",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "commit",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "inherited_task_ids",
-        "type": "tuple[str, ...]"
+        "type": "tuple[str, ...]",
+        "has_default": false
       }
-    ],
-    "kind": "dataclass"
+    ]
   },
   "Gate": {
     "kind": "protocol",
@@ -352,77 +352,77 @@
     }
   },
   "GateFactory": {
+    "kind": "alias",
+    "origin": "Callable",
     "args": [
       "[typing.Any]",
       "<class 'agenttrial.contracts.protocols.Gate'>"
-    ],
-    "kind": "alias",
-    "origin": "Callable"
+    ]
   },
   "GateResult": {
+    "kind": "dataclass",
     "fields": [
       {
-        "has_default": false,
         "name": "passed",
-        "type": "bool"
+        "type": "bool",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "active_total",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "active_passed",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "failures",
-        "type": "tuple[Failure, ...]"
+        "type": "tuple[Failure, ...]",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "passed_ids",
-        "type": "tuple[str, ...]"
+        "type": "tuple[str, ...]",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "failed_ids",
-        "type": "tuple[str, ...]"
+        "type": "tuple[str, ...]",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "superseded_ids",
-        "type": "tuple[str, ...]"
+        "type": "tuple[str, ...]",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "wall_time_ms",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       }
-    ],
-    "kind": "dataclass"
+    ]
   },
   "HookContext": {
+    "kind": "dataclass",
     "fields": [
       {
-        "has_default": false,
         "name": "task_id",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "scenario_name",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "hook_args",
-        "type": "Mapping[str, Any]"
+        "type": "Mapping[str, Any]",
+        "has_default": false
       }
-    ],
-    "kind": "dataclass"
+    ]
   },
   "Metrics": {
     "kind": "protocol",
@@ -431,79 +431,79 @@
     }
   },
   "MetricsFactory": {
+    "kind": "alias",
+    "origin": "Callable",
     "args": [
       "[typing.Any | None]",
       "<class 'agenttrial.contracts.protocols.Metrics'>"
-    ],
-    "kind": "alias",
-    "origin": "Callable"
+    ]
   },
   "MetricsResult": {
+    "kind": "dataclass",
     "fields": [
       {
-        "has_default": false,
         "name": "collector",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "available",
-        "type": "bool"
+        "type": "bool",
+        "has_default": false
       },
       {
-        "has_default": true,
         "name": "values",
-        "type": "dict[str, Any]"
+        "type": "dict[str, Any]",
+        "has_default": true
       },
       {
-        "has_default": true,
         "name": "error",
-        "type": "str | None"
+        "type": "str | None",
+        "has_default": true
       }
-    ],
-    "kind": "dataclass"
+    ]
   },
   "PricingSnapshot": {
+    "kind": "dataclass",
     "fields": [
       {
-        "has_default": false,
         "name": "version",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "host",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "model",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "input_uncached_per_1m",
-        "type": "float"
+        "type": "float",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "input_cached_per_1m",
-        "type": "float"
+        "type": "float",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "output_per_1m",
-        "type": "float"
+        "type": "float",
+        "has_default": false
       }
-    ],
-    "kind": "dataclass"
+    ]
   },
   "SessionMode": {
+    "kind": "alias",
+    "origin": "Literal",
     "args": [
       "'cold_per_task'"
-    ],
-    "kind": "alias",
-    "origin": "Literal"
+    ]
   },
   "SmokeCheck": {
     "kind": "protocol",
@@ -512,14 +512,16 @@
     }
   },
   "SmokeCheckFactory": {
+    "kind": "alias",
+    "origin": "Callable",
     "args": [
       "[typing.Any]",
       "<class 'agenttrial.contracts.protocols.SmokeCheck'>"
-    ],
-    "kind": "alias",
-    "origin": "Callable"
+    ]
   },
   "SmokeKind": {
+    "kind": "alias",
+    "origin": "Literal",
     "args": [
       "'ok'",
       "'boot_syntax'",
@@ -527,36 +529,36 @@
       "'missing_method'",
       "'timeout'",
       "'crash'"
-    ],
-    "kind": "alias",
-    "origin": "Literal"
+    ]
   },
   "SmokeResult": {
+    "kind": "dataclass",
     "fields": [
       {
-        "has_default": false,
         "name": "passed",
-        "type": "bool"
+        "type": "bool",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "kind",
-        "type": "SmokeKind"
+        "type": "SmokeKind",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "summary",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "wall_time_ms",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       }
-    ],
-    "kind": "dataclass"
+    ]
   },
   "StopReason": {
+    "kind": "alias",
+    "origin": "Literal",
     "args": [
       "'passed'",
       "'max_iters'",
@@ -564,158 +566,161 @@
       "'step_cap'",
       "'context_overflow'",
       "'infra_error'"
-    ],
-    "kind": "alias",
-    "origin": "Literal"
+    ]
   },
   "TaskLimits": {
+    "kind": "dataclass",
     "fields": [
       {
-        "has_default": false,
         "name": "max_iters",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "max_task_tokens",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "auto_smoke_retries",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "step_cap",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       }
-    ],
-    "kind": "dataclass"
+    ]
   },
   "TreatmentSpec": {
+    "kind": "dataclass",
     "fields": [
       {
-        "has_default": false,
         "name": "experiment_id",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "arm",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "agent",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "provider",
-        "type": "str | None"
+        "type": "str | None",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "base_url_label",
-        "type": "str | None"
+        "type": "str | None",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "base_url_sha256",
-        "type": "str | None"
+        "type": "str | None",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "api_key_env",
-        "type": "str | None"
+        "type": "str | None",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "model",
-        "type": "str | None"
+        "type": "str | None",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "temperature",
-        "type": "float | None"
+        "type": "float | None",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "max_response_tokens",
-        "type": "int"
+        "type": "int",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "session_mode",
-        "type": "SessionMode"
+        "type": "SessionMode",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "prompt_template_version",
-        "type": "str | None"
+        "type": "str | None",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "prompt_sha256",
-        "type": "str | None"
+        "type": "str | None",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "tool_set_version",
-        "type": "str | None"
+        "type": "str | None",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "tool_schema_sha256",
-        "type": "str | None"
+        "type": "str | None",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "stub_script_sha256",
-        "type": "str | None"
+        "type": "str | None",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "feedback_formatter_version",
-        "type": "str"
+        "type": "str",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "context",
-        "type": "tuple[ContextBlock, ...]"
+        "type": "tuple[ContextBlock, ...]",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "context_skipped",
-        "type": "tuple[ContextSkipped, ...]"
+        "type": "tuple[ContextSkipped, ...]",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "pricing",
-        "type": "PricingSnapshot | None"
+        "type": "PricingSnapshot | None",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "metrics_collectors",
-        "type": "tuple[str, ...]"
+        "type": "tuple[str, ...]",
+        "has_default": false
       },
       {
-        "has_default": false,
         "name": "forked_from",
-        "type": "ForkOrigin | None"
+        "type": "ForkOrigin | None",
+        "has_default": false
+      },
+      {
+        "name": "base_url",
+        "type": "str | None",
+        "has_default": true
       }
-    ],
-    "kind": "dataclass"
+    ]
   },
   "TurnKind": {
+    "kind": "alias",
+    "origin": "Literal",
     "args": [
       "'task'",
       "'gate_feedback'",
       "'smoke_feedback'"
-    ],
-    "kind": "alias",
-    "origin": "Literal"
+    ]
   },
   "Workspace": {
     "kind": "protocol",
@@ -730,11 +735,11 @@
     }
   },
   "WorkspaceFactory": {
+    "kind": "alias",
+    "origin": "Callable",
     "args": [
       "[]",
       "<class 'agenttrial.contracts.protocols.Workspace'>"
-    ],
-    "kind": "alias",
-    "origin": "Callable"
+    ]
   }
 }

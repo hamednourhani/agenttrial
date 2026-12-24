@@ -375,3 +375,20 @@ def test_adapter_registry_validates_config_and_rejects_unknown() -> None:
 
     with pytest.raises(UnknownAdapterError):
         registry.create_gate(AdapterConfigBlock(type="missing_gate", config={}))
+
+
+def test_path_scrubber_redacts_secrets_and_bearer_tokens() -> None:
+    secret = "my-custom-provider-token-999"
+    sk_token = "sk-" + "proj-1234567890abcdef"
+    scrubber = PathScrubber(secrets=(secret,))
+    raw = (
+        f"401 Unauthorized: key={secret} "
+        "header='Bearer abcdefghijklmnop' "
+        f"hint='{sk_token}'"
+    )
+    scrubbed = scrubber.scrub(raw)
+    assert secret not in scrubbed
+    assert "abcdefghijklmnop" not in scrubbed
+    assert sk_token not in scrubbed
+    assert "Bearer <SECRET>" in scrubbed
+    assert scrubbed.count("<SECRET>") == 3

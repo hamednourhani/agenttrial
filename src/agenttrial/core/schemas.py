@@ -211,6 +211,7 @@ def _parse_treatment(data: dict[str, Any]) -> TreatmentSpec:
         pricing=pricing,
         metrics_collectors=tuple(data["metrics_collectors"]),
         forked_from=forked_from,
+        base_url=data.get("base_url"),
     )
 
 

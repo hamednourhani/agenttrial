@@ -12,12 +12,14 @@ import os
 import re
 import tempfile
 import traceback
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 _UNIX_HOME_RE = re.compile(r"/(?:home|Users)/[A-Za-z0-9._-]+")
 _WINDOWS_HOME_RE = re.compile(r"[A-Za-z]:\\Users\\[A-Za-z0-9._-]+")
+_BEARER_SECRET_RE = re.compile(r"Bearer\s+[A-Za-z0-9._~+/=-]{8,}")
+_SK_SECRET_RE = re.compile(r"\bsk-[A-Za-z0-9_-]{8,}\b")
 
 
 class PathScrubber:
@@ -31,6 +33,7 @@ class PathScrubber:
         runs_root: Path | str | None = None,
         home_dir: Path | str | None = None,
         temp_dir: Path | str | None = None,
+        secrets: Sequence[str] = (),
     ) -> None:
         self.hit_count = 0
         pairs: list[tuple[str, str]] = []
@@ -65,12 +68,25 @@ class PathScrubber:
         for prefix, placeholder in sorted(pairs, key=lambda item: len(item[0]), reverse=True):
             deduped.setdefault(prefix, placeholder)
         self._replacements: tuple[tuple[str, str], ...] = tuple(deduped.items())
+        self._secrets: tuple[str, ...] = tuple(
+            sorted(
+                {s for s in secrets if isinstance(s, str) and len(s) >= 4},
+                key=len,
+                reverse=True,
+            )
+        )
 
     def scrub(self, text: str) -> str:
-        """Replace known roots and generic user-home prefixes inside ``text``."""
+        """Replace secrets, known roots, and generic user-home prefixes inside ``text``."""
         if not text:
             return text
         result = text
+        for secret in self._secrets:
+            if secret in result:
+                hits = result.count(secret)
+                result = result.replace(secret, "<SECRET>")
+                self.hit_count += hits
+
         for prefix, placeholder in self._replacements:
             if prefix in result:
                 hits = result.count(prefix)
@@ -91,8 +107,18 @@ class PathScrubber:
             self.hit_count += 1
             return "<HOME>"
 
+        def _replace_bearer(match: re.Match[str]) -> str:
+            self.hit_count += 1
+            return "Bearer <SECRET>"
+
+        def _replace_sk(match: re.Match[str]) -> str:
+            self.hit_count += 1
+            return "<SECRET>"
+
         result = _UNIX_HOME_RE.sub(_replace_unix, result)
         result = _WINDOWS_HOME_RE.sub(_replace_windows, result)
+        result = _BEARER_SECRET_RE.sub(_replace_bearer, result)
+        result = _SK_SECRET_RE.sub(_replace_sk, result)
         return result
 
     def scrub_value(self, value: Any) -> Any:

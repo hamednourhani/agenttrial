@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
@@ -48,6 +49,44 @@ def treatment_paths(experiment_dir: Path, arm: str) -> tuple[Path, Path]:
     """Return ``(treatment_json_path, context_dir)`` under ``treatments/<arm>/``."""
     arm_dir = experiment_dir / "treatments" / arm
     return arm_dir / "treatment.json", arm_dir / "context"
+
+
+def stub_script_snapshot_path(experiment_dir: Path, arm: str) -> Path:
+    """Return the snapshotted stub script path under ``treatments/<arm>/``."""
+    return experiment_dir / "treatments" / arm / "stub_script.json"
+
+
+def copy_stub_script_snapshot(source_script: Path, experiment_dir: Path, arm: str) -> Path:
+    """Copy a stub script into ``treatments/<arm>/stub_script.json`` with mode ``0644``."""
+    dest = stub_script_snapshot_path(experiment_dir, arm)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source_script, dest)
+    os.chmod(dest, 0o644)
+    return dest
+
+
+def validate_context_inputs(context_paths: Sequence[Path]) -> None:
+    """Validate ``--context`` paths and UTF-8 readability before creating any files."""
+    for input_path in context_paths:
+        if not input_path.exists():
+            msg = f"Context path does not exist: {input_path.name}"
+            raise InvalidContextError(msg)
+        if input_path.is_file():
+            _read_utf8_bytes(input_path)
+            continue
+        if input_path.is_dir():
+            for item in sorted(
+                input_path.rglob("*"),
+                key=lambda p: p.relative_to(input_path).as_posix(),
+            ):
+                rel_parts = item.relative_to(input_path).parts
+                if any(part.startswith(".") for part in rel_parts):
+                    continue
+                if item.is_file():
+                    _read_utf8_bytes(item)
+            continue
+        msg = f"Context path is neither a file nor directory: {input_path.name}"
+        raise InvalidContextError(msg)
 
 
 def snapshot_context_inputs(
@@ -146,6 +185,7 @@ def treatment_to_dict(spec: TreatmentSpec) -> dict[str, Any]:
         "arm": spec.arm,
         "agent": spec.agent,
         "provider": spec.provider,
+        "base_url": spec.base_url,
         "base_url_label": spec.base_url_label,
         "base_url_sha256": spec.base_url_sha256,
         "api_key_env": spec.api_key_env,
