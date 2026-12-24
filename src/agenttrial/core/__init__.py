@@ -1,5 +1,21 @@
 """Core orchestration engine, registries, snapshotter, validator, and logging."""
 
+from agenttrial.core.event_log import EventLogger
+from agenttrial.core.feedback import FEEDBACK_FORMATTER_VERSION, FeedbackFormatter
+from agenttrial.core.locks import (
+    LockHeldError,
+    RunLock,
+    RunState,
+    is_lock_held,
+    lock_paths,
+    read_run_state,
+)
+from agenttrial.core.logging_setup import (
+    RunLoggerHandle,
+    clear_log_context,
+    configure_logging,
+    set_log_context,
+)
 from agenttrial.core.models import (
     AdapterConfigBlock,
     ExperimentNoteEvent,
@@ -19,30 +35,74 @@ from agenttrial.core.models import (
     TaskStartedEvent,
     ValidationIssue,
 )
+from agenttrial.core.registry import (
+    AdapterConfigError,
+    AdapterRegistry,
+    UnknownAdapterError,
+)
 from agenttrial.core.schemas import SchemaRegistry, SchemaValidationError
+from agenttrial.core.scrubber import PathScrubber, PathScrubbingFilter
+from agenttrial.core.snapshot import (
+    DirtySuiteError,
+    ExperimentExistsError,
+    ResolvedSuite,
+    SnapshotIncompleteError,
+    SnapshotIntegrityError,
+    Snapshotter,
+    SuiteResolutionError,
+    SuiteResolver,
+    compute_directory_sha256,
+)
 from agenttrial.core.validator import natural_sort_key, resolve_contained_path, validate_suite
 
 __all__ = [
+    "FEEDBACK_FORMATTER_VERSION",
     "AdapterConfigBlock",
+    "AdapterConfigError",
+    "AdapterRegistry",
+    "DirtySuiteError",
+    "EventLogger",
+    "ExperimentExistsError",
     "ExperimentNoteEvent",
+    "FeedbackFormatter",
     "FeedbackTruncated",
     "IterationFinishedEvent",
+    "LockHeldError",
     "MetricsEntry",
+    "PathScrubber",
+    "PathScrubbingFilter",
     "ProvenanceSpec",
+    "ResolvedSuite",
+    "RunLock",
     "RunLogEvent",
+    "RunLoggerHandle",
+    "RunState",
     "RunnerProvenance",
     "ScenarioFileSpec",
     "ScenarioSpec",
     "ScenarioStep",
     "SchemaRegistry",
     "SchemaValidationError",
+    "SnapshotIncompleteError",
+    "SnapshotIntegrityError",
+    "Snapshotter",
     "SuiteProvenance",
+    "SuiteResolutionError",
+    "SuiteResolver",
     "SuiteSpec",
     "SuiteValidationResult",
     "TaskFinishedEvent",
     "TaskStartedEvent",
+    "UnknownAdapterError",
     "ValidationIssue",
+    "clear_log_context",
+    "compute_directory_sha256",
+    "configure_logging",
+    "is_lock_held",
+    "lock_paths",
     "natural_sort_key",
+    "read_run_state",
     "resolve_contained_path",
+    "set_log_context",
     "validate_suite",
 ]
