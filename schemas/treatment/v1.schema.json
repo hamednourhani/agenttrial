@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agenttrial.dev/schemas/treatment/v1.schema.json",
+  "title": "agenttrial arm treatment specification (v1)",
+  "description": "Frozen per-arm treatment identity and snapshotted context hashes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "experiment_id",
+    "arm",
+    "agent",
+    "provider",
+    "base_url_label",
+    "base_url_sha256",
+    "api_key_env",
+    "model",
+    "temperature",
+    "max_response_tokens",
+    "session_mode",
+    "prompt_template_version",
+    "prompt_sha256",
+    "tool_set_version",
+    "tool_schema_sha256",
+    "stub_script_sha256",
+    "feedback_formatter_version",
+    "context",
+    "context_skipped",
+    "pricing",
+    "metrics_collectors",
+    "forked_from"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "experiment_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+    },
+    "arm": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+    },
+    "agent": {
+      "type": "string",
+      "minLength": 1
+    },
+    "provider": {
+      "type": ["string", "null"]
+    },
+    "base_url_label": {
+      "type": ["string", "null"]
+    },
+    "base_url_sha256": {
+      "$ref": "#/$defs/nullable_sha256"
+    },
+    "api_key_env": {
+      "type": ["string", "null"]
+    },
+    "model": {
+      "type": ["string", "null"]
+    },
+    "temperature": {
+      "type": ["number", "null"]
+    },
+    "max_response_tokens": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "session_mode": {
+      "const": "cold_per_task"
+    },
+    "prompt_template_version": {
+      "type": ["string", "null"]
+    },
+    "prompt_sha256": {
+      "$ref": "#/$defs/nullable_sha256"
+    },
+    "tool_set_version": {
+      "type": ["string", "null"]
+    },
+    "tool_schema_sha256": {
+      "$ref": "#/$defs/nullable_sha256"
+    },
+    "stub_script_sha256": {
+      "$ref": "#/$defs/nullable_sha256"
+    },
+    "feedback_formatter_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "context": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/context_block"
+      }
+    },
+    "context_skipped": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/context_skipped"
+      }
+    },
+    "pricing": {
+      "oneOf": [
+        { "$ref": "#/$defs/pricing" },
+        { "type": "null" }
+      ]
+    },
+    "metrics_collectors": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "forked_from": {
+      "oneOf": [
+        { "$ref": "#/$defs/fork_origin" },
+        { "type": "null" }
+      ]
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "nullable_sha256": {
+      "oneOf": [
+        { "$ref": "#/$defs/sha256" },
+        { "type": "null" }
+      ]
+    },
+    "context_block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["order", "label", "snapshot_path", "sha256", "bytes"],
+      "properties": {
+        "order": { "type": "integer", "minimum": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "snapshot_path": { "type": "string", "minLength": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "bytes": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "context_skipped": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "reason"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1 },
+        "reason": { "type": "string", "minLength": 1 }
+      }
+    },
+    "pricing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "host",
+        "model",
+        "input_uncached_per_1m",
+        "input_cached_per_1m",
+        "output_per_1m"
+      ],
+      "properties": {
+        "version": { "type": "string", "minLength": 1 },
+        "host": { "type": "string", "minLength": 1 },
+        "model": { "type": "string", "minLength": 1 },
+        "input_uncached_per_1m": { "type": "number", "minimum": 0 },
+        "input_cached_per_1m": { "type": "number", "minimum": 0 },
+        "output_per_1m": { "type": "number", "minimum": 0 }
+      }
+    },
+    "fork_origin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["arm", "run_id", "task_id", "commit", "inherited_task_ids"],
+      "properties": {
+        "arm": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
+        "run_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
+        "task_id": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "inherited_task_ids": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" }
+        }
+      }
+    }
+  }
+}

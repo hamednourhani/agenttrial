@@ -1,0 +1,6 @@
+# Protected contract, schema, governance, and ADR paths
+/src/agenttrial/contracts/ @hamednourhani
+/schemas/ @hamednourhani
+/scripts/check.sh @hamednourhani
+/tests/allowed_deps.txt @hamednourhani
+/docs/adr/ @hamednourhani

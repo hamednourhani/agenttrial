@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agenttrial.dev/schemas/scenario/v1.schema.json",
+  "title": "agenttrial python_subprocess scenario file (v1)",
+  "description": "Cumulative black-box acceptance scenarios for one task.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "task_id",
+    "scenarios"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scenarios": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/scenario"
+      }
+    }
+  },
+  "$defs": {
+    "scenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "steps"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[^:\\s][^:]*$"
+        },
+        "supersedes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]+:[^:]+$"
+          }
+        },
+        "max_duration_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "run_hook": {
+          "type": "boolean",
+          "default": false
+        },
+        "hook_args": {
+          "type": "object"
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["request", "expect_ok"],
+      "properties": {
+        "request": {
+          "type": "object"
+        },
+        "expect_ok": {
+          "type": "boolean"
+        },
+        "expect_data": {},
+        "expect_error_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expect_strict_int_fields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "repeat": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}
