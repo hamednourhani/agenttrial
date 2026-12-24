@@ -29,6 +29,11 @@ dev = [
 [tool.hatch.build.targets.wheel]
 packages = ["src/agenttrial"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"schemas" = "agenttrial/_resources/schemas"
+"docs/agents" = "agenttrial/_resources/guides"
+"pricing.json" = "agenttrial/_resources/pricing.json"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

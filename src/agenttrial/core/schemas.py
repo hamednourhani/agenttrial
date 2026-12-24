@@ -56,7 +56,11 @@ UpcasterFn = Callable[[dict[str, Any]], dict[str, Any]]
 ParserFn = Callable[[dict[str, Any]], Any]
 
 _VERSION_FILE_RE = re.compile(r"^v(\d+)\.schema\.json$")
-_DEFAULT_SCHEMAS_DIR = Path(__file__).resolve().parents[3] / "schemas"
+_REPO_SCHEMAS_DIR = Path(__file__).resolve().parents[3] / "schemas"
+_PACKAGED_SCHEMAS_DIR = Path(__file__).resolve().parents[1] / "_resources" / "schemas"
+_DEFAULT_SCHEMAS_DIR = (
+    _REPO_SCHEMAS_DIR if _REPO_SCHEMAS_DIR.is_dir() else _PACKAGED_SCHEMAS_DIR
+)
 
 
 class SchemaValidationError(ValueError):

@@ -9,6 +9,7 @@ import shlex
 from pathlib import Path
 from urllib.parse import unquote
 
+from agenttrial.cli import build_parser
 from agenttrial.core import SchemaRegistry
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -74,69 +75,8 @@ def _heading_anchors(md_file: Path) -> set[str]:
 
 
 def _build_reference_cli_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="agenttrial", exit_on_error=False)
-    sub = parser.add_subparsers(dest="command", required=True)
-
-    p_val = sub.add_parser("validate", exit_on_error=False)
-    p_val.add_argument("suite_path")
-    p_val.add_argument("--json", action="store_true")
-
-    p_ins = sub.add_parser("inspect", exit_on_error=False)
-    p_ins.add_argument("suite_path")
-    p_ins.add_argument("--json", action="store_true")
-
-    p_adp = sub.add_parser("adapters", exit_on_error=False)
-    p_adp.add_argument("--json", action="store_true")
-
-    p_sch = sub.add_parser("schemas", exit_on_error=False)
-    p_sch.add_argument("action", nargs="?", choices=["show"])
-    p_sch.add_argument("kind", nargs="?")
-    p_sch.add_argument("--json", action="store_true")
-
-    p_gui = sub.add_parser("guide", exit_on_error=False)
-    p_gui.add_argument("topic", choices=["using", "suites", "analysis"])
-
-    p_sta = sub.add_parser("status", exit_on_error=False)
-    p_sta.add_argument("experiment_id")
-    p_sta.add_argument("--runs-root")
-    p_sta.add_argument("--json", action="store_true")
-
-    p_rep = sub.add_parser("report", exit_on_error=False)
-    p_rep.add_argument("experiment_id")
-    p_rep.add_argument("--runs-root")
-    p_rep.add_argument("--json", action="store_true")
-
-    p_run = sub.add_parser("run", exit_on_error=False)
-    p_run.add_argument("--runs-root")
-    p_run.add_argument("--suite")
-    p_run.add_argument("--require-clean", action="store_true")
-    p_run.add_argument("--experiment-id")
-    p_run.add_argument("--arm")
-    p_run.add_argument("--run-id")
-    p_run.add_argument("--tasks")
-    p_run.add_argument("--fork-from")
-    p_run.add_argument("--agent", choices=["direct_api", "stub"])
-    p_run.add_argument("--stub-script")
-    p_run.add_argument("--base-url")
-    p_run.add_argument("--api-key-env")
-    p_run.add_argument("--model")
-    p_run.add_argument("--temperature")
-    p_run.add_argument("--max-response-tokens", type=int)
-    p_run.add_argument("--context", action="append")
-    p_run.add_argument("--metrics")
-    p_run.add_argument("--price-input-uncached", type=float)
-    p_run.add_argument("--price-input-cached", type=float)
-    p_run.add_argument("--price-output", type=float)
-    p_run.add_argument("-v", "--verbose", action="store_true")
-    p_run.add_argument("-q", "--quiet", action="store_true")
-    p_run.add_argument("--log-level")
-    p_run.add_argument("--log-http", action="store_true")
-    p_run.add_argument("--max-iters", type=int)
-    p_run.add_argument("--max-task-tokens", type=int)
-    p_run.add_argument("--auto-smoke-retries", type=int)
-    p_run.add_argument("--step-cap", type=int)
-    p_run.add_argument("--json", action="store_true")
-
+    parser = build_parser()
+    parser.exit_on_error = False
     return parser
 
 
