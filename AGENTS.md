@@ -22,7 +22,7 @@ Python `>= 3.11`, managed with `uv`: `uv sync` · `scripts/check.sh` (single DoD
 
 ## Working Agreement
 
-- Work **one** `docs/phases/phase1-plan.md` step per PR; write the contract/schema test first.
+- Work **one** `docs/phases/phase1-plan.md` step per PR; cover every implemented component with unit/contract/integration tests in the same PR before moving on, and run `scripts/check.sh` on GitHub Actions CI once Phase 1 is wired.
 - **Stop and ask** before expanding Phase 1 scope (adapters: `local_git`, `direct_api`, `python_callable`, `python_subprocess`, `baseline_git`, `python_ast`, `stub`; CLI: `validate`, `inspect`, `adapters`, `schemas`, `run`, `status`, `report`, `guide`).
 - When a check fails, fix the code. Editing checks/snapshots or adding `noqa`, `type: ignore`, `skip`, or `xfail` requires PR justification (and an ADR for snapshot files).
 - **Precedence on conflict:** accepted ADR -> `docs/reference/` -> `docs/adapters/` -> `docs/guides/`.

@@ -4,7 +4,7 @@
 > **Read this when:** Picking the next Phase 1 implementation PR or verifying step completion.
 > **Source of truth:** Adapter list in [../reference/contracts.md §1](../reference/contracts.md#1-phase-1-adapter-table-canonical-home); schemas in [../reference/schemas.md](../reference/schemas.md).
 
-Execute steps in order. Do not start the next step until the current step's completion criterion passes.
+Execute steps in order. Cover every step's important behavior with tests in the same PR before moving on. Do not start the next step until the current step's completion criterion passes.
 
 ---
 
@@ -54,7 +54,8 @@ Execute steps in order. Do not start the next step until the current step's comp
 ## Step 7: CLI, Console UX, Playbooks, `REPORT.md` & Offline Quickstart
 - Implement CLI commands (`validate`, `inspect`, `adapters`, `schemas` / `schemas show <kind>`, `guide {using,suites,analysis}`, `run`, `status`, `report`) with ID regex, `--runs-root` precedence, stdout-only results / stderr logs, `-v/-q/--log-level/--log-http`, 30s heartbeat, live/stale `status` states, `--json` failure shape + stable error codes, engine-outcome-to-exit-code mapping (`0-7`), exact MTTR calculation, `iteration_finished`-summed totals, and byte-identical `REPORT.md`.
 - Package `docs/agents/*.md` and `schemas/` as resources so installed users have them without cloning the repo.
-- **Done when:** Every command in the [README offline quickstart](../../README.md#offline-quickstart-no-api-key-required) runs cleanly, `agenttrial validate examples/minimal-v1` exits `0`, and `scripts/check.sh` passes cleanly.
+- Add `.github/workflows/ci.yml` running `scripts/check.sh` on pull requests and `main` (required status check).
+- **Done when:** Every command in the [README offline quickstart](../../README.md#offline-quickstart-no-api-key-required) runs cleanly, `agenttrial validate examples/minimal-v1` exits `0`, and `scripts/check.sh` passes cleanly (locally and on CI).
 
 ## Step 8: Real-Suite Conformance & v1 Freeze
 - Migrate a real multi-task suite (with its reference implementation and mutation tests) into `agenttrial-suites`, and run `agenttrial`'s `python_subprocess` gate against that reference implementation.
