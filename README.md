@@ -18,7 +18,7 @@ flowchart LR
 
 ## Offline Quickstart (No API Key Required)
 
-Run the bundled toy suite (`examples/minimal-v1`) immediately with the built-in `stub` agent:
+Run the bundled toy suite (`examples/minimal-v1`) immediately with the scripted `stub` agent:
 
 ```bash
 # Install for local development
@@ -29,11 +29,12 @@ uv sync
 # 1. Validate the bundled toy fixture
 uv run agenttrial validate examples/minimal-v1
 
-# 2. Run an offline experiment using the stub agent (zero API calls)
+# 2. Run an offline experiment using the scripted stub agent (zero API calls)
 uv run agenttrial run \
   --suite examples/minimal-v1 \
   --arm baseline \
   --agent stub \
+  --stub-script examples/minimal-v1/stub_script.json \
   --experiment-id quickstart-demo
 
 # 3. Inspect status and print + write REPORT.md
@@ -43,7 +44,7 @@ uv run agenttrial report quickstart-demo
 
 ## Real API Example
 
-Point `--suite` at any local Suite Pack (for example, a clone of [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites)):
+Point `--suite` at any local Suite Pack (for example, a clone of [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites)). `--api-key-env` is required whenever `--base-url` is provided (so the wrong provider key is never sent to a third-party host):
 
 ```bash
 # Control arm (creates frozen snapshot)
@@ -77,7 +78,7 @@ Experiments are stored under `--runs-root`, then `$AGENTTRIAL_RUNS_ROOT`, defaul
 
 ## CLI Summary
 
-All read/inspection commands support deterministic `--json` output. See [docs/reference/cli.md](docs/reference/cli.md) for full flags, mode inference, and exit codes (`0-7`):
+All read/inspection commands support deterministic `--json` output. See [docs/reference/cli.md](docs/reference/cli.md) for full flags, `--json` shapes, mode inference, and exit codes (`0-7`):
 
 - `validate <suite_path>` - validate `suite.json`, scenarios, containment, and `hooks.py` syntax
 - `inspect <suite_path>` - print resolved `SuiteSpec`, ordered tasks, and required adapters
@@ -93,13 +94,13 @@ All read/inspection commands support deterministic `--json` output. See [docs/re
 
 | Goal | Document |
 | --- | --- |
-| Understand exact terms (arm, run, iteration, attempt, limits) | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
-| Understand the pipeline, lifecycle, locking, and repo layout | [docs/architecture.md](docs/architecture.md) |
+| Understand exact terms (arm, run, iteration, attempt, regression) | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
+| Understand the pipeline, lifecycle, threat model, and repo layout | [docs/architecture.md](docs/architecture.md) |
 | Run experiments, resume stalls, or fork arms | [docs/guides/experiments.md](docs/guides/experiments.md) |
 | Write a treatment-neutral Suite Pack | [docs/guides/suite-authoring.md](docs/guides/suite-authoring.md) |
 | Inspect CLI flags, `--json` contracts, and exit codes | [docs/reference/cli.md](docs/reference/cli.md) |
 | Add or review a `Protocol` contract or adapter | [docs/reference/contracts.md](docs/reference/contracts.md) |
-| Inspect JSON Schemas and path-privacy rules | [docs/reference/schemas.md](docs/reference/schemas.md) |
+| Inspect JSON Schemas, examples, and path-privacy rules | [docs/reference/schemas.md](docs/reference/schemas.md) |
 | Review Phase 1 implementation order | [docs/phases/phase1-plan.md](docs/phases/phase1-plan.md) |
 | See deferred Phase 2+ plans and non-goals | [docs/roadmap.md](docs/roadmap.md) |
 | Understand key design trade-offs (ADRs) | [docs/adr/README.md](docs/adr/README.md) |

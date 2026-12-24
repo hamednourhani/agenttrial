@@ -2,11 +2,11 @@
 
 > **Status:** Normative
 > **Read this when:** Running an offline smoke test, launching a multi-arm A/B trial, resuming after a stall, forking an arm, or generating reports.
-> **Source of truth:** Full CLI flags and exit codes live in [../reference/cli.md](../reference/cli.md).
+> **Source of truth:** Full CLI flags, `--json` shapes, and exit codes live in [../reference/cli.md](../reference/cli.md).
 
 ---
 
-## 1. Offline Trial With the `stub` Agent
+## 1. Offline Trial With the Scripted `stub` Agent
 
 Verify the full runner loop with zero API keys or external suite repos:
 
@@ -17,6 +17,7 @@ uv run agenttrial run \
   --suite examples/minimal-v1 \
   --arm baseline \
   --agent stub \
+  --stub-script examples/minimal-v1/stub_script.json \
   --experiment-id demo-offline
 
 uv run agenttrial status demo-offline
@@ -27,8 +28,10 @@ uv run agenttrial report demo-offline
 
 ## 2. Two-Arm A/B Experiment (Control vs `--context`)
 
+`--api-key-env` is required whenever `--base-url` is provided:
+
 ```bash
-# Arm 1 (CREATE mode): freezes snapshot/ once
+# Arm 1 (CREATE mode): atomically freezes snapshot/ once
 agenttrial run \
   --suite path/to/my-suite \
   --arm unguided \
@@ -51,35 +54,30 @@ agenttrial run \
 ```
 
 Notes:
-- `--context` is **repeatable**. Files are injected into the system prompt in exact CLI order (folders expand in sorted relative path order, skipping dot-dirs).
-- `--session-mode` defaults to `continuous`. Pass `--session-mode cold_per_task` to opt into a fresh session per task.
-- `--tasks task_01..task_10` lets you run tasks in slices.
+- `--context` is **repeatable**. Files enter the system prompt in exact CLI order (folders expand in sorted relative path order, skipping dot-dirs).
+- `--session-mode` defaults to `cold_per_task` (fresh session per `(task_id, attempt)`, continuous across iterations within it).
+- `--tasks task_01..task_10` runs tasks in slices.
 
 ---
 
 ## 3. Resuming After a Stall (With Raised Limits)
 
-If `task_12` stalls at the token cap (exit `6`), the arm stops cleanly without running `task_13` on broken code. Raise the cap and resume:
+If `task_12` stalls at the token cap (exit `6`), the arm stops cleanly without running `task_13` on broken code. You do **not** re-type treatment flags or `--context` files - `agenttrial` loads the frozen treatment directly from `treatments/guided/treatment.json`:
 
 ```bash
 agenttrial run \
   --experiment-id context-ab-01 \
   --arm guided \
-  --agent direct_api \
-  --base-url https://api.example.com/v1 \
-  --api-key-env MY_PROVIDER_API_KEY \
-  --model your-model-name \
-  --context ./AGENTS.md \
-  --context ./docs/rules/ \
   --max-task-tokens 16000000
 ```
 
 What happens automatically:
-- Tasks `01..11` (already passed) are skipped.
+- Already-passed tasks (`01..11`) are skipped.
+- Live external `--context` files are **never** re-read.
 - Workspace resets to `task_12`'s clean `base_commit`.
 - `attempt` increments (`1 -> 2`) with fresh iteration/token counters.
-- `experiment_note` events (`task_resumed`, `limits_changed`) are appended to `run-log.jsonl` and displayed in `REPORT.md`.
-- Failed attempt tokens and cost remain included in totals; `task_12`'s pass/fail status is its latest `task_finished`.
+- `experiment_note` events (`task_resumed`, `limits_changed`) are appended to `run-log.jsonl` and shown in `REPORT.md`.
+- Failed attempt tokens and cost remain in totals (reports sum all `iteration_finished` events).
 
 If an API HTTP 5xx or network drop occurs, the runner exits `7` (`infra_error`), which is resumable without being mislabeled as a model stall.
 
@@ -87,7 +85,7 @@ If an API HTTP 5xx or network drop occurs, the runner exits `7` (`infra_error`),
 
 ## 4. Forking a New Arm Mid-Experiment (`--fork-from`)
 
-To test a different model or context starting from an existing arm's passed-task checkpoint:
+Branch a new arm from an existing arm's passed-task checkpoint (for a mid-stream treatment swap or to avoid re-paying for the prefix):
 
 ```bash
 agenttrial run \
@@ -101,18 +99,18 @@ agenttrial run \
   --context ./AGENTS.md
 ```
 
-The runner copies `guided:run-01`'s workspace at `task_10`'s commit into `.workspaces/guided-alt-model/run-01/`, records `forked_from` in `treatments/guided-alt-model.json`, and runs from `task_11` onward.
+`agenttrial` requires the source `(arm, run_id)` lock to be free, clones its git workspace preserving full history, records `forked_from` (with `inherited_task_ids`) in `treatments/guided-alt-model/treatment.json`, runs from `task_11` onward, and prints `Forked from guided at task_10` in `REPORT.md`.
 
 ---
 
 ## 5. Reporting & Deep Analysis
 
 ```bash
-# Terminal summary + atomically write <experiment_id>/REPORT.md
+# Print per-arm/per-task summary and atomically write <experiment_id>/REPORT.md
 agenttrial report context-ab-01
 
 # Machine-readable summary for scripts or AI agents
 agenttrial report context-ab-01 --json
 ```
 
-`REPORT.md` never touches a human-authored `README.md` inside the experiment directory. For deep root-cause analysis (MTTR curves, blast radius, tool-call breakdowns, regressions), inspect `run-log.jsonl` directly or pass it to an analysis script/agent.
+`REPORT.md` is byte-identical on regeneration (no generation timestamp or local paths) and never touches a human-authored `README.md` inside the experiment directory.

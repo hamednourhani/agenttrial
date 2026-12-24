@@ -8,14 +8,14 @@
 
 ## 1. Schema Registry & In-Memory Upcaster
 
-All external inputs and persisted JSON/JSONL artifacts carry `"schema_version"` and validate against committed JSON Schemas under `schemas/<kind>/v<N>.schema.json`:
+Every external input and persisted JSON/JSONL artifact carries `"schema_version"` (string `"1"` in v1) and validates against `schemas/<kind>/v<N>.schema.json`:
 
 1. Read raw JSON and inspect `"schema_version"`.
 2. Validate strictly against `schemas/<kind>/v<N>.schema.json`.
 3. Upcast in memory along `vN -> vN+1 -> ... -> latest` into the canonical typed dataclass.
 4. Core, adapters, and `report/` never consume raw JSON dicts.
 
-Phase 1 implements only `v1` schemas, with a minimal ~20-line upcaster chain verified by a simulated `v2` test in `tests/schemas/`.
+Tagged JSON blocks in docs use `` ```json schema=<kind>/v1 `` so CI automatically validates every example below against the real schemas.
 
 ---
 
@@ -33,13 +33,12 @@ Phase 1 implements only `v1` schemas, with a minimal ~20-line upcaster chain ver
 
 ## 3. `suite/v1` (Language-Agnostic Manifest)
 
-Key rules:
-- **Zero treatment fields:** no `guides`, `context`, `model`, `agent`, or token caps.
-- **Zero language-specific fields in core:** there is **no** top-level `runtime` object. Each capability block (`smoke_check`, `gate`, and each item in `metrics[]`) requires only `{"type": "<adapter_name>"}` with `additionalProperties: true`. `AdapterRegistry` validates the block against that adapter's registered `config_schema`.
-- **`metrics` is an array:** lists suite-recommended collectors (`[{"type": "python_ast"}]`). CLI `--metrics` replaces this list; `baseline_git` is always included.
-- **Task ordering & IDs:** `tasks.order` is natural sort (`task_2` before `task_10`). `task_id` is the filename stem matching `^[A-Za-z0-9_-]+$`. Task prompt files and scenario files must pair 1:1.
+- **Zero treatment fields:** no `guides`, `context`, `model`, `agent`, or caps.
+- **Zero language fields in core:** no top-level `runtime` object. Each block in `smoke_check`, `gate`, and `metrics[]` requires only `{"type": "<adapter_name>"}` with `additionalProperties: true`, validated by that adapter's registered `config_schema`.
+- **`metrics` is an array:** CLI `--metrics` replaces this list; `baseline_git` always runs.
+- **Task ordering & IDs:** natural sort (`task_2` before `task_10`). `task_id` is the filename stem matching `^[A-Za-z0-9_-]+$`. Task prompt files and scenario files pair 1:1.
 
-```json
+```json schema=suite/v1
 {
   "schema_version": "1",
   "suite_id": "minimal-v1",
@@ -53,6 +52,7 @@ Key rules:
     "type": "python_callable",
     "package_name": "app",
     "target": "app:create_system",
+    "expect_method": "handle",
     "timeout_seconds": 30
   },
   "gate": {
@@ -64,7 +64,8 @@ Key rules:
     "invariant_hook": null
   },
   "metrics": [
-    { "type": "baseline_git" }
+    { "type": "baseline_git" },
+    { "type": "python_ast" }
   ]
 }
 ```
@@ -73,27 +74,53 @@ Key rules:
 
 ## 4. `scenario/v1` (`python_subprocess` Gate Input)
 
-Owned by the `python_subprocess` adapter. Full semantics (strict type equality, exact dict key sets, `repeat` with `{i}`, `supersedes`, `passed` rule, `max_duration_ms`, and `hooks.py` invocation) are documented in [../adapters/python-subprocess-gate.md](../adapters/python-subprocess-gate.md).
+Owned by `python_subprocess`. Full evaluation semantics (`handle()` protocol, fresh instance per scenario, scalar vs container strictness, result-file verdict channel, `hooks.py` signature) are in [../adapters/python-subprocess-gate.md](../adapters/python-subprocess-gate.md).
 
-Top-level fields:
-- `schema_version`: `"1"` (required)
-- `task_id`: string matching the paired task file stem
-- `scenarios`: non-empty array of `{name, steps, supersedes?, max_duration_ms?, skip_hook?}`
-  - Scenario ID is `"{task_id}:{name}"`; `name` MUST NOT contain `:`.
-  - Every `supersedes` entry must reference an existing scenario in an **earlier** task.
-  - Each step has `{request, expect_ok, expect_data?, expect_error_code?, expect_strict_int_fields?, repeat?}`.
+Schema rules:
+- Allowed top-level keys (`additionalProperties: false`): `schema_version` (`"1"`), `task_id`, optional `title`, `scenarios`.
+- Allowed scenario keys (`additionalProperties: false`): `name` (no `:`), `steps`, optional `supersedes`, optional `max_duration_ms`, optional `run_hook` (boolean, default **`false`**, opt-in), optional `hook_args` (object passed via `ctx.hook_args`).
+- Allowed step keys (`additionalProperties: false`): `request`, `expect_ok`, optional `expect_data`, optional `expect_error_code`, optional `expect_strict_int_fields`, optional `repeat` (integer; `{i}` substitutes **0-based** `0..repeat-1`).
+- Every `supersedes` target must exist in a strictly earlier task.
+
+```json schema=scenario/v1
+{
+  "schema_version": "1",
+  "task_id": "task_02",
+  "title": "Orders and error handling",
+  "scenarios": [
+    {
+      "name": "create_and_reject_duplicate",
+      "supersedes": ["task_01:legacy_ping"],
+      "run_hook": true,
+      "hook_args": { "skip_balance_match": false },
+      "steps": [
+        {
+          "request": { "op": "create_item", "id": "ITEM-{i}" },
+          "repeat": 2,
+          "expect_ok": true,
+          "expect_data": { "id": "ITEM-{i}", "qty": 0 },
+          "expect_strict_int_fields": ["qty"]
+        },
+        {
+          "request": { "op": "create_item", "id": "ITEM-0" },
+          "expect_ok": false,
+          "expect_error_code": "DUPLICATE_ID"
+        }
+      ]
+    }
+  ]
+}
+```
 
 ---
 
 ## 5. `provenance/v1` (`snapshot/provenance.json`)
 
-Decouples suite identity from runner identity.
+- **`sha256` (directory hash):** SHA-256 over `sorted(relpath + "\0" + file_sha256)` for the snapshot file set only. Re-verified on every resume/extend/fork; mismatch exits `5`.
+- **Written last** during atomic snapshot creation; missing `provenance.json` exits `4`.
+- Non-git suite directories: `git_commit: null`, `git_dirty: null`. All `sha256` fields match `^[0-9a-f]{64}$`.
 
-- **`sha256` (directory hash):** SHA-256 over `sorted(relpath + "\0" + file_sha256)` for the **snapshot file set only** (excludes `reference/` and `tests/`). Re-verified on every resume, extend, or fork; mismatch exits `5`.
-- **Non-git suite directories:** `git_commit: null`, `git_dirty: null`.
-- Pattern for all `sha256` fields across every schema: `^[0-9a-f]{64}$`.
-
-```json
+```json schema=provenance/v1
 {
   "schema_version": "1",
   "experiment_id": "quickstart-demo",
@@ -115,11 +142,11 @@ Decouples suite identity from runner identity.
 
 ---
 
-## 6. `treatment/v1` (`treatments/<arm>.json`)
+## 6. `treatment/v1` (`treatments/<arm>/treatment.json`)
 
-Captures the frozen **treatment identity** of one arm (cannot change on resume). Operational limits (`max_iters`, `max_task_tokens`, `auto_smoke_retries`, `step_cap`) are NOT part of treatment identity; they are logged on every `task_started.limits`.
+Single canonical list of **treatment identity** (frozen per arm; cannot change on resume). Operational limits (`max_iters`, `max_task_tokens`, `auto_smoke_retries`, `step_cap`) live on `task_started.limits`, not here.
 
-```json
+```json schema=treatment/v1
 {
   "schema_version": "1",
   "experiment_id": "my-trial",
@@ -127,12 +154,16 @@ Captures the frozen **treatment identity** of one arm (cannot change on resume).
   "agent": "direct_api",
   "provider": "openai-compatible",
   "base_url_label": "api.example.com",
+  "api_key_env": "MY_PROVIDER_API_KEY",
   "model": "example-model",
   "temperature": 0.0,
   "max_response_tokens": 8192,
-  "session_mode": "continuous",
+  "session_mode": "cold_per_task",
   "prompt_template_version": "direct_api/v1",
+  "prompt_sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
   "tool_set_version": "direct_api_tools/v1",
+  "tool_schema_sha256": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
+  "stub_script_sha256": null,
   "feedback_formatter_version": "core_feedback/v1",
   "context": [
     {
@@ -149,11 +180,13 @@ Captures the frozen **treatment identity** of one arm (cannot change on resume).
 }
 ```
 
-Notes:
-- `pricing`: when known, stores the exact frozen rates `{"version": "...", "input_uncached_per_1m": ..., "input_cached_per_1m": ..., "output_per_1m": ...}`. When unknown, `null` (never guessed; no secrets stored).
-- `base_url_label`: host/label only, never credentials or query strings.
-- `context`: preserves exact CLI order and relative subfolders under `treatments/<arm>/context/`; records 64-hex `sha256` and `bytes` for every file.
-- `forked_from`: `null` or `{"arm": "...", "run_id": "...", "task_id": "...", "commit": "..."}`.
+Field notes:
+- `api_key_env`: env var **name** only (never value), so resume can reuse it.
+- `model`: `string | null` (required iff `agent == "direct_api"`, `null` for `stub`).
+- `temperature`: `number | null` (`null` omits the parameter for reasoning models that reject it).
+- `session_mode`: default `"cold_per_task"`.
+- `pricing`: frozen `{"version", "host", "model", "input_uncached_per_1m", "input_cached_per_1m", "output_per_1m"}` when known, or `null` when unknown.
+- `forked_from`: `null` or `{"arm", "run_id", "task_id", "commit", "inherited_task_ids"}`.
 
 ---
 
@@ -161,25 +194,26 @@ Notes:
 
 Each line is one JSON object with `"schema_version": "1"` and `"event"` discriminator (`oneOf`):
 
-1. **`task_started`**
-   - Core: `experiment_id`, `arm`, `run_id`, `task_id`, `attempt` (1-based), `timestamp`, `base_commit`, `runner_version`, `runner_git_commit`.
-   - `limits`: `{"max_iters", "max_task_tokens", "auto_smoke_retries", "step_cap"}`.
-2. **`iteration_finished`**
-   - Core: `experiment_id`, `arm`, `run_id`, `task_id`, `attempt`, `iteration`, `timestamp`.
-   - Smoke & Gate: `smoke_retries`, `smoke_passed_final`, `gate_passed`, `active_passed`, `active_total`, `failed_ids` (capped), `regression_task_ids`, `failure_class` (`null` if passed).
-   - Churn (for blast radius / MTTR): `diff_stats` (`files_changed`, `lines_added`, `lines_deleted`).
-   - Telemetry: `input_tokens`, `cached_tokens`, `output_tokens`, `reasoning_tokens`, `served_model`, `cost_usd`, `tool_calls`, `wall_time_ms`.
-   - `extensions`: namespaced per-adapter dict (recommended key: `tool_calls_by_name`).
-3. **`task_finished`**
-   - Core: `experiment_id`, `arm`, `run_id`, `task_id`, `attempt`, `timestamp`.
-   - Outcome: `passed`, `stop_reason` (`passed | max_iters | token_cap | step_cap | infra_error`), `iterations_used`, `regression_task_ids`.
-   - Totals: `total_input_tokens`, `total_cached_tokens`, `total_output_tokens`, `total_reasoning_tokens`, `total_cost_usd` (`null` if any iteration cost is `null`), `total_wall_time_ms`.
-   - `metrics`: `{collector_name: {available, values, error}}` (per-task collectors including `baseline_git` and `python_ast`).
-4. **`experiment_note`**
-   - `experiment_id`, `arm` (`null` if experiment-wide), `run_id` (`null` if experiment-wide), `task_id` (`null` if not task-scoped), `timestamp`.
-   - `note_kind`: strict enum `limits_changed | task_resumed | runner_changed | free`.
-   - `message`: human-readable summary (path-scrubbed).
-   - `details`: structured object (e.g., old/new limits for `limits_changed`).
+- **`task_started`**: includes `attempt`, `base_commit`, `limits`, `runner_version`, `runner_git_commit`.
+- **`iteration_finished`**: `gate_passed` and `failure_class` are **nullable** (set to `null` when aborted by `infra_error`). Includes `active_passed`, `active_total`, `failed_ids` (capped), `regression_task_ids`, `smoke_retries`, `smoke_passed_final`, `diff_stats`, normalized tokens, `reasoning_tokens`, `served_model`, `cost_usd`, `tool_calls`, `wall_time_ms`, and `extensions` (recommended key: `tool_calls_by_name`).
+- **`task_finished`**: `stop_reason` enum `passed | max_iters | token_cap | step_cap | context_overflow | infra_error`, totals, and per-task `metrics`.
+- **`experiment_note`**: `note_kind` enum `limits_changed | task_resumed | runner_changed | arm_forked | free`.
+
+```json schema=run-log/v1
+{"schema_version":"1","event":"task_started","experiment_id":"my-trial","arm":"guided","run_id":"run-01","task_id":"task_01","attempt":1,"timestamp":"2026-12-24T12:00:01Z","base_commit":"0000000000000000000000000000000000000000","runner_version":"0.1.0","runner_git_commit":"fedcba9876543210fedcba9876543210fedcba98","limits":{"max_iters":5,"max_task_tokens":8000000,"auto_smoke_retries":3,"step_cap":60}}
+```
+
+```json schema=run-log/v1
+{"schema_version":"1","event":"iteration_finished","experiment_id":"my-trial","arm":"guided","run_id":"run-01","task_id":"task_01","attempt":1,"iteration":1,"timestamp":"2026-12-24T12:00:25Z","smoke_retries":0,"smoke_passed_final":true,"gate_passed":true,"active_passed":2,"active_total":2,"failed_ids":[],"regression_task_ids":[],"failure_class":null,"diff_stats":{"files_changed":2,"lines_added":48,"lines_deleted":0},"input_tokens":4200,"cached_tokens":1800,"output_tokens":620,"reasoning_tokens":null,"served_model":"example-model","cost_usd":null,"tool_calls":5,"wall_time_ms":24000,"extensions":{"direct_api":{"tool_calls_by_name":{"write_file":2,"read_file":3}}}}
+```
+
+```json schema=run-log/v1
+{"schema_version":"1","event":"task_finished","experiment_id":"my-trial","arm":"guided","run_id":"run-01","task_id":"task_01","attempt":1,"timestamp":"2026-12-24T12:00:26Z","passed":true,"stop_reason":"passed","iterations_used":1,"regression_task_ids":[],"total_input_tokens":4200,"total_cached_tokens":1800,"total_output_tokens":620,"total_reasoning_tokens":null,"total_cost_usd":null,"total_wall_time_ms":25000,"metrics":{"baseline_git":{"available":true,"values":{"files":2,"loc":48,"commits":1},"error":null}}}
+```
+
+```json schema=run-log/v1
+{"schema_version":"1","event":"experiment_note","experiment_id":"my-trial","arm":"guided","run_id":"run-01","task_id":"task_12","timestamp":"2026-12-24T12:15:00Z","note_kind":"limits_changed","message":"Raised max_task_tokens from 8000000 to 16000000 on resume.","details":{"max_task_tokens":{"old":8000000,"new":16000000}}}
+```
 
 ---
 
@@ -187,12 +221,9 @@ Each line is one JSON object with `"schema_version": "1"` and `"event"` discrimi
 
 This is the single canonical home for the path-privacy rule:
 
-- Workstation absolute paths (user home directories, checkout prefixes, temp roots) **MUST NEVER** appear in `snapshot/provenance.json`, `treatments/`, `run-log.jsonl`, or `REPORT.md`.
-- **`PathScrubber` inside `EventLogger` (and `FeedbackFormatter`)** scrubs every string value - including Python tracebacks, exception messages, and gate `actual` output - replacing:
-  - workspace root -> `<WORKSPACE>`
-  - snapshot root -> `<SNAPSHOT>`
-  - runs root -> `<RUNS_ROOT>`
-  - `$HOME` -> `<HOME>`
-  - `tempfile.gettempdir()` -> `<TMP>`
+- Workstation absolute paths (home directories, checkout prefixes, temp roots) **MUST NEVER** appear in `snapshot/provenance.json`, `treatments/`, `run-log.jsonl`, or `REPORT.md`.
+- **`PathScrubber` inside `EventLogger` and `FeedbackFormatter`** scrubs every string value (including Python tracebacks, exception text, and gate `actual` output):
+  1. Replaces **both resolved and unresolved forms** (e.g., symlinked home or `/tmp` vs `/private/tmp`) of: workspace root -> `<WORKSPACE>`, snapshot root -> `<SNAPSHOT>`, runs root -> `<RUNS_ROOT>`, `$HOME` -> `<HOME>`, `tempfile.gettempdir()` -> `<TMP>`.
+  2. Applies a **generic fallback regex** covering Unix and Windows home prefixes (`/home/<user>/...`, `/Users/<user>/...`, `C:\Users\<user>\...`) as defense in depth.
 - Workspace git commits use pinned neutral identity: `user.name = "agenttrial"`, `user.email = "agenttrial@local"`.
-- Verified by an automated test that triggers both a failing smoke traceback and a raising gate exception, then asserts zero local paths appear anywhere in persisted artifacts.
+- Verified by an automated test that triggers a failing smoke traceback and a raising gate exception, then scans all persisted artifacts with the generic regex (not only known roots).

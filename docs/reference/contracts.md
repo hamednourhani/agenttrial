@@ -8,17 +8,17 @@
 
 ## 1. Phase 1 Adapter Table (Canonical Home)
 
-Phase 1 ships **one concrete implementation** per seam (plus `python_ast` alongside `baseline_git`, and a `stub` agent for offline runs and contract tests):
+Phase 1 ships **one concrete implementation** per seam (plus `python_ast` alongside `baseline_git`, and a scripted `stub` agent for offline runs and engine tests):
 
 | Contract | Adapter Name | Purpose | Spec |
 | --- | --- | --- | --- |
-| `Workspace` | `local_git` | Isolated local git repo under `.workspaces/<arm>/<run_id>/`, clean export, fork | [../adapters/local-git.md](../adapters/local-git.md) |
+| `Workspace` | `local_git` | Isolated local git repo under `.workspaces/<arm>/<run_id>/`, clean export, history-preserving fork | [../adapters/local-git.md](../adapters/local-git.md) |
 | `Agent` | `direct_api` | OpenAI-compatible chat-completions agent with 6 file tools | [../adapters/direct-api.md](../adapters/direct-api.md) |
-| `Agent` | `stub` | Deterministic offline agent for quickstart and engine tests | (this file, §5) |
-| `SmokeCheck` | `python_callable` | Fresh child Python subprocess compile/import/boot check | [../adapters/python-callable-smoke.md](../adapters/python-callable-smoke.md) |
+| `Agent` | `stub` | Scripted offline agent reading `--stub-script` JSON (zero domain logic in `src/`) | §5 below |
+| `SmokeCheck` | `python_callable` | Fresh child Python subprocess compile/import/boot/`handle` check | [../adapters/python-callable-smoke.md](../adapters/python-callable-smoke.md) |
 | `Gate` | `python_subprocess` | Fresh child Python subprocess cumulative black-box gate | [../adapters/python-subprocess-gate.md](../adapters/python-subprocess-gate.md) |
 | `Metrics` | `baseline_git` | Always-on language-agnostic git/LOC/churn metrics | [../adapters/metrics-collectors.md](../adapters/metrics-collectors.md) |
-| `Metrics` | `python_ast` | Per-task Python AST structure/complexity metrics | [../adapters/metrics-collectors.md](../adapters/metrics-collectors.md) |
+| `Metrics` | `python_ast` | Per-task Python AST structure, CC, MI, and duplication metrics | [../adapters/metrics-collectors.md](../adapters/metrics-collectors.md) |
 
 Phase 2+ ideas (external CLI agents, Agent Bundles/Profiles, entry-point plugin discovery) live exclusively in [../roadmap.md](../roadmap.md).
 
@@ -28,14 +28,14 @@ Phase 2+ ideas (external CLI agents, Agent Bundles/Profiles, entry-point plugin 
 
 All `contracts/` types are stdlib-only, frozen dataclasses. Core and adapters exchange **only typed dataclasses**, never raw `dict[str, Any]` config blocks.
 
-### Universal Telemetry & Errors
+### Enums & Telemetry
 
 ```python
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-SessionMode = Literal["continuous", "cold_per_task"]
+SessionMode = Literal["cold_per_task", "continuous"]
 TurnKind = Literal["task", "gate_feedback", "smoke_feedback"]
 FailureKind = Literal[
     "step_mismatch",
@@ -55,11 +55,19 @@ FailureClass = Literal[
     "semantic",
     "timeout",
 ]
+AgentStopReason = Literal[
+    "completed",
+    "step_cap",
+    "token_cap",
+    "context_overflow",
+    "infra_error",
+]
 StopReason = Literal[
     "passed",
     "max_iters",
     "token_cap",
     "step_cap",
+    "context_overflow",
     "infra_error",
 ]
 
@@ -83,9 +91,9 @@ class ExecutionTelemetry:
 ```
 
 Token normalization rule:
-- `input_tokens` **always** includes `cached_tokens` (`cached_tokens <= input_tokens`). Adapters talking to providers that exclude cache reads from `input_tokens` MUST add cached tokens before returning `ExecutionTelemetry`.
+- `input_tokens` **always** includes `cached_tokens` (`cached_tokens <= input_tokens`). Adapters normalize providers that exclude cache reads from `input_tokens`.
 - Uncached prompt tokens = `input_tokens - cached_tokens`.
-- `cost_usd` is `None` when provider/model pricing is unknown; reports render `n/a`, never `$0`.
+- `cost_usd` is `None` when `(host, model)` pricing is unknown; reports render `n/a`, never `$0`.
 
 ### Agent
 
@@ -93,6 +101,7 @@ Token normalization rule:
 @dataclass(frozen=True)
 class AgentRequest:
     task_id: str
+    attempt: int                          # 1-based attempt (new session when (task_id, attempt) changes)
     kind: TurnKind                        # "task" | "gate_feedback" | "smoke_feedback"
     iteration: int                        # 1-based outer iteration
     workspace_path: Path
@@ -101,22 +110,20 @@ class AgentRequest:
     context_blocks: tuple[tuple[str, str], ...]   # Ordered (relative_label, content)
     max_response_tokens: int              # Per-response output token cap
     remaining_tokens: int | None          # Remaining per-task budget (input + output)
-    step_cap: int                         # Max tool-loop steps per turn
-    session_mode: SessionMode = "continuous"
-```
+    step_cap: int                         # Max model responses (+ their tool calls) per turn
+    session_mode: SessionMode = "cold_per_task"
 
-Contract rules:
-- **No `smoke` callback:** `AgentRequest` intentionally carries no smoke-check handle; smoke runs exclusively as the post-turn harness stage.
-- **`session_mode` default:** Default is `"continuous"` (the runner imposes no forced memory wipe; stateless adapters naturally behave like cold start). `"cold_per_task"` is an explicit opt-in via `--session-mode cold_per_task`. If an adapter cannot honor the requested mode, it fails fast at startup with exit `2`.
-- **Infra vs stall:** `AgentResult` sets `infra_error: str | None` for provider 5xx/rate-limit/network failures (mapped to `stop_reason = "infra_error"`, exit `7`).
-
-```python
 @dataclass(frozen=True)
 class AgentResult:
     telemetry: ExecutionTelemetry
-    stop_reason: Literal["completed", "step_cap", "token_cap", "infra_error"]
+    stop_reason: AgentStopReason
     infra_error: str | None = None
 ```
+
+Contract rules:
+- **No `smoke` callback:** `AgentRequest` carries no smoke-check handle; smoke runs exclusively as the post-turn harness stage.
+- **`session_mode` defaults to `"cold_per_task"`:** Fresh session whenever `(task_id, attempt)` changes; continuous across iterations within the same `(task_id, attempt)`. If an adapter cannot honor the requested mode, it fails fast at startup with exit `2`. (`direct_api` supports `"cold_per_task"` in Phase 1.)
+- **Infra vs stall:** Provider 5xx, rate-limit exhaustion, and network errors set `stop_reason = "infra_error"` (exit `7`). HTTP 400 context-length errors set `stop_reason = "context_overflow"` (exit `6`, resumable stall).
 
 ### Smoke Check & Gate
 
@@ -124,7 +131,7 @@ class AgentResult:
 @dataclass(frozen=True)
 class SmokeResult:
     passed: bool
-    kind: Literal["ok", "boot_syntax", "boot_runtime", "timeout", "crash"]
+    kind: Literal["ok", "boot_syntax", "boot_runtime", "missing_method", "timeout", "crash"]
     summary: str                          # Neutral boot error text (size-capped, path-scrubbed)
     wall_time_ms: int
 
@@ -133,13 +140,13 @@ class Failure:
     kind: FailureKind
     task_id: str
     scenario: str
-    step_index: int | None                # None for boot/timeout/crash; -1 invariant; -2 perf_budget
+    step_index: int | None                # 0-based step index; None for non-step failures (boot/timeout/crash/invariant/perf_budget)
     expected: str                         # Pre-stringified, size-capped, path-scrubbed
     actual: str                           # Pre-stringified, size-capped, path-scrubbed
 
 @dataclass(frozen=True)
 class GateResult:
-    passed: bool                          # True iff total active scenarios > 0 and failures is empty
+    passed: bool                          # True iff active_total > 0 and failures is empty
     active_total: int
     active_passed: int
     failures: tuple[Failure, ...]
@@ -151,14 +158,14 @@ class GateResult:
 
 ### `failure_class` Derivation (Core-Owned)
 
-`core/` derives a single `failure_class` for `iteration_finished` from `GateResult.failures` using this precedence (highest first):
-1. `timeout` (if any failure has `kind == "timeout"`)
-2. `boot_syntax` (if any failure has `kind == "boot_syntax"`)
-3. `boot_runtime` (if any failure has `kind in {"boot_runtime", "crash"}`)
-4. `regression` (if any failure has `failure.task_id != current_task_id`)
+`core/` derives `failure_class` for `iteration_finished` from `GateResult.failures` (highest precedence first):
+1. `timeout` (any `kind == "timeout"`)
+2. `boot_syntax` (any `kind == "boot_syntax"`)
+3. `boot_runtime` (any `kind in {"boot_runtime", "crash"}`)
+4. `regression` (any `failure.task_id != current_task_id`)
 5. `semantic` (otherwise: `step_mismatch`, `raised`, `bad_response`, `invariant`, `perf_budget`)
 
-There is **zero** domain-specific string matching (no `unregistered_op`) inside `core/`.
+Zero domain-specific string matching exists inside `core/`.
 
 ### Metrics
 
@@ -173,11 +180,7 @@ class MetricsResult:
 
 ---
 
-## 3. The Five `Protocol` Boundaries
-
-Each adapter registers:
-- `config_type`: a frozen dataclass with `from_dict(data: dict[str, Any]) -> ConfigT`
-- `config_schema`: a JSON Schema object used by `AdapterRegistry` to validate its `suite.json` config block
+## 3. The Five `Protocol` Boundaries & Factory Signatures
 
 ```python
 class Workspace(Protocol):
@@ -213,35 +216,43 @@ class Metrics(Protocol):
     ) -> MetricsResult: ...
 ```
 
----
+### `AdapterRegistry` Factory Signatures
 
-## 4. `AdapterRegistry` & Core-Owned `FeedbackFormatter`
+Adapters register typed factories explicitly in process (no dynamic plugin loader in Phase 1):
 
-### `AdapterRegistry` (Explicit In-Process)
-- Maps `(contract_kind, type_name) -> AdapterRegistration(factory, config_type, config_schema)`.
-- Validates every `suite.json` capability block (`smoke_check`, `gate`, each item in `metrics[]`) against the registered adapter's `config_schema` and parses it into `config_type`.
-- Core never receives or forwards raw `dict[str, Any]` config blocks to adapters.
-- Unknown `type_name` fails fast with exit `2` (or `3` during `validate`).
+| Contract | Factory Signature | Config Source |
+| --- | --- | --- |
+| `Workspace` | `() -> Workspace` | None |
+| `Agent` | `(treatment: TreatmentSpec, api_key: str | None) -> Agent` | `treatment.json` + resolved API key from `api_key_env` |
+| `SmokeCheck` | `(config: SmokeConfigT) -> SmokeCheck` | `suite.json` `smoke_check` validated against adapter `config_schema` |
+| `Gate` | `(config: GateConfigT) -> Gate` | `suite.json` `gate` validated against adapter `config_schema` |
+| `Metrics` | `(config: MetricsConfigT | None) -> Metrics` | Optional `suite.json` `metrics[]` entry validated against `config_schema` |
 
-### Core-Owned `FeedbackFormatter`
-- Single core implementation shared by every `Gate` adapter so feedback is identical and symmetric across arms.
-- Caps output at **15 failures** per turn.
-- Caps each individual string field (`expected`, `actual`, error text) to a fixed byte limit so one huge value cannot blow up the prompt.
-- Runs all strings through `PathScrubber` before formatting.
-- Deterministic ordering (matches `GateResult.failures`).
-- Exposes `version: str` (recorded in `treatments/<arm>.json` as `feedback_formatter_version`).
+Unknown `type` names fail fast with exit `2` (or `3` during `validate`).
 
 ---
 
-## 5. Required Contract Tests (`tests/contracts/` & `tests/integration/`)
+## 4. Core-Owned `FeedbackFormatter`
 
-Every contract boundary is verified with a **shared parametrized pytest suite** executed against both the real adapter and a minimal stub adapter:
+- Single core implementation shared by every `Gate` adapter so feedback is identical across arms.
+- Caps output at **15 failures** per turn, caps each string field (`expected`, `actual`, error text) to a fixed byte limit (512 bytes default), runs all text through `PathScrubber`, and formats deterministically.
+- Records its version in `treatments/<arm>/treatment.json` (`feedback_formatter_version`).
 
-- `test_workspace_contract.py` - prepare, commit, reset, `diff_stats`, clean export (no `.git`/bytecode), `init_from_commit` fork copy, pinned git identity.
-- `test_agent_contract.py` - valid `AgentResult`, normalized `cached_tokens <= input_tokens`, honors `session_mode`, surfaces `infra_error` cleanly.
-- `test_smoke_contract.py` - pass, syntax failure, runtime failure, timeout, env-scrub check (provider key not visible inside subprocess).
-- `test_gate_contract.py` - pass, failure typing, regression `task_id` attribution, `supersedes`, empty active set fails, timeout, env-scrub check, hook exception maps to `Failure(kind="invariant")`.
-- `test_metrics_contract.py` - returns typed `MetricsResult`, never raises on failure (`available=False`).
-- `test_engine_stub_integration.py` - runs the full orchestration loop (create, snapshot, bounded smoke retries, gate feedback, resume after stall with changed limits, fork, report) using **100% stub adapters** and zero network/API calls.
+---
 
-The `stub` agent is a built-in deterministic `Agent` adapter registered alongside `direct_api` so both CI and the README offline quickstart run end-to-end with zero API keys.
+## 5. Scripted `stub` Agent & Required Contract Tests
+
+### Scripted `stub` Agent (Zero Domain Logic in `src/`)
+The `stub` agent contains **zero** embedded solutions. It reads an explicit JSON file passed via `--stub-script <path>` (e.g., `examples/minimal-v1/stub_script.json`):
+- Per-task entries: `{"task_id": "task_01", "files": {"app/__init__.py": "..."}, "fail_iterations": 0, "stall": null, "infra_error_at": null}`.
+- Records `stub_script_sha256` in `treatments/<arm>/treatment.json`.
+- Built-in fault-injection knobs (`fail_iterations`, `stall`, `infra_error_at`) drive engine integration tests for bounded smoke retries, gate feedback, stall exit `6`, infra exit `7`, and resume without extra fake adapters.
+- `model` is `null` for `stub` (`--model` is required iff `--agent direct_api`).
+
+### Shared Parametrized Contract Tests (`tests/contracts/`)
+- `test_workspace_contract.py` - prepare, commit, reset, `diff_stats`, clean export, history-preserving `init_from_commit`, pinned git identity.
+- `test_agent_contract.py` - valid `AgentResult`, normalized `cached_tokens <= input_tokens`, `cold_per_task` session reset on `(task_id, attempt)` change, `context_overflow` and `infra_error`.
+- `test_smoke_contract.py` - pass, syntax/runtime/missing-method failures, timeout, env-scrub check.
+- `test_gate_contract.py` - pass, failure typing, `step_index=None` for non-step failures, fresh instance per scenario, result-file verdict channel (stray `print()` does not crash gate), regression `task_id` attribution, `supersedes`, empty active set fails, timeout, env-scrub check, opt-in `run_hook` exception -> `invariant`.
+- `test_metrics_contract.py` - typed `MetricsResult`, never raises on failure (`available=False`).
+- `test_engine_stub_integration.py` - full orchestration loop (create, atomic snapshot, bounded smoke retries, gate feedback, `infra_error`, `step_cap`/`token_cap`/`context_overflow`, resume without re-reading `--context`, `--fork-from`, report) using scripted `stub` + stub adapters.

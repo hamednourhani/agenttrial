@@ -27,19 +27,21 @@ my-suite/
 
 ## 2. Core Authoring Rules
 
-1. **Treatment-neutral:** Keep guides, `--context` files, model choices, agent adapters, and token caps completely out of `suite.json`. Supply them at run time so the same Suite Pack tests arbitrary A/B arms without editing the suite repo.
-2. **Adapter-owned config blocks:** `suite.json` has no top-level `runtime` object. Put Python-specific fields (`package_name`, `target`, `timeout_seconds`, `invariant_hook`) inside `smoke_check` and `gate`. See [../reference/schemas.md §3](../reference/schemas.md#3-suitev1-language-agnostic-manifest).
+1. **Treatment-neutral:** Keep guides, `--context` files, model choices, agent adapters, and token caps completely out of `suite.json`.
+2. **Adapter-owned config blocks:** `suite.json` has no top-level `runtime` object. Put Python-specific fields (`package_name`, `target`, `expect_method`, `timeout_seconds`, `invariant_hook`) inside `smoke_check` and `gate`, and optional `python_ast` settings inside `metrics[]`.
 3. **1:1 task and scenario pairing:** Every task prompt file stem (`^[A-Za-z0-9_-]+$`) pairs 1:1 with a scenario file of the same stem (`tasks/task_01.md` <-> `scenarios/task_01.json`). Files are ordered by natural sort.
-4. **Black-box edge behavior only:** Test observable contracts through the suite's entrypoint - never internal class names, module layout, or unit tests.
-5. **Determinism (with explicit `max_duration_ms` note):** Avoid random IDs, live network calls, or current-time dependencies. The one allowed wall-clock exception is an optional scenario `max_duration_ms` performance budget, which is measured inside the gate child process and flagged distinctly as `Failure(kind="perf_budget")` so readers can separate timing variance from behavioral failures.
-6. **Intentional reversals use `supersedes`:** When a later task intentionally reverses an earlier requirement, list the retired scenario ID (`"task_XX:name"`) in `supersedes`. `agenttrial validate` verifies every target exists, belongs to an **earlier** task, and that scenario IDs are unique (no `:` allowed inside `name`).
-7. **Mutation-test before freezing:** Confirm that breaking key behaviors in your reference implementation causes the scenario suite to fail.
+4. **System under test contract:** `target()` returns a fresh object per scenario exposing `handle(request: dict) -> {"ok": bool, "data": ..., "error": {"code", "message"}}`. Document this clearly in `standing_brief.md`.
+5. **Black-box edge behavior only:** Test observable contracts through `handle()` - never internal class names, module layout, or unit tests.
+6. **Determinism (with explicit `max_duration_ms` note):** Avoid random IDs, live network calls, or current-time dependencies. Optional scenario `max_duration_ms` is measured inside the gate child process and flagged distinctly as `Failure(kind="perf_budget", step_index=None)`.
+7. **`scenario/v1` rules:** Include `"schema_version": "1"`, optional top-level `"title"`, opt-in `"run_hook": true` (plus optional `"hook_args"`), and 0-based `{i}` for `"repeat"`. See the tagged example in [../reference/schemas.md §4](../reference/schemas.md#4-scenariov1-python_subprocess-gate-input).
+8. **Intentional reversals use `supersedes`:** When a later task reverses an earlier requirement, list the retired scenario ID (`"task_XX:name"`) in `supersedes`. `validate` ensures every target exists in an earlier task and scenario IDs are unique (no `:` in `name`).
+9. **Mutation-test before freezing:** Confirm breaking key behaviors in your reference implementation causes the scenario suite to fail.
 
 ---
 
 ## 3. Optional `hooks.py` Invariant Hook
 
-Declare `"invariant_hook": "hooks.py:audit_invariants"` in the `python_subprocess` gate block. Phase 1 supports at most 1 hook per suite. Exact signature and error-handling rules are in [../adapters/python-subprocess-gate.md §3](../adapters/python-subprocess-gate.md#3-optional-hookspy-signature--safety).
+Declare `"invariant_hook": "hooks.py:audit_invariants"` in the `python_subprocess` gate block and opt in per scenario with `"run_hook": true` (passing any hook-specific options via `"hook_args"`). Phase 1 supports at most 1 hook per suite. Exact signature and error handling: [../adapters/python-subprocess-gate.md §4](../adapters/python-subprocess-gate.md#4-optional-hookspy-signature--safety).
 
 ---
 
@@ -50,4 +52,4 @@ agenttrial validate path/to/my-suite
 agenttrial inspect path/to/my-suite --json
 ```
 
-`validate` checks `suite/v1`, adapter config sub-schemas, `scenario/v1`, natural sort order, 1:1 pairing, unique scenario IDs, `supersedes` earlier-task targets, strict path containment (rejecting `../` or symlinks escaping `suite_root`), and `hooks.py` syntax without executing it or calling any LLM.
+`validate` checks `suite/v1`, adapter config sub-schemas, `scenario/v1`, natural sort order, 1:1 pairing, unique scenario IDs, `supersedes` earlier-task targets, strict path containment, and `hooks.py` syntax without executing it or calling any LLM.

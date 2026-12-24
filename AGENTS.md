@@ -28,14 +28,14 @@ Python `>= 3.11`, managed with `uv`:
 - `src/agenttrial/contracts/` depends on Python stdlib only.
 - `src/agenttrial/core/` imports `contracts/` and registry/schema utilities; resolve adapters exclusively via `AdapterRegistry`.
 - `src/agenttrial/adapters/` implements `contracts/`; adapters stay independent of one another.
-- `src/agenttrial/report/` reads `run-log.jsonl`, `provenance.json`, and `treatments/*.json`; keep it independent of live workspaces.
+- `src/agenttrial/report/` reads `run-log.jsonl`, `provenance.json`, and `treatments/<arm>/treatment.json`; keep it independent of live workspaces.
 - `src/agenttrial/` contains zero domain-specific identifiers or suite names.
 
 ## Phase 1 Scope (Stop and Ask Before Expanding)
 
-- **Adapters (6 concrete + 1 test/offline stub):** `local_git`, `direct_api`, `python_callable`, `python_subprocess`, `baseline_git`, `python_ast`, plus `stub` agent.
-- **CLI commands (7):** `validate`, `inspect`, `adapters`, `schemas`, `run`, `status`, `report`.
-- **In Phase 1:** `--fork-from`, `--tasks`, `baseline_git`, and `python_ast`. Deferred items live in [docs/roadmap.md](docs/roadmap.md).
+- **Adapters (6 concrete + scripted `stub` agent):** `local_git`, `direct_api`, `python_callable`, `python_subprocess`, `baseline_git`, `python_ast`, plus `stub` (details: [docs/reference/contracts.md](docs/reference/contracts.md)).
+- **CLI commands (7):** `validate`, `inspect`, `adapters`, `schemas`, `run` (incl. `--tasks`, `--fork-from`), `status`, `report`.
+- Deferred items live in [docs/roadmap.md](docs/roadmap.md).
 
 ## Doc Routing Table
 
@@ -54,11 +54,11 @@ Open only the doc matching the area you are touching:
 
 ## End-of-Iteration Checks (Definition of Done)
 
-Every iteration or PR is complete only when all of these pass:
+Docs-only PRs must pass checks **5-7**; code PRs must pass **all** checks:
 1. `uv run pytest` passes (including `tests/contracts/`, `tests/schemas/`, no-local-paths, traceback-scrub, and zero-domain-leak tests).
 2. `uv run ruff check` and `uv run pyright` pass cleanly.
 3. `uv run agenttrial validate examples/minimal-v1` exits `0`.
-4. Code docstrings and inline comments are clear and strictly in sync with `docs/` (zero ambiguity).
+4. Tagged JSON examples in `docs/` validate against `schemas/` and doc/code cross-references match.
 5. Zero long dashes (Unicode em-dash or en-dash) in any tracked code or documentation file - use ASCII `-` only.
 6. Zero developer/agent local machine paths, secrets, API keys, or generated workspace/bytecode artifacts tracked in git.
-7. All relative Markdown links resolve cleanly.
+7. All relative Markdown links and `#anchor` fragments resolve cleanly.

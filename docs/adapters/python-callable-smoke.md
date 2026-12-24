@@ -12,22 +12,19 @@ Validated against the adapter's registered JSON Schema:
 - `type`: `"python_callable"`
 - `package_name`: string (Python package directory inside the workspace)
 - `target`: `"<module>:<callable>"` (e.g., `"app:create_system"`)
+- `expect_method`: optional string (default `"handle"`; verifies the returned object exposes a callable attribute with this name)
 - `timeout_seconds`: integer (default `30`)
 
 ## Isolation & Env Scrubbing
 
 - Runs in a **fresh child Python subprocess** per check (never imports agent code into the runner process).
-- Passes an **allow-listed environment** only:
-  - `PATH`
-  - `PYTHONDONTWRITEBYTECODE=1`
-  - `PYTHONPATH=<workspace>`
-- Provider API keys and the rest of `os.environ` are never passed to the child.
+- Passes an **allow-listed environment** only (`PATH`, `PYTHONDONTWRITEBYTECODE=1`, `PYTHONPATH=<workspace>`). Provider API keys and the rest of `os.environ` are never passed.
 - Enforces `timeout_seconds` as a hard wall-clock limit.
 
 ## Behavior & Error Mapping
 
-1. Syntax-checks all `.py` files under `<workspace>/<package_name>`. On failure -> `SmokeResult(passed=False, kind="boot_syntax", ...)`.
-2. Imports `<module>` and calls `<callable>()` with no arguments. On exception -> `SmokeResult(passed=False, kind="boot_runtime", ...)`.
-3. Maps subprocess timeout -> `kind="timeout"`; unexpected crash/empty stdout -> `kind="crash"`.
-4. All error summaries are size-capped and scrubbed through `PathScrubber` before entering logs or smoke-fix feedback.
-5. Reveals **zero** scenario names, expectations, or test details.
+1. Syntax-checks all `.py` files under `<workspace>/<package_name>` -> `SmokeResult(passed=False, kind="boot_syntax", ...)`.
+2. Imports `<module>` and calls `<callable>()` with no arguments -> `kind="boot_runtime"` on exception.
+3. If `expect_method` is set, verifies `callable(getattr(instance, expect_method, None))` -> `kind="missing_method"` if missing or non-callable.
+4. Maps subprocess timeout -> `kind="timeout"`; unexpected crash -> `kind="crash"`.
+5. All summaries are size-capped and scrubbed through `PathScrubber`. Reveals **zero** scenario details.
