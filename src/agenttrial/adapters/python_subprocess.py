@@ -136,6 +136,7 @@ if pkg_dir.is_dir():
             raise SystemExit(0)
 
 module_name, func_name = target.split(":", 1)
+sys.path.insert(0, str(workspace.resolve()))
 try:
     mod = importlib.import_module(module_name)
     factory = getattr(mod, func_name)
@@ -419,11 +420,10 @@ def _cap_utf8(text: str, max_bytes: int = _MAX_FIELD_BYTES) -> str:
     return encoded[:budget].decode("utf-8", errors="ignore") + suffix
 
 
-def _allowlisted_env(workspace_path: Path) -> dict[str, str]:
+def _allowlisted_env() -> dict[str, str]:
     return {
         "PATH": os.environ.get("PATH", ""),
         "PYTHONDONTWRITEBYTECODE": "1",
-        "PYTHONPATH": str(workspace_path.resolve()),
     }
 
 
@@ -526,13 +526,14 @@ class PythonSubprocessGate:
                 proc = subprocess.run(
                     [
                         sys.executable,
+                        "-I",
                         "-c",
                         _GATE_CHILD_SCRIPT,
                         str(payload_path),
                         str(result_path),
                     ],
                     cwd=str(workspace_path.resolve()),
-                    env=_allowlisted_env(workspace_path),
+                    env=_allowlisted_env(),
                     capture_output=True,
                     text=True,
                     timeout=timeout_seconds,

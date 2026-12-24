@@ -66,11 +66,14 @@ from agenttrial.core.snapshot import (
 )
 from agenttrial.core.treatment import (
     InvalidContextError,
+    copy_stub_script_snapshot,
     load_snapshotted_context_blocks,
     load_treatment,
     snapshot_context_inputs,
+    stub_script_snapshot_path,
     treatment_paths,
     treatment_to_dict,
+    validate_context_inputs,
     write_treatment,
 )
 from agenttrial.core.validator import natural_sort_key, resolve_contained_path, validate_suite
@@ -126,6 +129,7 @@ __all__ = [
     "ValidationIssue",
     "clear_log_context",
     "compute_directory_sha256",
+    "copy_stub_script_snapshot",
     "configure_logging",
     "derive_failure_class",
     "is_lock_held",
@@ -135,8 +139,10 @@ __all__ = [
     "resolve_contained_path",
     "set_log_context",
     "snapshot_context_inputs",
+    "stub_script_snapshot_path",
     "treatment_paths",
     "treatment_to_dict",
+    "validate_context_inputs",
     "validate_suite",
     "write_treatment",
     "load_snapshotted_context_blocks",

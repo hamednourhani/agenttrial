@@ -423,3 +423,51 @@ def test_shared_agent_contract_invariants(kind: str, tmp_path: Path) -> None:
     finally:
         if client is not None:
             client.close()
+
+
+def test_normalize_base_url_strips_userinfo_query_fragment() -> None:
+    from agenttrial.adapters.direct_api import normalize_base_url
+
+    norm, label, sha = normalize_base_url(
+        "https://user:pass@openrouter.ai:8443/api/v1/?foo=bar#frag"
+    )
+    assert norm == "https://openrouter.ai:8443/api/v1"
+    assert label == "openrouter.ai:8443"
+    assert len(sha) == 64
+
+
+def test_direct_api_handles_non_json_200_and_malformed_tool_args(tmp_path: Path) -> None:
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    sample = ws / "a.txt"
+    sample.write_text("line1\nline2\n", encoding="utf-8")
+
+    # Non-JSON 200 HTML response -> infra_error (no crash).
+    c_html = httpx.Client(
+        transport=httpx.MockTransport(lambda _r: httpx.Response(200, text="<html>oops</html>"))
+    )
+    a_html = DirectApiAgent(
+        _make_treatment(),
+        "key",
+        base_url="https://api.example.com/v1",
+        http_client=c_html,
+        sleep_fn=lambda _: None,
+    )
+    res_html = a_html.run_turn(_make_request(ws))
+    assert res_html.stop_reason == "infra_error"
+    assert res_html.error is not None
+    assert res_html.error.kind == "invalid_json"
+    c_html.close()
+
+    # Tool argument validation: reject null/invalid types cleanly without writing "None".
+    from agenttrial.adapters.direct_api import execute_workspace_tool
+
+    r_null_start = execute_workspace_tool(ws, "read_file", {"path": "a.txt", "start_line": None})
+    assert r_null_start["ok"] is False
+    r_zero_start = execute_workspace_tool(ws, "read_file", {"path": "a.txt", "start_line": 0})
+    assert r_zero_start["ok"] is False
+    r_bool_start = execute_workspace_tool(ws, "read_file", {"path": "a.txt", "start_line": True})
+    assert r_bool_start["ok"] is False
+    r_null_content = execute_workspace_tool(ws, "write_file", {"path": "b.txt", "content": None})
+    assert r_null_content["ok"] is False
+    assert not (ws / "b.txt").exists()

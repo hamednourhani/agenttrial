@@ -22,3 +22,6 @@ Running longitudinal experiments surfaced four coupled lifecycle needs:
 
 ## Revisit When
 When Phase 2 external CLI agents introduce native persistent memory or compaction strategies, add an ADR defining treatment-level cross-task session semantics.
+
+## Amendments
+- **2026-12-24 (pre-`v0.1`, review 4 B1/B2):** Added optional `"base_url": string | null` to `treatment/v1` (normalized with query strings, fragments, and userinfo stripped) so resuming a `direct_api` arm preserves non-default schemes, ports, and paths verbatim instead of reconstructing from `base_url_label`. For `stub` arms, the script file is snapshotted at `treatments/<arm>/stub_script.json` at create time so resume/extend works without passing `--stub-script`.

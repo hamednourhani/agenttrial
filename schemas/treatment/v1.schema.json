@@ -49,6 +49,9 @@
     "provider": {
       "type": ["string", "null"]
     },
+    "base_url": {
+      "type": ["string", "null"]
+    },
     "base_url_label": {
       "type": ["string", "null"]
     },

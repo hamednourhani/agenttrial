@@ -153,6 +153,7 @@ Single canonical list of **treatment identity** (frozen per arm; cannot change o
   "arm": "guided",
   "agent": "direct_api",
   "provider": "openai-compatible",
+  "base_url": "https://api.example.com/v1",
   "base_url_label": "api.example.com",
   "base_url_sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
   "api_key_env": "MY_PROVIDER_API_KEY",

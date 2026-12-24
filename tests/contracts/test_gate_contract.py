@@ -251,3 +251,42 @@ def test_gate_opt_in_hook_env_scrub_timeout_crash_and_traceback_scrub(
     timeout_res = gate.evaluate(snap, timeout_ws, "task_01", {**cfg, "timeout_seconds": 1})
     assert not timeout_res.passed
     assert all(f.kind == "timeout" and f.step_index is None for f in timeout_res.failures)
+
+
+def test_gate_isolated_from_workspace_stdlib_shadowing(tmp_path: Path) -> None:
+    gate = PythonSubprocessGate()
+    snap = _make_snapshot(
+        tmp_path,
+        {
+            "task_01": {
+                "schema_version": "1",
+                "task_id": "task_01",
+                "scenarios": [
+                    {
+                        "name": "ok",
+                        "steps": [{"request": {"op": "ping"}, "expect_ok": True}],
+                    }
+                ],
+            }
+        },
+    )
+    ws = tmp_path / "shadow_gate_ws"
+    _write_pkg(
+        ws,
+        "class App:\n    def handle(self, req):\n        return {'ok': True, 'data': {}}\n"
+        "def create_system():\n    return App()\n",
+    )
+    (ws / "json.py").write_text("raise RuntimeError('stdlib json shadowed')\n", encoding="utf-8")
+    res = gate.evaluate(
+        snap,
+        ws,
+        "task_01",
+        {
+            "type": "python_subprocess",
+            "package_name": "app",
+            "target": "app:create_system",
+            "scenarios_dir": "scenarios",
+            "timeout_seconds": 10,
+        },
+    )
+    assert res.passed is True, res.failures

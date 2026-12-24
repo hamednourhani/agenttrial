@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import re
+import shutil
 import threading
 import time
 from collections.abc import Sequence
@@ -56,10 +57,13 @@ from agenttrial.core.schemas import SchemaRegistry
 from agenttrial.core.scrubber import PathScrubber
 from agenttrial.core.snapshot import Snapshotter, SuiteResolver
 from agenttrial.core.treatment import (
+    InvalidContextError,
+    copy_stub_script_snapshot,
     load_snapshotted_context_blocks,
     load_treatment,
     snapshot_context_inputs,
     treatment_paths,
+    validate_context_inputs,
     write_treatment,
 )
 from agenttrial.core.validator import natural_sort_key
@@ -97,6 +101,7 @@ class TreatmentInput:
 
     agent: str
     provider: str | None = None
+    base_url: str | None = None
     base_url_label: str | None = None
     base_url_sha256: str | None = None
     api_key_env: str | None = None
@@ -108,6 +113,7 @@ class TreatmentInput:
     tool_set_version: str | None = None
     tool_schema_sha256: str | None = None
     stub_script_sha256: str | None = None
+    stub_script_path: Path | None = None
     context_paths: tuple[Path, ...] = ()
     pricing: PricingSnapshot | None = None
     metrics_collectors: tuple[str, ...] | None = None
@@ -428,7 +434,10 @@ class ExperimentEngine:
             pricing=inp.pricing,
             metrics_collectors=collectors,
             forked_from=fork_origin,
+            base_url=inp.base_url,
         )
+        if inp.agent == "stub" and inp.stub_script_path is not None:
+            copy_stub_script_snapshot(inp.stub_script_path, experiment_dir, config.arm)
         write_treatment(experiment_dir, spec, self._schemas)
         return spec
 
@@ -612,47 +621,64 @@ class ExperimentEngine:
     def run(self, config: RunConfig) -> RunSummary:
         """Create, resume, extend, or fork an experiment arm and return ``RunSummary``."""
         dirty_suite_warning = False
+        created_experiment_dir: Path | None = None
         if config.suite_dir is not None:
             resolved = self._resolver.resolve(
                 config.suite_dir,
                 require_clean=config.require_clean,
             )
+            if config.treatment_input is not None:
+                validate_context_inputs(config.treatment_input.context_paths)
             dirty_suite_warning = resolved.git_dirty is True
             experiment_dir = self._snapshotter.create_experiment_dir(
                 config.runs_root,
                 config.experiment_id,
             )
-            self._snapshotter.create_snapshot(
-                resolved,
-                experiment_dir,
-                config.experiment_id,
-                runner_version=config.runner_version,
-                runner_git_commit=config.runner_git_commit,
-            )
+            created_experiment_dir = experiment_dir
+            try:
+                self._snapshotter.create_snapshot(
+                    resolved,
+                    experiment_dir,
+                    config.experiment_id,
+                    runner_version=config.runner_version,
+                    runner_git_commit=config.runner_git_commit,
+                )
+            except BaseException:
+                shutil.rmtree(experiment_dir, ignore_errors=True)
+                raise
         else:
             experiment_dir = config.runs_root / config.experiment_id
             self._snapshotter.verify_snapshot(experiment_dir)
+            if config.treatment_input is not None:
+                validate_context_inputs(config.treatment_input.context_paths)
 
         snapshot_dir = experiment_dir / "snapshot"
         suite: SuiteSpec = self._schemas.load_file("suite", snapshot_dir / "suite.json")
         all_task_ids = _snapshot_task_ids(snapshot_dir, suite)
-        selected_task_ids = _select_task_ids(all_task_ids, config.tasks_spec)
+        try:
+            selected_task_ids = _select_task_ids(all_task_ids, config.tasks_spec)
+        except BaseException:
+            if created_experiment_dir is not None:
+                shutil.rmtree(created_experiment_dir, ignore_errors=True)
+            raise
 
         workspace_path = experiment_dir / ".workspaces" / config.arm / config.run_id
         scrubber = PathScrubber(
             workspace_root=workspace_path,
             snapshot_root=snapshot_dir,
             runs_root=config.runs_root,
+            secrets=(config.api_key,) if config.api_key else (),
         )
 
         run_lock = RunLock(experiment_dir, config.arm, config.run_id)
         try:
             run_lock.acquire()
-        except LockHeldError:
-            logging.getLogger("agenttrial.engine").exception(
-                "lock held for %s/%s",
+        except LockHeldError as exc:
+            logging.getLogger("agenttrial.engine").error(  # noqa: TRY400 - expected lock error
+                "lock held for %s/%s: %s",
                 config.arm,
                 config.run_id,
+                exc,
             )
             raise
 
@@ -1288,6 +1314,15 @@ class ExperimentEngine:
                 stop_reason="passed",
                 log_path=log_handle.log_path,
             )
+        except (
+            TreatmentFrozenError,
+            ForkError,
+            TaskRangeError,
+            LockHeldError,
+            InvalidContextError,
+        ) as exc:
+            logger.error("%s", exc)  # noqa: TRY400 - expected user error, no traceback
+            raise
         except Exception as exc:  # noqa: BLE001 - record runner_error note then re-raise
             logger.exception("internal runner error (see %s)", log_handle.log_path)
             self._emit_note(

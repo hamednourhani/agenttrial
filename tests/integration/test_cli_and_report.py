@@ -605,3 +605,242 @@ def test_cli_ux_progress_next_actions_pending_collapse_and_permissions(
     assert "regressions=task_01" in rendered
     assert "... (3 pending: task_03..task_05)" in rendered
     assert "task_04: pending" not in rendered
+
+
+def test_stub_arm_can_resume_and_extend_without_stub_script(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    runs_root = tmp_path / "runs"
+
+    # Create stub arm running only task_01.
+    rc1 = main(
+        [
+            "run",
+            "--runs-root",
+            str(runs_root),
+            "--suite",
+            str(EXAMPLE_DIR),
+            "--arm",
+            "stub-arm",
+            "--agent",
+            "stub",
+            "--stub-script",
+            str(STUB_SCRIPT),
+            "--experiment-id",
+            "stub-resume",
+            "--tasks",
+            "task_01",
+        ]
+    )
+    assert rc1 == 0
+    capsys.readouterr()
+
+    snap_script = runs_root / "stub-resume" / "treatments" / "stub-arm" / "stub_script.json"
+    assert snap_script.is_file()
+
+    # Resume/extend without passing --stub-script -> completes task_02 cleanly!
+    rc2 = main(
+        [
+            "run",
+            "--runs-root",
+            str(runs_root),
+            "--experiment-id",
+            "stub-resume",
+            "--arm",
+            "stub-arm",
+        ]
+    )
+    assert rc2 == 0
+    capsys.readouterr()
+
+    assert main(["status", "stub-resume", "--runs-root", str(runs_root), "--json"]) == 0
+    st = json.loads(capsys.readouterr().out)
+    assert st["arms"][0]["passed"] == 2
+    assert st["arms"][0]["pending"] == 0
+
+
+def test_bad_context_fails_before_creating_experiment_dir_without_traceback(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    runs_root = tmp_path / "runs"
+    missing_ctx = tmp_path / "does_not_exist.md"
+
+    rc = main(
+        [
+            "run",
+            "--runs-root",
+            str(runs_root),
+            "--suite",
+            str(EXAMPLE_DIR),
+            "--arm",
+            "a",
+            "--agent",
+            "stub",
+            "--stub-script",
+            str(STUB_SCRIPT),
+            "--context",
+            str(missing_ctx),
+            "--experiment-id",
+            "bad-ctx-exp",
+        ]
+    )
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert "Traceback" not in err
+    assert not (runs_root / "bad-ctx-exp").exists()
+
+    # Binary context file also rolls back cleanly.
+    bin_ctx = tmp_path / "binary.bin"
+    bin_ctx.write_bytes(b"\xff\xfe\x00\x80")
+    rc_bin = main(
+        [
+            "run",
+            "--runs-root",
+            str(runs_root),
+            "--suite",
+            str(EXAMPLE_DIR),
+            "--arm",
+            "a",
+            "--agent",
+            "stub",
+            "--stub-script",
+            str(STUB_SCRIPT),
+            "--context",
+            str(bin_ctx),
+            "--experiment-id",
+            "bad-ctx-exp",
+        ]
+    )
+    assert rc_bin == 2
+    assert "Traceback" not in capsys.readouterr().err
+    assert not (runs_root / "bad-ctx-exp").exists()
+
+    # Retrying with the same experiment_id and valid context succeeds immediately.
+    good_ctx = tmp_path / "good.md"
+    good_ctx.write_text("# Valid context\n", encoding="utf-8")
+    rc_ok = main(
+        [
+            "run",
+            "--runs-root",
+            str(runs_root),
+            "--suite",
+            str(EXAMPLE_DIR),
+            "--arm",
+            "a",
+            "--agent",
+            "stub",
+            "--stub-script",
+            str(STUB_SCRIPT),
+            "--context",
+            str(good_ctx),
+            "--experiment-id",
+            "bad-ctx-exp",
+            "--tasks",
+            "task_01",
+        ]
+    )
+    assert rc_ok == 0
+
+
+def test_custom_base_url_persisted_and_reused_on_resume_and_key_redacted(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import http.server
+    import threading
+
+    seen_paths: list[str] = []
+    api_key = "sk-" + "live-secret-value-abcdef123456"
+    monkeypatch.setenv("TEST_CUSTOM_KEY", api_key)
+
+    class _Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self) -> None:  # noqa: N802
+            length = int(self.headers.get("Content-Length", "0"))
+            self.rfile.read(length)
+            seen_paths.append(self.path)
+            body = json.dumps(
+                {"error": {"message": f"Incorrect API key provided: {api_key}"}}
+            ).encode("utf-8")
+            self.send_response(401)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+            return
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        runs_root = tmp_path / "runs"
+        custom_url = f"http://127.0.0.1:{port}/custom/v2?ignored=1"
+
+        rc1 = main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--suite",
+                str(EXAMPLE_DIR),
+                "--arm",
+                "api-arm",
+                "--agent",
+                "direct_api",
+                "--base-url",
+                custom_url,
+                "--api-key-env",
+                "TEST_CUSTOM_KEY",
+                "--model",
+                "demo-model",
+                "--experiment-id",
+                "custom-url-exp",
+                "--tasks",
+                "task_01",
+            ]
+        )
+        assert rc1 == 7
+        capsys.readouterr()
+
+        treatment = json.loads(
+            (runs_root / "custom-url-exp" / "treatments" / "api-arm" / "treatment.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        assert treatment["base_url"] == f"http://127.0.0.1:{port}/custom/v2"
+        assert "ignored=1" not in treatment["base_url"]
+
+        # Resume must hit the exact same custom /custom/v2/chat/completions path!
+        rc2 = main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                "custom-url-exp",
+                "--arm",
+                "api-arm",
+            ]
+        )
+        assert rc2 == 7
+        capsys.readouterr()
+
+        assert seen_paths == [
+            "/custom/v2/chat/completions",
+            "/custom/v2/chat/completions",
+        ]
+
+        # Secret key must not appear in ANY file inside the experiment directory.
+        exp_dir = runs_root / "custom-url-exp"
+        for f in exp_dir.rglob("*"):
+            if f.is_file():
+                text = f.read_text(encoding="utf-8", errors="ignore")
+                assert api_key not in text, f"API key leaked into {f.relative_to(exp_dir)}"
+    finally:
+        server.shutdown()
+        server.server_close()

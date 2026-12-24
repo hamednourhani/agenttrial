@@ -118,3 +118,25 @@ def test_python_callable_error_kinds_stray_print_and_env_scrub(
     scrubbed = PathScrubber(workspace_root=tb_ws, runs_root=tmp_path).scrub(tb_res.summary)
     assert str(tb_ws) not in scrubbed
     assert _GENERIC_LOCAL_PATH_RE.search(scrubbed) is None
+
+
+def test_smoke_isolated_from_workspace_stdlib_shadowing(tmp_path: Path) -> None:
+    smoke = PythonCallableSmokeCheck()
+    ws = tmp_path / "shadow_ws"
+    _write_pkg(
+        ws,
+        "class App:\n    def handle(self, req):\n        return {'ok': True, 'data': {}}\n"
+        "def create_system():\n    return App()\n",
+    )
+    (ws / "json.py").write_text("raise RuntimeError('stdlib json shadowed')\n", encoding="utf-8")
+    res = smoke.check(
+        ws,
+        {
+            "type": "python_callable",
+            "package_name": "app",
+            "target": "app:create_system",
+            "expect_method": "handle",
+            "timeout_seconds": 10,
+        },
+    )
+    assert res.passed is True, res

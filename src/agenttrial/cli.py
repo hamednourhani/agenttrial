@@ -71,6 +71,7 @@ from agenttrial.core import (
     lock_paths,
     natural_sort_key,
     read_run_state,
+    stub_script_snapshot_path,
     validate_suite,
 )
 from agenttrial.report import (
@@ -630,6 +631,7 @@ def _build_treatment_input_from_args(
                 temperature=temperature,
                 max_response_tokens=max_response_tokens,
                 stub_script_sha256=compute_stub_script_sha256(script_path),
+                stub_script_path=script_path,
                 context_paths=context_paths,
                 metrics_collectors=metrics_collectors,
             ),
@@ -686,6 +688,7 @@ def _build_treatment_input_from_args(
         TreatmentInput(
             agent="direct_api",
             provider="openai-compatible",
+            base_url=norm_url,
             base_url_label=host_label,
             base_url_sha256=url_sha,
             api_key_env=api_key_env,
@@ -755,8 +758,20 @@ def _cmd_run(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
         env_var = args.api_key_env or frozen.api_key_env
         if env_var:
             api_key = os.environ.get(env_var)
-        if frozen.base_url_label:
+        if frozen.base_url:
+            base_url = frozen.base_url
+        elif frozen.base_url_label:
             base_url = f"https://{frozen.base_url_label}/v1"
+        if frozen.agent == "stub":
+            snap_script = stub_script_snapshot_path(experiment_dir, arm)
+            if not snap_script.is_file():
+                return _emit_error(
+                    4,
+                    "E_NOT_FOUND",
+                    f"Snapshotted stub script missing for arm {arm!r}.",
+                    as_json=as_json,
+                )
+            stub_script_path = snap_script
     else:
         if not args.agent:
             return _emit_error(
