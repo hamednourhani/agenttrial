@@ -1,8 +1,8 @@
 # Reference: Schemas, Upcaster & Path Privacy
 
-> **Status:** Normative until PR #2 commits `schemas/*/v1.schema.json`, then schema files are the source of truth and this file keeps semantics and examples only.
+> **Status:** Normative (semantics and examples; `schemas/*/v1.schema.json` are the source of truth).
 > **Read this when:** Adding/editing JSON Schemas, upcasters, `EventLogger`, `PathScrubber`, or provenance verification.
-> **Source of truth:** This file (pre-PR #2), then `schemas/*/v1.schema.json`.
+> **Source of truth:** `schemas/*/v1.schema.json`.
 
 ---
 

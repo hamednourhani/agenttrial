@@ -471,3 +471,84 @@ def test_direct_api_handles_non_json_200_and_malformed_tool_args(tmp_path: Path)
     r_null_content = execute_workspace_tool(ws, "write_file", {"path": "b.txt", "content": None})
     assert r_null_content["ok"] is False
     assert not (ws / "b.txt").exists()
+
+
+def test_direct_api_empty_choices_missing_usage_retry_after_and_symlink_jail(
+    tmp_path: Path,
+) -> None:
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    outside = tmp_path / "secret_outside.txt"
+    outside.write_text("top-secret-token-data\n", encoding="utf-8")
+    (ws / "escape.txt").symlink_to(outside)
+
+    from agenttrial.adapters.direct_api import execute_workspace_tool
+
+    listed = execute_workspace_tool(ws, "list_files", {})
+    assert listed["ok"] is True
+    assert "escape.txt" not in listed["files"]
+
+    searched = execute_workspace_tool(ws, "search_files", {"pattern": "top-secret"})
+    assert searched["ok"] is True
+    assert searched["matches"] == []
+
+    # Empty choices -> infra_error.
+    c_empty = httpx.Client(
+        transport=httpx.MockTransport(lambda _r: httpx.Response(200, json={"choices": []}))
+    )
+    a_empty = DirectApiAgent(
+        _make_treatment(),
+        "key",
+        base_url="https://api.example.com/v1",
+        http_client=c_empty,
+        sleep_fn=lambda _: None,
+    )
+    res_empty = a_empty.run_turn(_make_request(ws))
+    assert res_empty.stop_reason == "infra_error"
+    assert res_empty.error is not None
+    assert res_empty.error.kind == "empty_choices"
+    c_empty.close()
+
+    # Missing usage -> cost_usd is None (not $0.00).
+    no_usage_resp = {
+        "model": "m",
+        "choices": [{"message": {"role": "assistant", "content": "done"}, "finish_reason": "stop"}],
+    }
+    c_nousage = httpx.Client(
+        transport=httpx.MockTransport(lambda _r: httpx.Response(200, json=no_usage_resp))
+    )
+    a_nousage = DirectApiAgent(
+        _make_treatment(),
+        "key",
+        base_url="https://api.example.com/v1",
+        http_client=c_nousage,
+        sleep_fn=lambda _: None,
+    )
+    res_nousage = a_nousage.run_turn(_make_request(ws))
+    assert res_nousage.stop_reason == "completed"
+    assert res_nousage.telemetry.cost_usd is None
+    c_nousage.close()
+
+    # HTTP 429 honors Retry-After header.
+    sleeps: list[float] = []
+    calls = {"n": 0}
+
+    def _ra_handler(_req: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return httpx.Response(429, headers={"retry-after": "3"}, text="slow down")
+        return httpx.Response(200, json=_ok_json("ok"))
+
+    c_ra = httpx.Client(transport=httpx.MockTransport(_ra_handler))
+    a_ra = DirectApiAgent(
+        _make_treatment(),
+        "key",
+        base_url="https://api.example.com/v1",
+        http_client=c_ra,
+        sleep_fn=sleeps.append,
+        jitter_fn=lambda: 0.0,
+    )
+    res_ra = a_ra.run_turn(_make_request(ws))
+    assert res_ra.stop_reason == "completed"
+    assert sleeps == [3.0]
+    c_ra.close()

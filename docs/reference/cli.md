@@ -2,7 +2,7 @@
 
 > **Status:** Normative
 > **Read this when:** Adding/changing CLI commands, flags, ID validation, `--json` output shapes, or exit codes.
-> **Source of truth:** This file (until `src/agenttrial/cli.py` is implemented and `--help` becomes canonical).
+> **Source of truth:** `src/agenttrial/cli.py` and `--help`.
 
 ---
 
@@ -58,10 +58,11 @@ Compact `--json` output shapes (locked by golden tests in `tests/integration/`):
 - `inspect`: `{"suite_id": "...", "tasks": ["task_01", "task_02"], "adapters": {"smoke_check": "python_callable", "gate": "python_subprocess", "metrics": ["baseline_git"]}}`
 - `adapters`: `{"workspace": ["local_git"], "agent": ["direct_api", "stub"], "smoke_check": ["python_callable"], "gate": ["python_subprocess"], "metrics": ["baseline_git", "python_ast"]}`
 - `schemas`: `{"suite": ["1"], "scenario": ["1"], "provenance": ["1"], "treatment": ["1"], "run-log": ["1"]}`
-- `status`: `{"experiment_id": "...", "suite_sha256": "...", "arms": [{"arm": "...", "run_id": "...", "state": "running", "passed": 10, "inherited": 0, "pending": 0, "next_task": null, "input_tokens": 12000, "output_tokens": 800, "cost_usd": 0.0123, "stop_reason": null, "next_action": "wait"}]}` (`state`: `running | stale | stalled | infra_error | passed`; `next_action` includes `--runs-root` when explicitly supplied)
+- `status`: `{"experiment_id": "...", "suite_sha256": "...", "arms": [{"arm": "...", "run_id": "...", "state": "running", "passed": 10, "inherited": 0, "pending": 0, "next_task": null, "input_tokens": 12000, "output_tokens": 800, "cost_usd": 0.0123, "stop_reason": null, "next_action": "wait"}]}` (`state`: `running | stale | stalled | infra_error | partial | pending | passed`; `next_action` includes `--runs-root` when explicitly supplied)
 - `report`: `{"experiment_id": "...", "arms": [...], "tasks": [...], "notes": [...]}` (matches `REPORT.md` data)
-- `run`: `{"ok": true, "experiment_id": "...", "arm": "...", "run_id": "...", "outcome": "passed", "tasks_passed": 2, "exit_code": 0}`
-- **Failure shape (any command with `--json`, written to `stdout`):** `{"ok": false, "exit_code": 5, "error": {"code": "E_LOCK_HELD", "message": "...", "hint": "..."}}` (stable error codes include `E_BAD_USAGE`, `E_TREATMENT_FROZEN`, `E_VALIDATION_FAILED`, `E_NOT_FOUND`, `E_SNAPSHOT_MISMATCH`, `E_LOCK_HELD`, `E_STALLED`, `E_INFRA_ERROR`, `E_INTERNAL`).
+- `run`: `{"ok": true, "experiment_id": "...", "arm": "...", "run_id": "...", "outcome": "passed", "tasks_passed": 2, "exit_code": 0}` (on exit `6`/`7`, includes `"error": {"code": "E_STALLED" | "E_INFRA_ERROR", "message": "...", "hint": "..."}` alongside the outcome fields)
+- **Invalid suite exception (`validate --json`, exit `3`):** returns `{"valid": false, "suite_id": ..., "task_count": ..., "errors": [{"code": "...", "path": "...", "message": "..."}]}` so callers can inspect every structured issue.
+- **Failure shape (other commands with `--json`, written to `stdout`):** `{"ok": false, "exit_code": 5, "error": {"code": "E_LOCK_HELD", "message": "...", "hint": "..."}}` (stable error codes include `E_BAD_USAGE`, `E_TREATMENT_FROZEN`, `E_VALIDATION_FAILED`, `E_NOT_FOUND`, `E_ALREADY_EXISTS`, `E_DIRTY_SUITE`, `E_SNAPSHOT_MISMATCH`, `E_LOCK_HELD`, `E_STALLED`, `E_INFRA_ERROR`, `E_INTERNAL`).
 
 ---
 

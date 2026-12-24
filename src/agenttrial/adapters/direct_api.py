@@ -274,6 +274,8 @@ def execute_workspace_tool(
             for item in sorted(base.rglob("*")):
                 if not item.is_file():
                     continue
+                if not item.resolve().is_relative_to(root):
+                    continue
                 rel = item.relative_to(root)
                 if any(part in _SKIP_DIRS for part in rel.parts):
                     continue
@@ -302,6 +304,8 @@ def execute_workspace_tool(
             truncated = False
             for item in sorted(base.rglob("*")):
                 if not item.is_file():
+                    continue
+                if not item.resolve().is_relative_to(root):
                     continue
                 rel = item.relative_to(root)
                 if any(part in _SKIP_DIRS for part in rel.parts):
@@ -494,7 +498,15 @@ class DirectApiAgent:
             )
             if retryable and attempt < self._max_retries:
                 retries += 1
+                retry_after_raw = response.headers.get("retry-after")
                 delay_s = (2**attempt) + self._jitter()
+                if status == 429 and retry_after_raw:
+                    try:
+                        parsed_ra = float(retry_after_raw.strip())
+                    except ValueError:
+                        parsed_ra = -1.0
+                    if parsed_ra > 0:
+                        delay_s = min(parsed_ra, 60.0)
                 backoff_ms += int(delay_s * 1000)
                 logger.warning(
                     "provider retry %d/%d: HTTP %d (req=%s, backoff %.2fs)",
@@ -530,6 +542,7 @@ class DirectApiAgent:
         total_cached = 0
         total_out = 0
         total_reasoning: int | None = None
+        usage_missing = False
         total_retries = 0
         total_backoff_ms = 0
         total_tool_calls = 0
@@ -571,6 +584,11 @@ class DirectApiAgent:
                     final_error = err
                     break
 
+                if not isinstance(payload.get("usage"), dict):
+                    usage_missing = True
+                    logger.warning(
+                        "provider response omitted usage; reporting cost as n/a"
+                    )
                 in_tok, cached_tok, out_tok, reason_tok = _extract_usage(payload)
                 total_in += in_tok
                 total_cached += cached_tok
@@ -582,7 +600,18 @@ class DirectApiAgent:
                     served_model = payload["model"]
 
                 choices = payload.get("choices") or []
-                message = choices[0].get("message", {}) if choices else {}
+                if not isinstance(choices, list) or not choices:
+                    stop_reason = "infra_error"
+                    final_error = ErrorInfo(
+                        kind="empty_choices",
+                        http_status=200,
+                        message="provider returned 200 with empty choices list",
+                    )
+                    break
+                choice0 = choices[0]
+                if choice0.get("finish_reason") == "length":
+                    logger.warning("model response truncated (finish_reason=length)")
+                message = choice0.get("message", {})
                 tool_calls = message.get("tool_calls") or []
                 assistant_msg: dict[str, Any] = {
                     "role": "assistant",
@@ -632,11 +661,15 @@ class DirectApiAgent:
                 client.close()
 
         elapsed_ms = int((time.monotonic_ns() - start_ns) / 1_000_000)
-        cost_usd = compute_cost_usd(
-            self._treatment.pricing,
-            input_tokens=total_in,
-            cached_tokens=total_cached,
-            output_tokens=total_out,
+        cost_usd = (
+            None
+            if usage_missing
+            else compute_cost_usd(
+                self._treatment.pricing,
+                input_tokens=total_in,
+                cached_tokens=total_cached,
+                output_tokens=total_out,
+            )
         )
         telemetry = ExecutionTelemetry(
             input_tokens=total_in,

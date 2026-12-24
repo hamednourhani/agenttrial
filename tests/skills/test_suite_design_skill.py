@@ -126,11 +126,29 @@ def _trigger_error_code(code: str, tmp_path: Path) -> set[str]:
         (suite_dir / "hooks.py").write_text("def other_fn(system, ctx):\n    return []\n")
         manifest["gate"]["invariant_hook"] = "hooks.py:audit_invariants"
         _write_json(manifest_path, manifest)
+    elif code == "E_UNKNOWN_ADAPTER":
+        manifest["metrics"] = [{"type": "no_such_metrics"}]
+        _write_json(manifest_path, manifest)
+    elif code == "E_ADAPTER_CONFIG_INVALID":
+        manifest["gate"]["timeout_seconds"] = "not-an-int"
+        _write_json(manifest_path, manifest)
+    elif code == "E_HOOK_NOT_CONFIGURED":
+        sc_path = suite_dir / "scenarios" / "task_01.json"
+        sc_data = json.loads(sc_path.read_text(encoding="utf-8"))
+        sc_data["scenarios"][0]["run_hook"] = True
+        _write_json(sc_path, sc_data)
+    elif code == "E_REPEAT_PLACEHOLDER":
+        sc_path = suite_dir / "scenarios" / "task_01.json"
+        sc_data = json.loads(sc_path.read_text(encoding="utf-8"))
+        sc_data["scenarios"][0]["steps"][0]["request"] = {"op": "create", "id": "ITEM-{i}"}
+        _write_json(sc_path, sc_data)
     else:
         msg = f"Unhandled validator error code in negative fixture: {code}"
         raise AssertionError(msg)
 
-    result = validate_suite(suite_dir)
+    from agenttrial.cli import _build_default_registry
+
+    result = validate_suite(suite_dir, adapter_registry=_build_default_registry())
     return {issue.code for issue in result.issues}
 
 
