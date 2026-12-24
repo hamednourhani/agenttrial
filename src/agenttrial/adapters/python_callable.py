@@ -37,6 +37,8 @@ import sys
 import traceback
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+
 workspace = Path(sys.argv[1])
 package_name = sys.argv[2]
 target = sys.argv[3]
@@ -119,6 +121,7 @@ class PythonCallableSmokeCheck:
                     [
                         sys.executable,
                         "-I",
+                        "-B",
                         "-c",
                         _SMOKE_CHILD_SCRIPT,
                         str(workspace_path.resolve()),

@@ -290,3 +290,48 @@ def test_gate_isolated_from_workspace_stdlib_shadowing(tmp_path: Path) -> None:
         },
     )
     assert res.passed is True, res.failures
+
+
+def test_gate_hook_writes_no_bytecode_inside_snapshot(tmp_path: Path) -> None:
+    gate = PythonSubprocessGate()
+    snap = _make_snapshot(
+        tmp_path / "snap",
+        {
+            "task_01": {
+                "schema_version": "1",
+                "task_id": "task_01",
+                "scenarios": [
+                    {
+                        "name": "hook_clean",
+                        "run_hook": True,
+                        "steps": [{"request": {"op": "ping"}, "expect_ok": True}],
+                    }
+                ],
+            }
+        },
+        hook_code="def audit(system, ctx):\n    return []\n",
+    )
+    ws = tmp_path / "ws"
+    _write_pkg(
+        ws,
+        "class App:\n    def handle(self, req):\n        return {'ok': True, 'data': {}}\n"
+        "def create_system():\n    return App()\n",
+    )
+    res = gate.evaluate(
+        snap,
+        ws,
+        "task_01",
+        {
+            "type": "python_subprocess",
+            "package_name": "app",
+            "target": "app:create_system",
+            "scenarios_dir": "scenarios",
+            "timeout_seconds": 10,
+            "invariant_hook": "hooks.py:audit",
+        },
+    )
+    assert res.passed is True, res.failures
+    assert not list(snap.rglob("__pycache__"))
+    assert not list(snap.rglob("*.pyc"))
+    assert not list(ws.rglob("__pycache__"))
+    assert not list(ws.rglob("*.pyc"))
