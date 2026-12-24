@@ -1,6 +1,7 @@
-"""Draft drift guard for src/agenttrial/contracts/ public surface.
+"""Frozen v1 drift guard for src/agenttrial/contracts/ public surface.
 
-Snapshot remains draft until Phase 1 Step 8 passes and one real experiment is archived.
+Frozen after Phase 1 Step 8 real-suite conformance.
+Breaking changes require an ADR and a new v2 schema/contract with an in-memory upcaster.
 """
 
 from __future__ import annotations
@@ -57,6 +58,6 @@ def test_contract_surface_matches_snapshot() -> None:
     expected = json.loads(SNAPSHOT_PATH.read_text(encoding="utf-8"))
     actual = compute_contract_surface()
     assert actual == expected, (
-        "agenttrial.contracts public surface drifted from contract_surface.json. "
-        "Record an ADR note and update the draft snapshot intentionally."
+        "agenttrial.contracts public surface drifted from frozen v1 contract_surface.json. "
+        "Breaking changes require an ADR and a new v2 contract/upcaster."
     )
