@@ -427,3 +427,181 @@ def test_report_sums_crashed_attempt_iterations_and_computes_mttr(tmp_path: Path
     assert t2["cost_usd"] == pytest.approx(0.75)
     md = render_report_markdown(data)
     assert "Regression Episodes (MTTR)" in md
+
+
+def test_cli_ux_progress_next_actions_pending_collapse_and_permissions(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import stat
+
+    from agenttrial.report import render_report_text
+
+    runs_root = tmp_path / "custom runs"
+    caplog.set_level("INFO", logger="agenttrial")
+
+    # Successful partial run (task_01 only -> task_02 remains pending).
+    rc = main(
+        [
+            "run",
+            "--runs-root",
+            str(runs_root),
+            "--suite",
+            str(EXAMPLE_DIR),
+            "--arm",
+            "baseline",
+            "--agent",
+            "stub",
+            "--stub-script",
+            str(STUB_SCRIPT),
+            "--experiment-id",
+            "ux-demo",
+            "--tasks",
+            "task_01",
+        ]
+    )
+    assert rc == 0
+    cap_ok = capsys.readouterr()
+    assert "gate PASS 3/3 (1 iter," in caplog.text
+    assert "next='agenttrial report ux-demo --runs-root " in cap_ok.err
+    assert "resume=" not in cap_ok.err
+
+    # Stalled mutant run -> stderr suggests resume including --runs-root.
+    mut_payload = json.loads(STUB_SCRIPT.read_text(encoding="utf-8"))
+    t1_code = mut_payload["tasks"][0]["files"]["app/__init__.py"]
+    mut_payload["tasks"][0]["files"]["app/__init__.py"] = t1_code.replace(
+        '"status": "ok"',
+        '"status": "broken"',
+        1,
+    )
+    mut_script = tmp_path / "mut.json"
+    mut_script.write_text(json.dumps(mut_payload), encoding="utf-8")
+    rc_stall = main(
+        [
+            "run",
+            "--runs-root",
+            str(runs_root),
+            "--suite",
+            str(EXAMPLE_DIR),
+            "--arm",
+            "mutant",
+            "--agent",
+            "stub",
+            "--stub-script",
+            str(mut_script),
+            "--experiment-id",
+            "ux-stall",
+            "--tasks",
+            "task_01",
+            "--max-iters",
+            "1",
+        ]
+    )
+    assert rc_stall == 6
+    cap_stall = capsys.readouterr()
+    assert "resume='agenttrial run --experiment-id ux-stall --arm mutant --runs-root " in (
+        cap_stall.err
+    )
+
+    # status --json and text include --runs-root, next_task, tokens, and cost_usd.
+    assert main(["status", "ux-demo", "--runs-root", str(runs_root), "--json"]) == 0
+    st_json = json.loads(capsys.readouterr().out)
+    arm_st = st_json["arms"][0]
+    assert arm_st["next_task"] == "task_02"
+    assert arm_st["input_tokens"] >= 0
+    assert arm_st["output_tokens"] >= 0
+    assert "cost_usd" in arm_st
+    assert "--runs-root" in arm_st["next_action"]
+
+    assert main(["status", "ux-demo", "--runs-root", str(runs_root)]) == 0
+    st_text = capsys.readouterr().out
+    assert "passed=1/2" in st_text
+    assert "next_task=task_02" in st_text
+    assert "tokens=" in st_text
+    assert "cost=" in st_text
+    assert "--runs-root" in st_text
+
+    # Generate REPORT.md and verify non-restrictive permissions (0644 / 0755).
+    assert main(["report", "ux-demo", "--runs-root", str(runs_root)]) == 0
+    capsys.readouterr()
+    exp_dir = runs_root / "ux-demo"
+    assert stat.S_IMODE((exp_dir / "REPORT.md").stat().st_mode) == 0o644
+    assert stat.S_IMODE((exp_dir / "snapshot").stat().st_mode) == 0o755
+    assert stat.S_IMODE((exp_dir / "snapshot" / "provenance.json").stat().st_mode) == 0o644
+    assert (
+        stat.S_IMODE((exp_dir / "treatments" / "baseline" / "treatment.json").stat().st_mode)
+        == 0o644
+    )
+
+    # render_report_text collapses contiguous pending tasks and formats comma-separated tokens.
+    sample_data = {
+        "experiment_id": "collapse-demo",
+        "suite_id": "demo",
+        "arms": [
+            {
+                "arm": "guided",
+                "run_id": "run-01",
+                "passed": 2,
+                "total_tasks": 5,
+                "inherited": 0,
+                "input_tokens": 123456,
+                "cached_tokens": 100000,
+                "output_tokens": 4567,
+                "cost_usd": 0.025,
+                "forked_from": None,
+            }
+        ],
+        "tasks": [
+            {
+                "arm": "guided",
+                "run_id": "run-01",
+                "task_id": "task_01",
+                "status": "passed",
+                "iterations": 1,
+                "cost_usd": 0.01,
+                "regression_task_ids": [],
+            },
+            {
+                "arm": "guided",
+                "run_id": "run-01",
+                "task_id": "task_02",
+                "status": "passed",
+                "iterations": 2,
+                "cost_usd": 0.015,
+                "regression_task_ids": ["task_01"],
+            },
+            {
+                "arm": "guided",
+                "run_id": "run-01",
+                "task_id": "task_03",
+                "status": "pending",
+                "iterations": 0,
+                "cost_usd": None,
+                "regression_task_ids": [],
+            },
+            {
+                "arm": "guided",
+                "run_id": "run-01",
+                "task_id": "task_04",
+                "status": "pending",
+                "iterations": 0,
+                "cost_usd": None,
+                "regression_task_ids": [],
+            },
+            {
+                "arm": "guided",
+                "run_id": "run-01",
+                "task_id": "task_05",
+                "status": "pending",
+                "iterations": 0,
+                "cost_usd": None,
+                "regression_task_ids": [],
+            },
+        ],
+    }
+    rendered = render_report_text(sample_data)
+    assert "tokens=123,456/100,000/4,567 (in/cached/out)" in rendered
+    assert "regressions=task_01" in rendered
+    assert "... (3 pending: task_03..task_05)" in rendered
+    assert "task_04: pending" not in rendered

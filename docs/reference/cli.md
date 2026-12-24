@@ -21,7 +21,7 @@ Runs root precedence:
 2. `$AGENTTRIAL_RUNS_ROOT`
 3. `./agenttrial_runs`
 
-At startup and completion, the CLI writes the resolved `experiment_id`, runs root, and resume command to **`stderr`**. **`stdout` is strictly reserved for command results and `--json` output.** See [observability.md](observability.md) for console format and operator logs.
+At startup and completion, the CLI writes the resolved `experiment_id`, runs root, and next/resume command (including `--runs-root` when explicitly supplied) to **`stderr`**. On exit `0`, completion prints `next='agenttrial report ...'`; on non-zero exit (`6`/`7`), it prints `resume='agenttrial run ...'`. **`stdout` is strictly reserved for command results and `--json` output.** See [observability.md](observability.md) for console format and operator logs.
 
 ---
 
@@ -58,7 +58,7 @@ Compact `--json` output shapes (locked by golden tests in `tests/integration/`):
 - `inspect`: `{"suite_id": "...", "tasks": ["task_01", "task_02"], "adapters": {"smoke_check": "python_callable", "gate": "python_subprocess", "metrics": ["baseline_git"]}}`
 - `adapters`: `{"workspace": ["local_git"], "agent": ["direct_api", "stub"], "smoke_check": ["python_callable"], "gate": ["python_subprocess"], "metrics": ["baseline_git", "python_ast"]}`
 - `schemas`: `{"suite": ["1"], "scenario": ["1"], "provenance": ["1"], "treatment": ["1"], "run-log": ["1"]}`
-- `status`: `{"experiment_id": "...", "suite_sha256": "...", "arms": [{"arm": "...", "run_id": "...", "state": "running", "passed": 10, "inherited": 0, "pending": 0, "stop_reason": null, "next_action": "wait"}]}` (`state`: `running | stale | stalled | infra_error | passed`)
+- `status`: `{"experiment_id": "...", "suite_sha256": "...", "arms": [{"arm": "...", "run_id": "...", "state": "running", "passed": 10, "inherited": 0, "pending": 0, "next_task": null, "input_tokens": 12000, "output_tokens": 800, "cost_usd": 0.0123, "stop_reason": null, "next_action": "wait"}]}` (`state`: `running | stale | stalled | infra_error | passed`; `next_action` includes `--runs-root` when explicitly supplied)
 - `report`: `{"experiment_id": "...", "arms": [...], "tasks": [...], "notes": [...]}` (matches `REPORT.md` data)
 - `run`: `{"ok": true, "experiment_id": "...", "arm": "...", "run_id": "...", "outcome": "passed", "tasks_passed": 2, "exit_code": 0}`
 - **Failure shape (any command with `--json`, written to `stdout`):** `{"ok": false, "exit_code": 5, "error": {"code": "E_LOCK_HELD", "message": "...", "hint": "..."}}` (stable error codes include `E_BAD_USAGE`, `E_TREATMENT_FROZEN`, `E_VALIDATION_FAILED`, `E_NOT_FOUND`, `E_SNAPSHOT_MISMATCH`, `E_LOCK_HELD`, `E_STALLED`, `E_INFRA_ERROR`, `E_INTERNAL`).
@@ -101,4 +101,6 @@ Compact `--json` output shapes (locked by golden tests in `tests/integration/`):
 - **MTTR definition** (computed per regression episode): iterations, tokens, cost (`n/a` if any iteration cost is `null`), and wall time elapsed from the first iteration containing a regression (`scenario.task_id != current_task_id`) to the first subsequent iteration with zero regressions.
 - Lists K replicates individually with zero cross-run averaging and zero pre-judged labels.
 - For forked arms, prints `Forked from <arm> at <task>` and lists the new arm's own tasks honestly.
+- **Terminal output readability:** groups tasks under each arm, formats tokens as comma-separated `in/cached/out`, shows non-empty regressions per task, and collapses contiguous `pending` tasks into a single summary line (for example, `... (35 pending: task_03..task_37)`).
+- **File permissions:** `REPORT.md`, `provenance.json`, and `treatment.json` are atomically written with mode `0644`, and `snapshot/` with mode `0755`.
 - **Byte-identical determinism:** `REPORT.md` contains no generation timestamp and no local absolute paths; regenerating from an unchanged log produces identical bytes.

@@ -199,6 +199,7 @@ class Snapshotter:
                 _copy_contained_file(resolved.suite_dir, hook_rel, tmp_dir)
 
             sha256 = compute_directory_sha256(tmp_dir)
+            os.chmod(tmp_dir, 0o755)
             os.rename(tmp_dir, snapshot_dir)
         except BaseException:
             if tmp_dir.exists():
@@ -232,6 +233,7 @@ class Snapshotter:
                 fh.write(json.dumps(provenance_payload, indent=2) + "\n")
                 fh.flush()
                 os.fsync(fh.fileno())
+            os.chmod(tmp_prov, 0o644)
             os.replace(tmp_prov, prov_path)
         except OSError:
             if os.path.exists(tmp_prov):
