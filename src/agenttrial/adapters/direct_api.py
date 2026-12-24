@@ -1,0 +1,578 @@
+"""OpenAI-compatible ``direct_api`` Agent adapter using ``httpx`` and 6 pure tools."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import random
+import re
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+import httpx
+
+from agenttrial.contracts.types import (
+    AgentRequest,
+    AgentResult,
+    AgentStopReason,
+    ErrorInfo,
+    ExecutionTelemetry,
+    PricingSnapshot,
+    TreatmentSpec,
+)
+
+PROMPT_TEMPLATE_VERSION = "direct_api/v1"
+TOOL_SET_VERSION = "direct_api_tools/v1"
+DEFAULT_TIMEOUT_SECONDS = 120.0
+MAX_RETRIES = 3
+
+READ_DEFAULT_LINES = 250
+READ_MAX_BYTES = 32_768
+LIST_MAX_ENTRIES = 500
+SEARCH_MAX_MATCHES = 50
+SEARCH_MAX_LINE_CHARS = 200
+
+_SKIP_DIRS = frozenset({".git", "__pycache__"})
+_ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+_PROMPT_ASSET = _ASSETS_DIR / "direct_api_v1_prompt.md"
+_TOOLS_ASSET = _ASSETS_DIR / "direct_api_tools_v1.json"
+_MAX_ERROR_BYTES = 512
+
+_CONTEXT_OVERFLOW_MARKERS = (
+    "context length",
+    "context_length",
+    "maximum context",
+    "too many tokens",
+    "token limit",
+    "prompt is too long",
+)
+
+logger = logging.getLogger("agenttrial.adapters.direct_api")
+
+
+def _sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _cap_utf8(text: str, max_bytes: int = _MAX_ERROR_BYTES) -> str:
+    encoded = text.encode("utf-8")
+    if len(encoded) <= max_bytes:
+        return text
+    budget = max(0, max_bytes - 3)
+    return encoded[:budget].decode("utf-8", errors="ignore") + "..."
+
+
+def load_prompt_asset() -> tuple[str, str]:
+    """Return ``(preamble_text, sha256_hex)`` for the committed ``direct_api/v1`` prompt."""
+    raw = _PROMPT_ASSET.read_bytes()
+    return raw.decode("utf-8").strip(), _sha256_bytes(raw)
+
+
+def load_tool_schemas_asset() -> tuple[list[dict[str, Any]], str]:
+    """Return ``(tools_list, sha256_hex)`` for the committed ``direct_api_tools/v1`` schemas."""
+    raw = _TOOLS_ASSET.read_bytes()
+    return json.loads(raw.decode("utf-8")), _sha256_bytes(raw)
+
+
+def normalize_base_url(base_url: str) -> tuple[str, str, str]:
+    """Return ``(normalized_url, host_label, url_sha256)`` for an API base URL."""
+    cleaned = base_url.strip().rstrip("/")
+    parsed = urlparse(cleaned)
+    host_label = parsed.netloc or cleaned
+    return cleaned, host_label, _sha256_bytes(cleaned.encode("utf-8"))
+
+
+def lookup_pricing(pricing_path: Path, host: str, model: str) -> PricingSnapshot | None:
+    """Look up ``(host, model)`` in ``pricing.json``, returning ``None`` when unknown."""
+    if not pricing_path.is_file():
+        return None
+    raw = json.loads(pricing_path.read_text(encoding="utf-8"))
+    version = str(raw.get("version", "1"))
+    hosts = raw.get("hosts", {})
+    if not isinstance(hosts, dict):
+        return None
+    host_entry = hosts.get(host)
+    if not isinstance(host_entry, dict):
+        return None
+    model_entry = host_entry.get(model)
+    if not isinstance(model_entry, dict):
+        return None
+    return PricingSnapshot(
+        version=version,
+        host=host,
+        model=model,
+        input_uncached_per_1m=float(model_entry["input_uncached_per_1m"]),
+        input_cached_per_1m=float(model_entry["input_cached_per_1m"]),
+        output_per_1m=float(model_entry["output_per_1m"]),
+    )
+
+
+def compute_cost_usd(
+    pricing: PricingSnapshot | None,
+    *,
+    input_tokens: int,
+    cached_tokens: int,
+    output_tokens: int,
+) -> float | None:
+    """Compute turn cost in USD from a frozen ``PricingSnapshot``, or ``None`` if unknown."""
+    if pricing is None:
+        return None
+    uncached = max(0, input_tokens - cached_tokens)
+    return (
+        (uncached * pricing.input_uncached_per_1m)
+        + (cached_tokens * pricing.input_cached_per_1m)
+        + (output_tokens * pricing.output_per_1m)
+    ) / 1_000_000.0
+
+
+def assemble_system_prompt(
+    preamble: str,
+    standing_brief: str | None,
+    context_blocks: tuple[tuple[str, str], ...],
+) -> str:
+    """Assemble the normative system message joined by ``\\n\\n---\\n\\n``."""
+    parts = [preamble.strip()]
+    if standing_brief is not None and standing_brief.strip():
+        parts.append(standing_brief.strip())
+    for label, content in context_blocks:
+        parts.append(f"## Context: {label}\n\n{content.strip()}")
+    return "\n\n---\n\n".join(parts)
+
+
+def _jail_path(workspace_path: Path, rel_path: str) -> Path:
+    if "\x00" in rel_path:
+        msg = f"Invalid path: {rel_path!r}"
+        raise ValueError(msg)
+    candidate = Path(rel_path)
+    if candidate.is_absolute():
+        msg = f"Absolute path not allowed: {rel_path!r}"
+        raise ValueError(msg)
+    root = workspace_path.resolve()
+    resolved = (workspace_path / candidate).resolve()
+    if not resolved.is_relative_to(root):
+        msg = f"Path escapes workspace: {rel_path!r}"
+        raise ValueError(msg)
+    return resolved
+
+
+def execute_workspace_tool(
+    workspace_path: Path,
+    name: str,
+    arguments: dict[str, Any],
+) -> dict[str, Any]:
+    """Execute one of the 6 pure path-jailed ``direct_api`` workspace tools."""
+    try:
+        if name == "read_file":
+            target = _jail_path(workspace_path, str(arguments["path"]))
+            if not target.is_file():
+                return {"ok": False, "error": f"file not found: {arguments['path']}"}
+            text = target.read_text(encoding="utf-8")
+            lines = text.splitlines(keepends=True)
+            start_line = int(arguments.get("start_line", 1))
+            end_line = int(arguments.get("end_line", start_line + READ_DEFAULT_LINES - 1))
+            selected = "".join(lines[start_line - 1 : end_line])
+            encoded = selected.encode("utf-8")
+            truncated = len(encoded) > READ_MAX_BYTES
+            if truncated:
+                selected = encoded[:READ_MAX_BYTES].decode("utf-8", errors="ignore")
+            return {
+                "ok": True,
+                "content": selected,
+                "truncated": truncated,
+                "total_lines": len(lines),
+            }
+
+        if name == "write_file":
+            target = _jail_path(workspace_path, str(arguments["path"]))
+            content = str(arguments["content"])
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8")
+            return {"ok": True, "bytes_written": len(content.encode("utf-8"))}
+
+        if name == "edit_file":
+            target = _jail_path(workspace_path, str(arguments["path"]))
+            if not target.is_file():
+                return {"ok": False, "error": f"file not found: {arguments['path']}"}
+            old_text = str(arguments["old_text"])
+            new_text = str(arguments["new_text"])
+            current = target.read_text(encoding="utf-8")
+            count = current.count(old_text)
+            if count == 0:
+                return {"ok": False, "error": "old_text not found in file"}
+            if count > 1:
+                return {
+                    "ok": False,
+                    "error": f"old_text is ambiguous ({count} matches); provide more context",
+                }
+            updated = current.replace(old_text, new_text, 1)
+            target.write_text(updated, encoding="utf-8")
+            return {"ok": True, "replacements": 1}
+
+        if name == "list_files":
+            rel_sub = str(arguments.get("path", "."))
+            base = _jail_path(workspace_path, rel_sub)
+            if not base.is_dir():
+                return {"ok": False, "error": f"directory not found: {rel_sub}"}
+            root = workspace_path.resolve()
+            files: list[str] = []
+            truncated = False
+            for item in sorted(base.rglob("*")):
+                if not item.is_file():
+                    continue
+                rel = item.relative_to(root)
+                if any(part in _SKIP_DIRS for part in rel.parts):
+                    continue
+                files.append(rel.as_posix())
+                if len(files) >= LIST_MAX_ENTRIES:
+                    truncated = True
+                    break
+            return {"ok": True, "files": files, "truncated": truncated}
+
+        if name == "delete_file":
+            target = _jail_path(workspace_path, str(arguments["path"]))
+            if not target.is_file():
+                return {"ok": False, "error": f"file not found: {arguments['path']}"}
+            target.unlink()
+            return {"ok": True, "deleted": str(arguments["path"])}
+
+        if name == "search_files":
+            pattern = re.compile(str(arguments["pattern"]))
+            rel_sub = str(arguments.get("path", "."))
+            base = _jail_path(workspace_path, rel_sub)
+            if not base.is_dir():
+                return {"ok": False, "error": f"directory not found: {rel_sub}"}
+            root = workspace_path.resolve()
+            matches: list[dict[str, Any]] = []
+            truncated = False
+            for item in sorted(base.rglob("*")):
+                if not item.is_file():
+                    continue
+                rel = item.relative_to(root)
+                if any(part in _SKIP_DIRS for part in rel.parts):
+                    continue
+                try:
+                    content = item.read_text(encoding="utf-8")
+                except (OSError, UnicodeDecodeError):
+                    continue
+                for lineno, line in enumerate(content.splitlines(), start=1):
+                    if pattern.search(line):
+                        clipped = line[:SEARCH_MAX_LINE_CHARS]
+                        matches.append(
+                            {
+                                "path": rel.as_posix(),
+                                "line": lineno,
+                                "text": clipped,
+                            }
+                        )
+                        if len(matches) >= SEARCH_MAX_MATCHES:
+                            truncated = True
+                            break
+                if truncated:
+                    break
+            return {"ok": True, "matches": matches, "truncated": truncated}
+
+    except (OSError, ValueError, KeyError, re.error) as exc:
+        return {"ok": False, "error": str(exc)}
+    else:
+        return {"ok": False, "error": f"unknown tool: {name}"}
+
+
+def _extract_usage(payload: dict[str, Any]) -> tuple[int, int, int, int | None]:
+    usage = payload.get("usage")
+    if not isinstance(usage, dict):
+        return 0, 0, 0, None
+    raw_in = int(usage.get("prompt_tokens", 0) or 0)
+    raw_out = int(usage.get("completion_tokens", 0) or 0)
+    prompt_details = usage.get("prompt_tokens_details")
+    if isinstance(prompt_details, dict) and prompt_details.get("cached_tokens") is not None:
+        cached = int(prompt_details["cached_tokens"])
+    else:
+        cached = int(usage.get("cached_tokens", 0) or 0)
+    # Normalize so cached_tokens <= input_tokens always holds.
+    if cached > raw_in:
+        raw_in = raw_in + cached
+    comp_details = usage.get("completion_tokens_details")
+    reasoning: int | None = None
+    if isinstance(comp_details, dict) and comp_details.get("reasoning_tokens") is not None:
+        reasoning = int(comp_details["reasoning_tokens"])
+    elif usage.get("reasoning_tokens") is not None:
+        reasoning = int(usage["reasoning_tokens"])
+    return raw_in, cached, raw_out, reasoning
+
+
+def _is_context_overflow(status_code: int, body_text: str) -> bool:
+    if status_code != 400:
+        return False
+    lower = body_text.lower()
+    return any(marker in lower for marker in _CONTEXT_OVERFLOW_MARKERS)
+
+
+class DirectApiAgent:
+    """OpenAI-compatible chat-completions agent with 6 path-jailed workspace tools."""
+
+    def __init__(
+        self,
+        treatment: TreatmentSpec,
+        api_key: str | None,
+        *,
+        base_url: str,
+        timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+        max_retries: int = MAX_RETRIES,
+        http_client: httpx.Client | None = None,
+        sleep_fn: Callable[[float], None] = time.sleep,
+        jitter_fn: Callable[[], float] | None = None,
+    ) -> None:
+        if not treatment.model:
+            msg = "direct_api requires treatment.model to be set"
+            raise ValueError(msg)
+        self._treatment = treatment
+        self._api_key = api_key
+        self._base_url, self._host_label, _ = normalize_base_url(base_url)
+        self._timeout = timeout_seconds
+        self._max_retries = max_retries
+        self._client = http_client
+        self._sleep = sleep_fn
+        self._jitter = jitter_fn if jitter_fn is not None else (lambda: random.uniform(0.0, 0.25))
+        self._preamble, self.prompt_sha256 = load_prompt_asset()
+        self._tools, self.tool_schema_sha256 = load_tool_schemas_asset()
+        self._session_key: tuple[str, int] | None = None
+        self._messages: list[dict[str, Any]] = []
+
+    def _headers(self) -> dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        if self._api_key:
+            headers["Authorization"] = f"Bearer {self._api_key}"
+        return headers
+
+    def _post_with_retries(
+        self,
+        client: httpx.Client,
+        body: dict[str, Any],
+    ) -> tuple[dict[str, Any] | None, int, int, ErrorInfo | None, str]:
+        url = f"{self._base_url}/chat/completions"
+        retries = 0
+        backoff_ms = 0
+        last_error: ErrorInfo | None = None
+
+        for attempt in range(self._max_retries + 1):
+            try:
+                response = client.post(
+                    url,
+                    json=body,
+                    headers=self._headers(),
+                    timeout=self._timeout,
+                )
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                last_error = ErrorInfo(
+                    kind="network",
+                    http_status=None,
+                    message=_cap_utf8(str(exc)),
+                )
+                if attempt < self._max_retries:
+                    retries += 1
+                    delay_s = (2**attempt) + self._jitter()
+                    backoff_ms += int(delay_s * 1000)
+                    logger.warning(
+                        "provider retry %d/%d: network error (backoff %.2fs)",
+                        retries,
+                        self._max_retries,
+                        delay_s,
+                    )
+                    self._sleep(delay_s)
+                    continue
+                return None, retries, backoff_ms, last_error, "infra_error"
+
+            status = response.status_code
+            request_id = response.headers.get("x-request-id", "-")
+            if status == 200:
+                return response.json(), retries, backoff_ms, None, "ok"
+
+            body_text = response.text
+            if _is_context_overflow(status, body_text):
+                return (
+                    None,
+                    retries,
+                    backoff_ms,
+                    ErrorInfo(
+                        kind="context_overflow",
+                        http_status=status,
+                        message=_cap_utf8(body_text),
+                    ),
+                    "context_overflow",
+                )
+
+            retryable = status == 429 or 500 <= status < 600
+            err_kind = "rate_limit" if status == 429 else f"http_{status}"
+            last_error = ErrorInfo(
+                kind=err_kind,
+                http_status=status,
+                message=_cap_utf8(body_text),
+            )
+            if retryable and attempt < self._max_retries:
+                retries += 1
+                delay_s = (2**attempt) + self._jitter()
+                backoff_ms += int(delay_s * 1000)
+                logger.warning(
+                    "provider retry %d/%d: HTTP %d (req=%s, backoff %.2fs)",
+                    retries,
+                    self._max_retries,
+                    status,
+                    request_id,
+                    delay_s,
+                )
+                self._sleep(delay_s)
+                continue
+
+            return None, retries, backoff_ms, last_error, "infra_error"
+
+        return None, retries, backoff_ms, last_error, "infra_error"
+
+    def run_turn(self, request: AgentRequest) -> AgentResult:
+        """Execute one agent turn (up to ``request.step_cap`` model responses)."""
+        start_ns = time.monotonic_ns()
+        key = (request.task_id, request.attempt)
+        if self._session_key != key:
+            self._session_key = key
+            system_text = assemble_system_prompt(
+                self._preamble,
+                request.standing_brief,
+                request.context_blocks,
+            )
+            self._messages = [{"role": "system", "content": system_text}]
+
+        self._messages.append({"role": "user", "content": request.prompt})
+
+        total_in = 0
+        total_cached = 0
+        total_out = 0
+        total_reasoning: int | None = None
+        total_retries = 0
+        total_backoff_ms = 0
+        total_tool_calls = 0
+        tool_calls_by_name: dict[str, int] = {}
+        served_model: str | None = None
+
+        owns_client = self._client is None
+        client = self._client if self._client is not None else httpx.Client()
+        stop_reason: AgentStopReason = "step_cap"
+        final_error: ErrorInfo | None = None
+
+        try:
+            for _step in range(request.step_cap):
+                if (
+                    request.remaining_tokens is not None
+                    and (total_in + total_out) >= request.remaining_tokens
+                ):
+                    stop_reason = "token_cap"
+                    break
+
+                body: dict[str, Any] = {
+                    "model": self._treatment.model,
+                    "messages": self._messages,
+                    "tools": self._tools,
+                    "max_tokens": request.max_response_tokens,
+                    "stream": False,
+                }
+                if self._treatment.temperature is not None:
+                    body["temperature"] = self._treatment.temperature
+
+                payload, retries, backoff_ms, err, status = self._post_with_retries(client, body)
+                total_retries += retries
+                total_backoff_ms += backoff_ms
+
+                if status != "ok" or payload is None:
+                    stop_reason = (
+                        "context_overflow" if status == "context_overflow" else "infra_error"
+                    )
+                    final_error = err
+                    break
+
+                in_tok, cached_tok, out_tok, reason_tok = _extract_usage(payload)
+                total_in += in_tok
+                total_cached += cached_tok
+                total_out += out_tok
+                if reason_tok is not None:
+                    total_reasoning = (total_reasoning or 0) + reason_tok
+
+                if isinstance(payload.get("model"), str):
+                    served_model = payload["model"]
+
+                choices = payload.get("choices") or []
+                message = choices[0].get("message", {}) if choices else {}
+                tool_calls = message.get("tool_calls") or []
+                assistant_msg: dict[str, Any] = {
+                    "role": "assistant",
+                    "content": message.get("content"),
+                }
+                if tool_calls:
+                    assistant_msg["tool_calls"] = tool_calls
+                self._messages.append(assistant_msg)
+
+                if not tool_calls:
+                    stop_reason = "completed"
+                    break
+
+                for call in tool_calls:
+                    call_id = str(call.get("id", ""))
+                    fn = call.get("function", {})
+                    fn_name = str(fn.get("name", ""))
+                    raw_args = fn.get("arguments", "{}")
+                    try:
+                        parsed_args = (
+                            json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args)
+                        )
+                    except (ValueError, TypeError):
+                        parsed_args = None
+                    if not isinstance(parsed_args, dict):
+                        tool_result: dict[str, Any] = {
+                            "ok": False,
+                            "error": "tool arguments must be valid JSON object",
+                        }
+                    else:
+                        tool_result = execute_workspace_tool(
+                            request.workspace_path,
+                            fn_name,
+                            parsed_args,
+                        )
+                    total_tool_calls += 1
+                    tool_calls_by_name[fn_name] = tool_calls_by_name.get(fn_name, 0) + 1
+                    self._messages.append(
+                        {
+                            "role": "tool",
+                            "tool_call_id": call_id,
+                            "content": json.dumps(tool_result),
+                        }
+                    )
+        finally:
+            if owns_client:
+                client.close()
+
+        elapsed_ms = int((time.monotonic_ns() - start_ns) / 1_000_000)
+        cost_usd = compute_cost_usd(
+            self._treatment.pricing,
+            input_tokens=total_in,
+            cached_tokens=total_cached,
+            output_tokens=total_out,
+        )
+        telemetry = ExecutionTelemetry(
+            input_tokens=total_in,
+            cached_tokens=total_cached,
+            output_tokens=total_out,
+            reasoning_tokens=total_reasoning,
+            served_model=served_model,
+            cost_usd=cost_usd,
+            tool_calls=total_tool_calls,
+            wall_time_ms=elapsed_ms,
+            provider_retries=total_retries,
+            backoff_ms=total_backoff_ms,
+            extensions={"direct_api": {"tool_calls_by_name": tool_calls_by_name}},
+        )
+        return AgentResult(
+            telemetry=telemetry,
+            stop_reason=stop_reason,
+            error=final_error,
+        )

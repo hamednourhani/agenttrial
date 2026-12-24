@@ -1,0 +1,425 @@
+"""Contract tests for DirectApiAgent (mocked HTTP) and StubAgent invariants."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+
+from agenttrial.adapters import (
+    DirectApiAgent,
+    StubAgent,
+    assemble_system_prompt,
+    compute_cost_usd,
+    execute_workspace_tool,
+    load_prompt_asset,
+    load_tool_schemas_asset,
+    lookup_pricing,
+    normalize_base_url,
+)
+from agenttrial.contracts import AgentRequest, PricingSnapshot, TreatmentSpec
+
+_PINNED_PROMPT_SHA256 = "a95c3eb2016c0791da8be75dd4fdf1d67be2d307f7cd41571ece57a22e84b723"
+_PINNED_TOOLS_SHA256 = "8e8a1d9fa331cf3dc6b4a3611072a0888cd769c7151086a55f44fb204266e31a"
+
+
+def _make_treatment(
+    *,
+    model: str | None = "example-model",
+    temperature: float | None = 0.0,
+    pricing: PricingSnapshot | None = None,
+) -> TreatmentSpec:
+    return TreatmentSpec(
+        experiment_id="agent-test",
+        arm="a",
+        agent="direct_api",
+        provider="openai-compatible",
+        base_url_label="api.example.com",
+        base_url_sha256="0" * 64,
+        api_key_env="TEST_API_KEY",
+        model=model,
+        temperature=temperature,
+        max_response_tokens=1024,
+        session_mode="cold_per_task",
+        prompt_template_version="direct_api/v1",
+        prompt_sha256=_PINNED_PROMPT_SHA256,
+        tool_set_version="direct_api_tools/v1",
+        tool_schema_sha256=_PINNED_TOOLS_SHA256,
+        stub_script_sha256=None,
+        feedback_formatter_version="core_feedback/v1",
+        context=(),
+        context_skipped=(),
+        pricing=pricing,
+        metrics_collectors=("baseline_git",),
+        forked_from=None,
+    )
+
+
+def _make_request(
+    workspace_path: Path,
+    *,
+    task_id: str = "task_01",
+    attempt: int = 1,
+    iteration: int = 1,
+    prompt: str = "Implement task 1.",
+    standing_brief: str | None = "Brief text.",
+    context_blocks: tuple[tuple[str, str], ...] = (("AGENTS.md", "Rule 1"),),
+    remaining_tokens: int | None = None,
+    step_cap: int = 10,
+) -> AgentRequest:
+    return AgentRequest(
+        task_id=task_id,
+        attempt=attempt,
+        kind="task" if iteration == 1 else "gate_feedback",
+        iteration=iteration,
+        workspace_path=workspace_path,
+        prompt=prompt,
+        standing_brief=standing_brief,
+        context_blocks=context_blocks,
+        max_response_tokens=1024,
+        remaining_tokens=remaining_tokens,
+        step_cap=step_cap,
+    )
+
+
+def _ok_json(
+    content: str | None = "done",
+    tool_calls: list[dict[str, Any]] | None = None,
+    *,
+    model: str = "served-example-model",
+    prompt_tokens: int = 100,
+    cached_tokens: int = 40,
+    completion_tokens: int = 20,
+    reasoning_tokens: int | None = 5,
+) -> dict[str, Any]:
+    msg: dict[str, Any] = {"role": "assistant", "content": content}
+    if tool_calls is not None:
+        msg["tool_calls"] = tool_calls
+    usage: dict[str, Any] = {
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "prompt_tokens_details": {"cached_tokens": cached_tokens},
+    }
+    if reasoning_tokens is not None:
+        usage["completion_tokens_details"] = {"reasoning_tokens": reasoning_tokens}
+    return {"model": model, "choices": [{"message": msg}], "usage": usage}
+
+
+def test_committed_assets_match_pinned_sha256() -> None:
+    preamble, prompt_sha = load_prompt_asset()
+    tools, tools_sha = load_tool_schemas_asset()
+    assert "no shell or test runner" in preamble
+    assert prompt_sha == _PINNED_PROMPT_SHA256
+    assert tools_sha == _PINNED_TOOLS_SHA256
+    assert [t["function"]["name"] for t in tools] == [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "list_files",
+        "delete_file",
+        "search_files",
+    ]
+
+
+def test_system_prompt_order_and_url_pricing_helpers(tmp_path: Path) -> None:
+    assembled = assemble_system_prompt(
+        "PREAMBLE",
+        "BRIEF",
+        (("AGENTS.md", "FIRST"), ("rules/a.md", "SECOND")),
+    )
+    assert assembled == (
+        "PREAMBLE\n\n---\n\nBRIEF\n\n---\n\n"
+        "## Context: AGENTS.md\n\nFIRST\n\n---\n\n"
+        "## Context: rules/a.md\n\nSECOND"
+    )
+
+    norm_url, host, sha = normalize_base_url("https://api.example.com/v1/")
+    assert norm_url == "https://api.example.com/v1"
+    assert host == "api.example.com"
+    assert len(sha) == 64
+
+    pricing_path = tmp_path / "pricing.json"
+    pricing_path.write_text(
+        json.dumps(
+            {
+                "version": "1",
+                "hosts": {
+                    "api.example.com": {
+                        "example-model": {
+                            "input_uncached_per_1m": 2.0,
+                            "input_cached_per_1m": 0.5,
+                            "output_per_1m": 10.0,
+                        }
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    snap = lookup_pricing(pricing_path, "api.example.com", "example-model")
+    assert snap is not None
+    cost = compute_cost_usd(
+        snap,
+        input_tokens=1_000_000,
+        cached_tokens=400_000,
+        output_tokens=100_000,
+    )
+    assert cost == pytest.approx(2.4)
+    assert lookup_pricing(pricing_path, "api.example.com", "unknown") is None
+    assert compute_cost_usd(None, input_tokens=100, cached_tokens=0, output_tokens=50) is None
+
+
+def test_workspace_tools_caps_ambiguity_and_path_jail(tmp_path: Path) -> None:
+    ws = tmp_path / "ws"
+    ws.mkdir()
+
+    # Path jail rejects traversal.
+    bad_write = execute_workspace_tool(ws, "write_file", {"path": "../evil.py", "content": "x"})
+    assert not bad_write["ok"]
+
+    # write_file + read_file default 250-line window and 32 KB cap.
+    many_lines = "".join(f"line-{i}\n" for i in range(1, 400))
+    long_write = execute_workspace_tool(
+        ws,
+        "write_file",
+        {"path": "long.txt", "content": many_lines},
+    )
+    assert long_write["ok"]
+    r_win = execute_workspace_tool(ws, "read_file", {"path": "long.txt"})
+    assert r_win["ok"] and len(r_win["content"].splitlines()) == 250
+
+    huge = "x" * 40_000
+    execute_workspace_tool(ws, "write_file", {"path": "huge.txt", "content": huge})
+    r_huge = execute_workspace_tool(ws, "read_file", {"path": "huge.txt"})
+    assert r_huge["truncated"] is True
+    assert len(r_huge["content"].encode("utf-8")) <= 32_768
+
+    # edit_file ambiguity vs unique match.
+    execute_workspace_tool(ws, "write_file", {"path": "a.py", "content": "dup\ndup\n"})
+    amb = execute_workspace_tool(
+        ws,
+        "edit_file",
+        {"path": "a.py", "old_text": "dup", "new_text": "one"},
+    )
+    assert not amb["ok"] and "ambiguous" in amb["error"]
+    assert execute_workspace_tool(
+        ws,
+        "edit_file",
+        {"path": "a.py", "old_text": "dup\ndup", "new_text": "fixed"},
+    )["ok"]
+
+    # search_files cap (50 matches, 200-char line cap).
+    long_match = ("match-" + "y" * 300 + "\n") * 70
+    execute_workspace_tool(ws, "write_file", {"path": "search.txt", "content": long_match})
+    s_res = execute_workspace_tool(ws, "search_files", {"pattern": "match-"})
+    assert s_res["ok"] and s_res["truncated"] is True
+    assert len(s_res["matches"]) == 50
+    assert len(s_res["matches"][0]["text"]) == 200
+
+    # list_files skips .git and caps at 500 entries.
+    (ws / ".git").mkdir()
+    (ws / ".git" / "config").write_text("cfg", encoding="utf-8")
+    many_dir = ws / "many"
+    many_dir.mkdir()
+    for i in range(510):
+        (many_dir / f"f{i:03d}.txt").write_text("ok", encoding="utf-8")
+    l_res = execute_workspace_tool(ws, "list_files", {})
+    assert l_res["ok"] and l_res["truncated"] is True
+    assert len(l_res["files"]) == 500
+    assert not any(f.startswith(".git/") for f in l_res["files"])
+
+    # delete_file removes single file.
+    assert execute_workspace_tool(ws, "delete_file", {"path": "a.py"})["ok"]
+    assert not (ws / "a.py").exists()
+
+
+def test_direct_api_tool_loop_temperature_session_reset_and_telemetry(tmp_path: Path) -> None:
+    captured_bodies: list[dict[str, Any]] = []
+    responses = [
+        _ok_json(
+            content=None,
+            tool_calls=[
+                {
+                    "id": "call_1",
+                    "type": "function",
+                    "function": {
+                        "name": "write_file",
+                        "arguments": json.dumps({"path": "app/__init__.py", "content": "X = 1\n"}),
+                    },
+                }
+            ],
+            prompt_tokens=100,
+            cached_tokens=150,  # Triggers cached <= input normalization
+            completion_tokens=30,
+            reasoning_tokens=10,
+        ),
+        _ok_json(
+            content="Implemented.",
+            prompt_tokens=120,
+            cached_tokens=50,
+            completion_tokens=10,
+            reasoning_tokens=5,
+        ),
+        _ok_json(content="Iter 2 done."),
+        _ok_json(content="New task done."),
+    ]
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        captured_bodies.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(200, json=responses.pop(0))
+
+    client = httpx.Client(transport=httpx.MockTransport(_handler))
+    pricing = PricingSnapshot("1", "api.example.com", "example-model", 2.0, 0.5, 10.0)
+    agent = DirectApiAgent(
+        _make_treatment(temperature=None, pricing=pricing),
+        "secret-key",
+        base_url="https://api.example.com/v1",
+        http_client=client,
+        sleep_fn=lambda _: None,
+    )
+
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    res1 = agent.run_turn(_make_request(ws, task_id="task_01", attempt=1, iteration=1))
+    assert res1.stop_reason == "completed"
+    assert (ws / "app" / "__init__.py").read_text(encoding="utf-8") == "X = 1\n"
+    assert "temperature" not in captured_bodies[0]
+    assert res1.telemetry.cached_tokens <= res1.telemetry.input_tokens
+    assert res1.telemetry.reasoning_tokens == 15
+    assert res1.telemetry.served_model == "served-example-model"
+    assert res1.telemetry.cost_usd is not None
+    assert res1.telemetry.extensions["direct_api"]["tool_calls_by_name"] == {"write_file": 1}
+
+    # Same (task_id, attempt) retains prior messages.
+    agent.run_turn(_make_request(ws, task_id="task_01", attempt=1, iteration=2, prompt="Fix bug"))
+    assert len(captured_bodies[2]["messages"]) > 2
+
+    # Different task_id resets session history (cold_per_task).
+    agent.run_turn(_make_request(ws, task_id="task_02", attempt=1, iteration=1, prompt="Task 2"))
+    assert len(captured_bodies[3]["messages"]) == 2
+    assert captured_bodies[3]["messages"][0]["role"] == "system"
+    client.close()
+
+
+def test_direct_api_retries_context_overflow_step_cap_and_token_cap(tmp_path: Path) -> None:
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    sleeps: list[float] = []
+
+    # 429 + 503 then recovery.
+    seq_recover = [
+        httpx.Response(429, text="rate limited"),
+        httpx.Response(503, text="unavailable"),
+        httpx.Response(200, json=_ok_json("ok")),
+    ]
+    c_rec = httpx.Client(transport=httpx.MockTransport(lambda _r: seq_recover.pop(0)))
+    a_rec = DirectApiAgent(
+        _make_treatment(temperature=0.0),
+        "key",
+        base_url="https://api.example.com/v1",
+        http_client=c_rec,
+        sleep_fn=sleeps.append,
+        jitter_fn=lambda: 0.0,
+    )
+    res_rec = a_rec.run_turn(_make_request(ws))
+    assert res_rec.stop_reason == "completed"
+    assert res_rec.telemetry.provider_retries == 2
+    assert res_rec.telemetry.backoff_ms == 3000
+    assert sleeps == [1.0, 2.0]
+    c_rec.close()
+
+    # Exhausted 503 -> infra_error.
+    c_inf = httpx.Client(
+        transport=httpx.MockTransport(lambda _r: httpx.Response(503, text="down"))
+    )
+    a_inf = DirectApiAgent(
+        _make_treatment(),
+        "key",
+        base_url="https://api.example.com/v1",
+        http_client=c_inf,
+        sleep_fn=lambda _: None,
+        jitter_fn=lambda: 0.0,
+    )
+    res_inf = a_inf.run_turn(_make_request(ws))
+    assert res_inf.stop_reason == "infra_error"
+    assert res_inf.error is not None and res_inf.error.http_status == 503
+    c_inf.close()
+
+    # HTTP 400 context overflow -> context_overflow (not infra_error).
+    c_ovf = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda _r: httpx.Response(400, text="maximum context length exceeded")
+        )
+    )
+    a_ovf = DirectApiAgent(
+        _make_treatment(),
+        "key",
+        base_url="https://api.example.com/v1",
+        http_client=c_ovf,
+        sleep_fn=lambda _: None,
+    )
+    res_ovf = a_ovf.run_turn(_make_request(ws))
+    assert res_ovf.stop_reason == "context_overflow"
+    assert res_ovf.error is not None and res_ovf.error.kind == "context_overflow"
+    c_ovf.close()
+
+    # step_cap and token_cap.
+    tool_resp = _ok_json(
+        content=None,
+        tool_calls=[
+            {
+                "id": "c",
+                "type": "function",
+                "function": {"name": "list_files", "arguments": "{}"},
+            }
+        ],
+    )
+    c_cap = httpx.Client(
+        transport=httpx.MockTransport(lambda _r: httpx.Response(200, json=tool_resp))
+    )
+    a_cap = DirectApiAgent(
+        _make_treatment(),
+        "key",
+        base_url="https://api.example.com/v1",
+        http_client=c_cap,
+        sleep_fn=lambda _: None,
+    )
+    assert a_cap.run_turn(_make_request(ws, step_cap=1)).stop_reason == "step_cap"
+    assert a_cap.run_turn(_make_request(ws, remaining_tokens=0)).stop_reason == "token_cap"
+    c_cap.close()
+
+
+@pytest.mark.parametrize("kind", ["direct_api", "stub"])
+def test_shared_agent_contract_invariants(kind: str, tmp_path: Path) -> None:
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    if kind == "direct_api":
+        client = httpx.Client(
+            transport=httpx.MockTransport(lambda _r: httpx.Response(200, json=_ok_json("hi")))
+        )
+        agent: Any = DirectApiAgent(
+            _make_treatment(),
+            "key",
+            base_url="https://api.example.com/v1",
+            http_client=client,
+            sleep_fn=lambda _: None,
+        )
+    else:
+        script = tmp_path / "stub.json"
+        script.write_text(
+            json.dumps({"schema_version": "1", "tasks": [{"task_id": "task_01", "files": {}}]}),
+            encoding="utf-8",
+        )
+        client = None
+        agent = StubAgent(script)
+
+    try:
+        res = agent.run_turn(_make_request(ws))
+        assert res.telemetry.cached_tokens <= res.telemetry.input_tokens
+        assert res.stop_reason == "completed"
+    finally:
+        if client is not None:
+            client.close()
