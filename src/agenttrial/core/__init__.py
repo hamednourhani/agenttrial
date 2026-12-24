@@ -1,5 +1,16 @@
 """Core orchestration engine, registries, snapshotter, validator, and logging."""
 
+from agenttrial.core.engine import (
+    ExperimentEngine,
+    ForkError,
+    RunConfig,
+    RunOutcome,
+    RunSummary,
+    TaskRangeError,
+    TreatmentFrozenError,
+    TreatmentInput,
+    derive_failure_class,
+)
 from agenttrial.core.event_log import EventLogger
 from agenttrial.core.feedback import FEEDBACK_FORMATTER_VERSION, FeedbackFormatter
 from agenttrial.core.locks import (
@@ -53,6 +64,15 @@ from agenttrial.core.snapshot import (
     SuiteResolver,
     compute_directory_sha256,
 )
+from agenttrial.core.treatment import (
+    InvalidContextError,
+    load_snapshotted_context_blocks,
+    load_treatment,
+    snapshot_context_inputs,
+    treatment_paths,
+    treatment_to_dict,
+    write_treatment,
+)
 from agenttrial.core.validator import natural_sort_key, resolve_contained_path, validate_suite
 
 __all__ = [
@@ -62,10 +82,13 @@ __all__ = [
     "AdapterRegistry",
     "DirtySuiteError",
     "EventLogger",
+    "ExperimentEngine",
     "ExperimentExistsError",
     "ExperimentNoteEvent",
     "FeedbackFormatter",
     "FeedbackTruncated",
+    "ForkError",
+    "InvalidContextError",
     "IterationFinishedEvent",
     "LockHeldError",
     "MetricsEntry",
@@ -73,10 +96,13 @@ __all__ = [
     "PathScrubbingFilter",
     "ProvenanceSpec",
     "ResolvedSuite",
+    "RunConfig",
     "RunLock",
     "RunLogEvent",
     "RunLoggerHandle",
+    "RunOutcome",
     "RunState",
+    "RunSummary",
     "RunnerProvenance",
     "ScenarioFileSpec",
     "ScenarioSpec",
@@ -92,17 +118,27 @@ __all__ = [
     "SuiteSpec",
     "SuiteValidationResult",
     "TaskFinishedEvent",
+    "TaskRangeError",
     "TaskStartedEvent",
+    "TreatmentFrozenError",
+    "TreatmentInput",
     "UnknownAdapterError",
     "ValidationIssue",
     "clear_log_context",
     "compute_directory_sha256",
     "configure_logging",
+    "derive_failure_class",
     "is_lock_held",
     "lock_paths",
     "natural_sort_key",
     "read_run_state",
     "resolve_contained_path",
     "set_log_context",
+    "snapshot_context_inputs",
+    "treatment_paths",
+    "treatment_to_dict",
     "validate_suite",
+    "write_treatment",
+    "load_snapshotted_context_blocks",
+    "load_treatment",
 ]
