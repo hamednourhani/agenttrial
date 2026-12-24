@@ -1,4 +1,4 @@
-"""Draft schema hash drift guard, registry completeness, and simulated v2 upcast tests."""
+"""Frozen v1 schema hash drift guard, registry completeness, and simulated v2 upcast tests."""
 
 from __future__ import annotations
 
@@ -29,8 +29,8 @@ def test_schema_hashes_match_snapshot() -> None:
     expected = json.loads(HASHES_PATH.read_text(encoding="utf-8"))
     actual = compute_schema_hashes()
     assert actual == expected, (
-        "Schema files drifted from schema_hashes.json. "
-        "Record an ADR note and update the draft snapshot intentionally."
+        "Schema files drifted from frozen v1 schema_hashes.json. "
+        "Breaking changes require an ADR and a new v2 schema with an in-memory upcaster."
     )
 
 

@@ -5,7 +5,7 @@ This file is for **developing `agenttrial`**. If you are **using `agenttrial`** 
 ## Toolchain & Pre-Release Status
 
 Python `>= 3.11`, managed with `uv`: `uv sync` · `scripts/check.sh` (single DoD gate) · `uv run agenttrial validate examples/minimal-v1`.
-**Draft policy:** Until Step 8 passes and one real experiment is archived, `v1` schemas and `contracts/*.py` are **draft** (breaking tweaks allowed with an ADR note and updated snapshot files, no v2 upcaster). After Step 8, `v1` freezes.
+**v1 freeze policy:** Following Phase 1 Step 8 real-suite conformance (`b2b-retail-py`), `v1` schemas and `contracts/*.py` are **frozen** (snapshots: `tests/schemas/schema_hashes.json` and `tests/contracts/contract_surface.json`). Breaking changes require an ADR and a new `v2` schema with an in-memory upcaster.
 
 ## Core Principles
 
