@@ -844,3 +844,187 @@ def test_custom_base_url_persisted_and_reused_on_resume_and_key_redacted(
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_status_partial_run_json_error_shape_and_report_enhancements(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    runs_root = tmp_path / "runs"
+
+    # Run only task_01 -> status must say state="partial" (not "passed").
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--suite",
+                str(EXAMPLE_DIR),
+                "--arm",
+                "a",
+                "--agent",
+                "stub",
+                "--stub-script",
+                str(STUB_SCRIPT),
+                "--experiment-id",
+                "partial-exp",
+                "--tasks",
+                "task_01",
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    assert main(["status", "partial-exp", "--runs-root", str(runs_root), "--json"]) == 0
+    st = json.loads(capsys.readouterr().out)
+    assert st["arms"][0]["state"] == "partial"
+    assert st["arms"][0]["passed"] == 1
+    assert st["arms"][0]["pending"] == 1
+
+    # Existing experiment -> E_ALREADY_EXISTS (exit 5).
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--suite",
+                str(EXAMPLE_DIR),
+                "--arm",
+                "a",
+                "--agent",
+                "stub",
+                "--stub-script",
+                str(STUB_SCRIPT),
+                "--experiment-id",
+                "partial-exp",
+                "--json",
+            ]
+        )
+        == 5
+    )
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "E_ALREADY_EXISTS"
+
+    # Stall with --json emits E_STALLED inside error block alongside outcome fields.
+    mut_payload = json.loads(STUB_SCRIPT.read_text(encoding="utf-8"))
+    t1_code = mut_payload["tasks"][0]["files"]["app/__init__.py"]
+    mut_payload["tasks"][0]["files"]["app/__init__.py"] = t1_code.replace(
+        '"status": "ok"',
+        '"status": "broken"',
+        1,
+    )
+    mut_script = tmp_path / "mut_stall.json"
+    mut_script.write_text(json.dumps(mut_payload), encoding="utf-8")
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--suite",
+                str(EXAMPLE_DIR),
+                "--arm",
+                "m",
+                "--agent",
+                "stub",
+                "--stub-script",
+                str(mut_script),
+                "--experiment-id",
+                "stall-json-exp",
+                "--tasks",
+                "task_01",
+                "--max-iters",
+                "1",
+                "--json",
+            ]
+        )
+        == 6
+    )
+    stall_out = json.loads(capsys.readouterr().out)
+    assert stall_out["ok"] is False
+    assert stall_out["exit_code"] == 6
+    assert stall_out["error"]["code"] == "E_STALLED"
+
+    # REPORT.md includes initial limits and served model mismatch note when present.
+    sample = {
+        "experiment_id": "rep-enh",
+        "suite_id": "demo",
+        "suite_sha256": "a" * 64,
+        "suite_git_commit": None,
+        "suite_git_dirty": None,
+        "runner_version": "0.1.0",
+        "runner_git_commit": None,
+        "initial_limits": {
+            "max_iters": 5,
+            "max_task_tokens": 8000000,
+            "auto_smoke_retries": 3,
+            "step_cap": 60,
+        },
+        "arms": [
+            {
+                "arm": "a",
+                "run_id": "run-01",
+                "agent": "direct_api",
+                "model": "req-model",
+                "served_models": ["srv-model"],
+                "passed": 1,
+                "inherited": 0,
+                "total_tasks": 3,
+                "input_tokens": 100,
+                "cached_tokens": 50,
+                "output_tokens": 20,
+                "cost_usd": 0.01,
+                "wall_time_ms": 1000,
+                "mttr_episodes": [],
+                "forked_from": None,
+            }
+        ],
+        "tasks": [
+            {
+                "arm": "a",
+                "run_id": "run-01",
+                "task_id": "task_01",
+                "status": "passed",
+                "iterations": 1,
+                "input_tokens": 100,
+                "cached_tokens": 50,
+                "output_tokens": 20,
+                "cost_usd": 0.01,
+                "wall_time_ms": 1000,
+                "regression_task_ids": [],
+            },
+            {
+                "arm": "a",
+                "run_id": "run-01",
+                "task_id": "task_02",
+                "status": "pending",
+                "iterations": 0,
+                "input_tokens": 0,
+                "cached_tokens": 0,
+                "output_tokens": 0,
+                "cost_usd": None,
+                "wall_time_ms": 0,
+                "regression_task_ids": [],
+            },
+            {
+                "arm": "a",
+                "run_id": "run-01",
+                "task_id": "task_03",
+                "status": "pending",
+                "iterations": 0,
+                "input_tokens": 0,
+                "cached_tokens": 0,
+                "output_tokens": 0,
+                "cost_usd": None,
+                "wall_time_ms": 0,
+                "regression_task_ids": [],
+            },
+        ],
+        "notes": [],
+    }
+    md = render_report_markdown(sample)
+    assert "**Initial limits:**" in md
+    assert "req-model (served: srv-model)" in md
+    assert "`task_02..task_03` | `pending (2)`" in md

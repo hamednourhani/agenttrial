@@ -20,3 +20,6 @@ Adding new coding agents, languages, or metric collectors should never require r
 
 ## Revisit When
 When integrating external CLI coding agents (Phase 2), evaluate cohesive Agent Bundles/Profiles grouping an `Agent` adapter with its native telemetry parser and optional metric collectors while preserving per-component overrides.
+
+## Amendments
+- **2026-12-24 (review 4 I5):** Formally recorded `guide {using,suites,analysis}` as the 8th Phase 1 CLI command so packaged users installed without cloning the repository can print the bundled user/agent playbooks directly.

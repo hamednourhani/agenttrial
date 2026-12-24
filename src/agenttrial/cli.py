@@ -306,7 +306,11 @@ def _resolve_console_level(args: argparse.Namespace) -> int:
 
 
 def _cmd_validate(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
-    result = validate_suite(Path(args.suite_path), registry=schemas)
+    result = validate_suite(
+        Path(args.suite_path),
+        registry=schemas,
+        adapter_registry=_build_default_registry(),
+    )
     errors = [
         {"code": issue.code, "path": issue.path, "message": issue.message}
         for issue in result.issues
@@ -332,7 +336,11 @@ def _cmd_validate(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
 
 
 def _cmd_inspect(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
-    result = validate_suite(Path(args.suite_path), registry=schemas)
+    result = validate_suite(
+        Path(args.suite_path),
+        registry=schemas,
+        adapter_registry=_build_default_registry(),
+    )
     if not result.valid or result.suite is None:
         return _emit_error(
             3,
@@ -518,8 +526,11 @@ def _cmd_status(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
             elif pending == 0 and all_task_ids:
                 state_str = "passed"
                 next_action = report_cmd
+            elif passed:
+                state_str = "partial"
+                next_action = resume_cmd
             else:
-                state_str = "passed" if passed else "pending"
+                state_str = "pending"
                 next_action = resume_cmd
 
             arms_status.append(
@@ -784,7 +795,14 @@ def _cmd_run(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
             treatment_input, stub_script_path, base_url = _build_treatment_input_from_args(args)
         except FileNotFoundError as exc:
             return _emit_error(4, "E_NOT_FOUND", str(exc), as_json=as_json)
-        except ValueError as exc:
+        except (ValueError, json.JSONDecodeError) as exc:
+            if isinstance(exc, json.JSONDecodeError):
+                return _emit_error(
+                    3,
+                    "E_VALIDATION_FAILED",
+                    f"Invalid stub script JSON: {exc}",
+                    as_json=as_json,
+                )
             return _emit_error(2, "E_BAD_USAGE", str(exc), as_json=as_json)
         if treatment_input.api_key_env:
             api_key = os.environ.get(treatment_input.api_key_env)
@@ -823,18 +841,27 @@ def _cmd_run(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
         summary = engine.run(run_config)
     except TreatmentFrozenError as exc:
         return _emit_error(2, "E_TREATMENT_FROZEN", str(exc), as_json=as_json)
-    except (InvalidContextError, TaskRangeError, ForkError) as exc:
+    except ForkError as exc:
+        msg = str(exc)
+        if "has no passed tasks" in msg or "has not passed" in msg or "does not exist" in msg:
+            return _emit_error(4, "E_NOT_FOUND", msg, as_json=as_json)
+        return _emit_error(2, "E_BAD_USAGE", msg, as_json=as_json)
+    except (InvalidContextError, TaskRangeError, UnknownAdapterError) as exc:
         return _emit_error(2, "E_BAD_USAGE", str(exc), as_json=as_json)
     except (SuiteResolutionError, SchemaValidationError, AdapterConfigError) as exc:
         return _emit_error(3, "E_VALIDATION_FAILED", str(exc), as_json=as_json)
     except (SnapshotIncompleteError, FileNotFoundError) as exc:
         return _emit_error(4, "E_NOT_FOUND", str(exc), as_json=as_json)
-    except (ExperimentExistsError, SnapshotIntegrityError, DirtySuiteError) as exc:
+    except ExperimentExistsError as exc:
+        return _emit_error(5, "E_ALREADY_EXISTS", str(exc), as_json=as_json)
+    except DirtySuiteError as exc:
+        return _emit_error(5, "E_DIRTY_SUITE", str(exc), as_json=as_json)
+    except SnapshotIntegrityError as exc:
         return _emit_error(5, "E_SNAPSHOT_MISMATCH", str(exc), as_json=as_json)
     except LockHeldError as exc:
         return _emit_error(5, "E_LOCK_HELD", str(exc), as_json=as_json)
-    except UnknownAdapterError as exc:
-        return _emit_error(2, "E_BAD_USAGE", str(exc), as_json=as_json)
+    except ValueError as exc:
+        return _emit_error(3, "E_VALIDATION_FAILED", str(exc), as_json=as_json)
 
     exit_code = (
         0
@@ -853,17 +880,26 @@ def _cmd_run(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
             f"resume='agenttrial run --experiment-id {experiment_id} --arm {arm}{rr_flag}'\n"
         )
     if as_json:
-        _write_json(
-            {
-                "ok": exit_code == 0,
-                "experiment_id": summary.experiment_id,
-                "arm": summary.arm,
-                "run_id": summary.run_id,
-                "outcome": summary.outcome.value,
-                "tasks_passed": summary.tasks_passed,
-                "exit_code": exit_code,
+        payload: dict[str, Any] = {
+            "ok": exit_code == 0,
+            "experiment_id": summary.experiment_id,
+            "arm": summary.arm,
+            "run_id": summary.run_id,
+            "outcome": summary.outcome.value,
+            "tasks_passed": summary.tasks_passed,
+            "exit_code": exit_code,
+        }
+        if exit_code in {6, 7}:
+            err_code = "E_INFRA_ERROR" if exit_code == 7 else "E_STALLED"
+            payload["error"] = {
+                "code": err_code,
+                "message": (
+                    f"Run stopped on {summary.stopped_task_id or 'unknown'} "
+                    f"({summary.stop_reason or summary.outcome.value})."
+                ),
+                "hint": f"agenttrial run --experiment-id {experiment_id} --arm {arm}{rr_flag}",
             }
-        )
+        _write_json(payload)
     else:
         sys.stdout.write(
             f"{summary.experiment_id} {summary.arm}/{summary.run_id}: "

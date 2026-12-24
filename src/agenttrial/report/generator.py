@@ -24,6 +24,7 @@ from agenttrial.core import (
     SchemaRegistry,
     SuiteSpec,
     TaskFinishedEvent,
+    TaskStartedEvent,
     load_treatment,
     natural_sort_key,
 )
@@ -141,10 +142,20 @@ def build_report_data(
     finished_by_key: dict[tuple[str, str], dict[str, TaskFinishedEvent]] = {}
     notes_list: list[dict[str, Any]] = []
     seen_replicates: set[tuple[str, str]] = set()
+    initial_limits: dict[str, int] | None = None
 
     for event in events:
         key = (event.arm, event.run_id)
-        if isinstance(event, IterationFinishedEvent):
+        if isinstance(event, TaskStartedEvent):
+            seen_replicates.add(key)
+            if initial_limits is None:
+                initial_limits = {
+                    "max_iters": event.limits.max_iters,
+                    "max_task_tokens": event.limits.max_task_tokens,
+                    "auto_smoke_retries": event.limits.auto_smoke_retries,
+                    "step_cap": event.limits.step_cap,
+                }
+        elif isinstance(event, IterationFinishedEvent):
             seen_replicates.add(key)
             iters_by_key.setdefault(key, []).append(event)
         elif isinstance(event, TaskFinishedEvent):
@@ -260,12 +271,17 @@ def build_report_data(
             }
         )
 
+        served_models = sorted(
+            {e.served_model for e in rep_iters if e.served_model is not None}
+        )
+
         arms_out.append(
             {
                 "arm": arm,
                 "run_id": run_id,
                 "agent": treatment.agent if treatment is not None else "unknown",
                 "model": treatment.model if treatment is not None else None,
+                "served_models": served_models,
                 "passed": passed_count,
                 "inherited": len(inherited),
                 "total_tasks": len(all_task_ids),
@@ -287,6 +303,7 @@ def build_report_data(
         "suite_git_dirty": provenance.suite.git_dirty,
         "runner_version": provenance.runner.version,
         "runner_git_commit": provenance.runner.git_commit,
+        "initial_limits": initial_limits,
         "arms": arms_out,
         "tasks": tasks_out,
         "notes": notes_list,
@@ -304,13 +321,25 @@ def render_report_markdown(data: dict[str, Any]) -> str:
         f"- **Suite git commit:** `{data['suite_git_commit']}` "
         f"(dirty: `{data['suite_git_dirty']}`)",
         f"- **Runner:** `agenttrial` `{data['runner_version']}` (`{data['runner_git_commit']}`)",
-        "",
-        "## Arms",
-        "",
-        "| Arm / Run | Agent | Model | Passed | Inherited | Tokens (in/cached/out) "
-        "| Cost | Wall (ms) | Notes |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
+    if data.get("initial_limits"):
+        lim = data["initial_limits"]
+        lines.append(
+            f"- **Initial limits:** `max_iters={lim['max_iters']}`, "
+            f"`max_task_tokens={lim['max_task_tokens']}`, "
+            f"`auto_smoke_retries={lim['auto_smoke_retries']}`, "
+            f"`step_cap={lim['step_cap']}`"
+        )
+    lines.extend(
+        [
+            "",
+            "## Arms",
+            "",
+            "| Arm / Run | Agent | Model | Passed | Inherited | Tokens (in/cached/out) "
+            "| Cost | Wall (ms) | Notes |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
+    )
 
     for arm in data["arms"]:
         fork_note = "-"
@@ -318,6 +347,10 @@ def render_report_markdown(data: dict[str, Any]) -> str:
             src = arm["forked_from"]
             fork_note = f"Forked from {src['arm']} at {src['task_id']}"
         model_str = arm["model"] if arm["model"] is not None else "n/a"
+        served = arm.get("served_models") or []
+        mismatched = [m for m in served if m != arm["model"]]
+        if mismatched:
+            model_str = f"{model_str} (served: {', '.join(served)})"
         lines.append(
             f"| `{arm['arm']}/{arm['run_id']}` | `{arm['agent']}` | `{model_str}` "
             f"| {arm['passed']}/{arm['total_tasks']} | {arm['inherited']} "
@@ -335,7 +368,31 @@ def render_report_markdown(data: dict[str, Any]) -> str:
             "| --- | --- | --- | --- | --- | --- | --- | --- |",
         ]
     )
+    pending_buf: list[tuple[str, str, str]] = []
+
+    def _flush_md_pending(buf: list[tuple[str, str, str]]) -> None:
+        if not buf:
+            return
+        arm_lbl, run_lbl = buf[0][0], buf[0][1]
+        if len(buf) == 1:
+            lines.append(
+                f"| `{arm_lbl}/{run_lbl}` | `{buf[0][2]}` | `pending` | 0 | 0/0/0 | n/a | 0 | - |"
+            )
+        else:
+            lines.append(
+                f"| `{arm_lbl}/{run_lbl}` | `{buf[0][2]}..{buf[-1][2]}` "
+                f"| `pending ({len(buf)})` | 0 | 0/0/0 | n/a | 0 | - |"
+            )
+        buf.clear()
+
     for task in data["tasks"]:
+        arm_lbl, run_lbl = str(task["arm"]), str(task["run_id"])
+        if task["status"] == "pending":
+            if pending_buf and (pending_buf[0][0], pending_buf[0][1]) != (arm_lbl, run_lbl):
+                _flush_md_pending(pending_buf)
+            pending_buf.append((arm_lbl, run_lbl, str(task["task_id"])))
+            continue
+        _flush_md_pending(pending_buf)
         regs = ", ".join(task["regression_task_ids"]) if task["regression_task_ids"] else "-"
         lines.append(
             f"| `{task['arm']}/{task['run_id']}` | `{task['task_id']}` | `{task['status']}` "
@@ -343,6 +400,7 @@ def render_report_markdown(data: dict[str, Any]) -> str:
             f"| {task['input_tokens']}/{task['cached_tokens']}/{task['output_tokens']} "
             f"| {_format_cost(task['cost_usd'])} | {task['wall_time_ms']} | {regs} |"
         )
+    _flush_md_pending(pending_buf)
 
     mttr_rows = [
         (arm["arm"], arm["run_id"], ep)

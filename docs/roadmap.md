@@ -28,7 +28,7 @@ Includes:
 - 5 `Protocol` contracts + explicit in-process `AdapterRegistry`.
 - 6 concrete adapters (`local_git`, `direct_api`, `python_callable`, `python_subprocess`, `baseline_git`, `python_ast`) + built-in `stub` agent.
 - Snapshot-first execution, N arms x K runs, resume with changed limits, `--fork-from`, `--tasks`, repeatable `--context`, `PathScrubber`, `flock` locking.
-- 7 CLI commands with deterministic `--json`, exit codes `0-7`, terminal report summary, and atomic `REPORT.md`.
+- 8 CLI commands (`validate`, `inspect`, `adapters`, `schemas`, `guide`, `run`, `status`, `report`) with deterministic `--json`, exit codes `0-7`, terminal report summary, and atomic `REPORT.md`.
 - Vendor-agnostic `suite-design` skill (`.claude/skills/suite-design/`; verified in Step 9): interactive playbook for designing an experiment, writing and validating a Suite Pack, running it, and reading the report.
 
 ---

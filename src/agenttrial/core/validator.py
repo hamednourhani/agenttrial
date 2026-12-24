@@ -11,10 +11,16 @@ import re
 from pathlib import Path
 
 from agenttrial.core.models import (
+    AdapterConfigBlock,
     ScenarioFileSpec,
     SuiteSpec,
     SuiteValidationResult,
     ValidationIssue,
+)
+from agenttrial.core.registry import (
+    AdapterConfigError,
+    AdapterRegistry,
+    UnknownAdapterError,
 )
 from agenttrial.core.schemas import SchemaRegistry, SchemaValidationError
 
@@ -119,12 +125,39 @@ def _check_invariant_hook(
         )
 
 
+def _contains_repeat_placeholder(value: object) -> bool:
+    if isinstance(value, str):
+        return "{i}" in value
+    if isinstance(value, list):
+        return any(_contains_repeat_placeholder(item) for item in value)
+    if isinstance(value, dict):
+        return any(_contains_repeat_placeholder(v) for v in value.values())
+    return False
+
+
+def _validate_adapter_block(
+    adapter_registry: AdapterRegistry,
+    kind: str,
+    path: str,
+    block: AdapterConfigBlock,
+    issues: list[ValidationIssue],
+) -> None:
+    try:
+        adapter_registry.validate_block(kind, block)
+    except UnknownAdapterError as exc:
+        issues.append(ValidationIssue(code="E_UNKNOWN_ADAPTER", path=path, message=str(exc)))
+    except AdapterConfigError as exc:
+        issues.append(ValidationIssue(code="E_ADAPTER_CONFIG_INVALID", path=path, message=str(exc)))
+
+
 def _validate_scenarios(
     suite_dir: Path,
     scenarios_rel: str,
     task_ids: list[str],
     registry: SchemaRegistry,
     issues: list[ValidationIssue],
+    *,
+    has_invariant_hook: bool = False,
 ) -> None:
     try:
         scenarios_dir = resolve_contained_path(suite_dir, scenarios_rel)
@@ -206,8 +239,10 @@ def _validate_scenarios(
                 )
             )
 
+        raw_scenario_doc = json.loads(scenario_path.read_text(encoding="utf-8"))
+        raw_scenarios = raw_scenario_doc.get("scenarios", [])
         current_task_ids: set[str] = set()
-        for scenario in scenario_file.scenarios:
+        for sc_idx, scenario in enumerate(scenario_file.scenarios):
             full_id = f"{task_id}:{scenario.name}"
             if full_id in all_seen_ids:
                 issues.append(
@@ -234,12 +269,47 @@ def _validate_scenarios(
                         )
                     )
 
+            if scenario.run_hook and not has_invariant_hook:
+                issues.append(
+                    ValidationIssue(
+                        code="E_HOOK_NOT_CONFIGURED",
+                        path=rel_display,
+                        message=(
+                            f"scenario {full_id!r} sets run_hook=true, "
+                            "but gate.invariant_hook is not configured"
+                        ),
+                    )
+                )
+
+            raw_steps = (
+                raw_scenarios[sc_idx].get("steps", [])
+                if sc_idx < len(raw_scenarios)
+                else []
+            )
+            for step_idx, step in enumerate(scenario.steps):
+                raw_step = raw_steps[step_idx] if step_idx < len(raw_steps) else {}
+                if "repeat" not in raw_step and (
+                    _contains_repeat_placeholder(step.request)
+                    or (step.has_expect_data and _contains_repeat_placeholder(step.expect_data))
+                ):
+                    issues.append(
+                        ValidationIssue(
+                            code="E_REPEAT_PLACEHOLDER",
+                            path=rel_display,
+                            message=(
+                                f"scenario {full_id!r} step {step_idx} uses '{{i}}' "
+                                "without repeat set"
+                            ),
+                        )
+                    )
+
         earlier_scenario_ids.update(current_task_ids)
 
 
 def validate_suite(
     suite_dir: Path,
     registry: SchemaRegistry | None = None,
+    adapter_registry: AdapterRegistry | None = None,
 ) -> SuiteValidationResult:
     """Validate a Suite Pack directory without executing agent or hook code."""
     reg = registry if registry is not None else SchemaRegistry()
@@ -363,11 +433,44 @@ def validate_suite(
                     )
                 )
 
-    scenarios_rel = suite.gate.config.get("scenarios_dir")
-    if isinstance(scenarios_rel, str):
-        _validate_scenarios(suite_dir, scenarios_rel, task_ids, reg, issues)
+    if adapter_registry is not None:
+        _validate_adapter_block(
+            adapter_registry,
+            "smoke_check",
+            "smoke_check",
+            suite.smoke_check,
+            issues,
+        )
+        _validate_adapter_block(
+            adapter_registry,
+            "gate",
+            "gate",
+            suite.gate,
+            issues,
+        )
+        for idx, metric_block in enumerate(suite.metrics):
+            _validate_adapter_block(
+                adapter_registry,
+                "metrics",
+                f"metrics[{idx}]",
+                metric_block,
+                issues,
+            )
 
     invariant_hook = suite.gate.config.get("invariant_hook")
+    has_invariant_hook = isinstance(invariant_hook, str) and bool(invariant_hook.strip())
+
+    scenarios_rel = suite.gate.config.get("scenarios_dir")
+    if isinstance(scenarios_rel, str):
+        _validate_scenarios(
+            suite_dir,
+            scenarios_rel,
+            task_ids,
+            reg,
+            issues,
+            has_invariant_hook=has_invariant_hook,
+        )
+
     if isinstance(invariant_hook, str):
         _check_invariant_hook(suite_dir, invariant_hook, issues)
 

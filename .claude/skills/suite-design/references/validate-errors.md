@@ -23,5 +23,9 @@ Every error code below is verified against `src/agenttrial/core/validator.py` an
 | `E_HOOK_MISSING` | The file named in `gate.invariant_hook` does not exist | Create the hook file or fix the path |
 | `E_HOOK_SYNTAX` | The hook file cannot be read as UTF-8 or fails `ast.parse` (checked without executing) | Fix the encoding or Python syntax error |
 | `E_HOOK_FUNC_MISSING` | The function named in `gate.invariant_hook` is not defined at top level of the hook file | Define `def <function_name>(system, ctx):` at module top level |
+| `E_UNKNOWN_ADAPTER` | `smoke_check.type`, `gate.type`, or a `metrics[].type` is not registered | Use a type listed by `agenttrial adapters --json` |
+| `E_ADAPTER_CONFIG_INVALID` | An adapter config block fails its registered JSON Schema (missing key, wrong type, unknown key) | Fix the config block keys and types for that adapter |
+| `E_HOOK_NOT_CONFIGURED` | A scenario sets `run_hook: true`, but `gate.invariant_hook` is `null` or missing | Set `gate.invariant_hook` in `suite.json` or remove `run_hook: true` |
+| `E_REPEAT_PLACEHOLDER` | A step contains `{i}` in `request` or `expect_data` without `repeat` set | Add `"repeat": <n>` to the step or replace `{i}` with a literal value |
 
 If an error is not in this table, show the user the exact message, explain it in plain language, and add a row here during the next maintenance pass.

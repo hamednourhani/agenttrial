@@ -55,6 +55,8 @@ Atomically rewritten at each stage transition:
 `agenttrial status` combines the `flock` state and `.state.json`:
 - **`running`**: lock held, recent `updated_at`.
 - **`stale`**: state file says running, lock is free (process died).
+- **`partial`**: at least one task passed and some tasks remain pending.
+- **`pending`**: no tasks have passed yet and tasks remain pending.
 - Otherwise: last task `stop_reason` (`passed`, `stalled`, `infra_error`).
 
 ---

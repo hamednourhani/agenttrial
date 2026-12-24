@@ -169,4 +169,4 @@ This skill was first written **against the documentation, before the runner was 
 9. **Run the acceptance walkthrough** from [docs/phases/step-9-suite-design-skill.md](../../../docs/phases/step-9-suite-design-skill.md#9-acceptance-manual-recorded-in-the-pr) on two unrelated toy domains and record the result in the PR.
 10. **Update the verification line below** (date, runner version or commit, who verified).
 
-**Verification status:** verified on `2026-12-24` against `agenttrial` Phase 1 (`v1` frozen, `main` @ `ac3f2e3`) with `tests/skills/test_suite_design_skill.py` and the two-domain acceptance walkthrough (Step 9).
+**Verification status:** verified on `2026-12-24` against `agenttrial` Phase 1 (post-review-4/5 fixes, `main` @ `dc21f6f`) with `tests/skills/test_suite_design_skill.py` and the two-domain acceptance walkthrough (Step 9).

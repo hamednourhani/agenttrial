@@ -137,6 +137,27 @@ class AdapterRegistry:
             raise UnknownAdapterError(msg)
         return factory(treatment, api_key)
 
+    def validate_block(
+        self,
+        kind: str,
+        block: AdapterConfigBlock,
+    ) -> dict[str, Any]:
+        """Validate ``block`` against the registered schema for ``kind`` without instantiating."""
+        tables = {
+            "smoke_check": self._smoke_checks,
+            "gate": self._gates,
+            "metrics": self._metrics,
+        }
+        table = tables.get(kind)
+        if table is None:
+            msg = f"Unknown adapter kind: {kind!r}"
+            raise UnknownAdapterError(msg)
+        entry = table.get(block.type)
+        if entry is None:
+            msg = f"Unknown {kind} adapter: {block.type!r}"
+            raise UnknownAdapterError(msg)
+        return _validate_adapter_config(kind, block, entry.validator)
+
     def create_smoke_check(self, block: AdapterConfigBlock) -> SmokeCheck:
         """Validate ``block`` against its schema and instantiate the ``SmokeCheck`` adapter."""
         entry = self._smoke_checks.get(block.type)

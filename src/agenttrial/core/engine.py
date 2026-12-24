@@ -227,7 +227,22 @@ def _merge_telemetry(base: ExecutionTelemetry, extra: ExecutionTelemetry) -> Exe
     else:
         cost = base.cost_usd + extra.cost_usd
     extensions = dict(base.extensions)
-    extensions.update(extra.extensions)
+    for k, v in extra.extensions.items():
+        if (
+            k in extensions
+            and isinstance(extensions[k], dict)
+            and isinstance(v, dict)
+            and isinstance(extensions[k].get("tool_calls_by_name"), dict)
+            and isinstance(v.get("tool_calls_by_name"), dict)
+        ):
+            merged_sub = dict(extensions[k])
+            merged_counts = dict(extensions[k]["tool_calls_by_name"])
+            for tool_name, count in v["tool_calls_by_name"].items():
+                merged_counts[tool_name] = merged_counts.get(tool_name, 0) + int(count)
+            merged_sub["tool_calls_by_name"] = merged_counts
+            extensions[k] = merged_sub
+        else:
+            extensions[k] = v
     return ExecutionTelemetry(
         input_tokens=base.input_tokens + extra.input_tokens,
         cached_tokens=base.cached_tokens + extra.cached_tokens,
@@ -489,8 +504,12 @@ class ExperimentEngine:
         retries_used = 0
         extra_telemetry: ExecutionTelemetry | None = None
         last_agent_result: AgentResult | None = None
+        rem_tokens = request_base.remaining_tokens
 
         while not smoke.passed and allow_retries and retries_used < max_retries:
+            if rem_tokens is not None and rem_tokens <= 0:
+                logger.warning("smoke retry skipped: remaining token budget exhausted")
+                break
             retries_used += 1
             if smoke.kind in {"timeout", "crash"}:
                 logger.error(
@@ -521,18 +540,26 @@ class ExperimentEngine:
                 standing_brief=request_base.standing_brief,
                 context_blocks=request_base.context_blocks,
                 max_response_tokens=request_base.max_response_tokens,
-                remaining_tokens=request_base.remaining_tokens,
+                remaining_tokens=rem_tokens,
                 step_cap=request_base.step_cap,
                 session_mode=request_base.session_mode,
             )
             fix_res = agent.run_turn(fix_req)
             last_agent_result = fix_res
+            if rem_tokens is not None:
+                used = fix_res.telemetry.input_tokens + fix_res.telemetry.output_tokens
+                rem_tokens = max(0, rem_tokens - used)
             extra_telemetry = (
                 fix_res.telemetry
                 if extra_telemetry is None
                 else _merge_telemetry(extra_telemetry, fix_res.telemetry)
             )
-            if fix_res.stop_reason == "infra_error":
+            if fix_res.stop_reason in {
+                "infra_error",
+                "token_cap",
+                "step_cap",
+                "context_overflow",
+            }:
                 return smoke, retries_used, extra_telemetry, fix_res
             smoke = smoke_check.check(workspace_path, smoke_config)
 
@@ -720,7 +747,9 @@ class ExperimentEngine:
             if treatment.context_skipped:
                 skipped_labels = ", ".join(s.label for s in treatment.context_skipped)
                 logger.warning("skipped --context entries: %s", skipped_labels)
-            if treatment.pricing is None:
+            if treatment.pricing is None and not (
+                treatment.agent == "stub" and treatment.model is None
+            ):
                 logger.warning(
                     "pricing unknown for (%s, %s); reporting cost as n/a",
                     treatment.base_url_label or "-",
@@ -758,6 +787,13 @@ class ExperimentEngine:
             served_model_warned = False
             tasks_passed_count = len(passed_tasks)
             export_dir = experiment_dir / "code" / config.arm / config.run_id
+            next_pending = next((t for t in selected_task_ids if t not in passed_tasks), None)
+            logger.info(
+                "start: %d tasks, %d passed, next %s",
+                len(selected_task_ids),
+                tasks_passed_count,
+                next_pending or "none",
+            )
 
             for task_id in selected_task_ids:
                 if task_id in passed_tasks:
@@ -919,10 +955,21 @@ class ExperimentEngine:
                         and telemetry.served_model != treatment.model
                     ):
                         served_model_warned = True
-                        logger.warning(
-                            "served_model %r differs from requested model %r",
-                            telemetry.served_model,
-                            treatment.model,
+                        mismatch_msg = (
+                            f"served_model {telemetry.served_model!r} differs from "
+                            f"requested model {treatment.model!r}"
+                        )
+                        logger.warning("%s", mismatch_msg)
+                        self._emit_note(
+                            event_logger,
+                            config,
+                            note_kind="free",
+                            task_id=task_id,
+                            message=mismatch_msg,
+                            details={
+                                "requested_model": treatment.model,
+                                "served_model": telemetry.served_model,
+                            },
                         )
 
                     if agent_stop == "infra_error":
@@ -1012,6 +1059,14 @@ class ExperimentEngine:
                     )
                     if smoke_extra is not None:
                         telemetry = _merge_telemetry(telemetry, smoke_extra)
+                    if (
+                        smoke_agent_res is not None
+                        and smoke_agent_res.stop_reason
+                        in {"token_cap", "step_cap", "context_overflow"}
+                    ):
+                        agent_stop = smoke_agent_res.stop_reason
+                        if smoke_agent_res.error is not None:
+                            turn_error = smoke_agent_res.error
                     if smoke_agent_res is not None and smoke_agent_res.stop_reason == "infra_error":
                         agent_stop = "infra_error"
                         turn_error = smoke_agent_res.error
