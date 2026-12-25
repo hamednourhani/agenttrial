@@ -228,18 +228,24 @@ def _merge_telemetry(base: ExecutionTelemetry, extra: ExecutionTelemetry) -> Exe
         cost = base.cost_usd + extra.cost_usd
     extensions = dict(base.extensions)
     for k, v in extra.extensions.items():
-        if (
-            k in extensions
-            and isinstance(extensions[k], dict)
-            and isinstance(v, dict)
-            and isinstance(extensions[k].get("tool_calls_by_name"), dict)
-            and isinstance(v.get("tool_calls_by_name"), dict)
-        ):
+        if k in extensions and isinstance(extensions[k], dict) and isinstance(v, dict):
             merged_sub = dict(extensions[k])
-            merged_counts = dict(extensions[k]["tool_calls_by_name"])
-            for tool_name, count in v["tool_calls_by_name"].items():
-                merged_counts[tool_name] = merged_counts.get(tool_name, 0) + int(count)
-            merged_sub["tool_calls_by_name"] = merged_counts
+            if isinstance(extensions[k].get("tool_calls_by_name"), dict) and isinstance(
+                v.get("tool_calls_by_name"), dict
+            ):
+                merged_counts = dict(extensions[k]["tool_calls_by_name"])
+                for tool_name, count in v["tool_calls_by_name"].items():
+                    merged_counts[tool_name] = merged_counts.get(tool_name, 0) + int(count)
+                merged_sub["tool_calls_by_name"] = merged_counts
+            base_trunc = extensions[k].get("truncated_responses")
+            extra_trunc = v.get("truncated_responses")
+            if (
+                isinstance(base_trunc, int)
+                and not isinstance(base_trunc, bool)
+                and isinstance(extra_trunc, int)
+                and not isinstance(extra_trunc, bool)
+            ):
+                merged_sub["truncated_responses"] = base_trunc + extra_trunc
             extensions[k] = merged_sub
         else:
             extensions[k] = v

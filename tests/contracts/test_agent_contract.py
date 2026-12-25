@@ -20,7 +20,13 @@ from agenttrial.adapters import (
     lookup_pricing,
     normalize_base_url,
 )
-from agenttrial.contracts import AgentRequest, PricingSnapshot, TreatmentSpec
+from agenttrial.contracts import (
+    AgentRequest,
+    ExecutionTelemetry,
+    PricingSnapshot,
+    TreatmentSpec,
+)
+from agenttrial.core.engine import _merge_telemetry
 
 _PINNED_PROMPT_SHA256 = "a95c3eb2016c0791da8be75dd4fdf1d67be2d307f7cd41571ece57a22e84b723"
 _PINNED_TOOLS_SHA256 = "8e8a1d9fa331cf3dc6b4a3611072a0888cd769c7151086a55f44fb204266e31a"
@@ -552,3 +558,137 @@ def test_direct_api_empty_choices_missing_usage_retry_after_and_symlink_jail(
     assert res_ra.stop_reason == "completed"
     assert sleeps == [3.0]
     c_ra.close()
+
+
+def test_direct_api_records_truncated_responses_and_merges(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    ws = tmp_path / "ws_trunc"
+    ws.mkdir()
+
+    # Normal finish_reason="stop" -> truncated_responses == 0.
+    c_ok = httpx.Client(
+        transport=httpx.MockTransport(lambda _r: httpx.Response(200, json=_ok_json("done")))
+    )
+    a_ok = DirectApiAgent(
+        _make_treatment(),
+        "key",
+        base_url="https://api.example.com/v1",
+        http_client=c_ok,
+        sleep_fn=lambda _: None,
+    )
+    res_ok = a_ok.run_turn(_make_request(ws))
+    assert res_ok.telemetry.extensions["direct_api"]["truncated_responses"] == 0
+    c_ok.close()
+
+    # Two truncated responses in one turn (tool call + final reply) -> count == 2 + warnings.
+    turn_calls = {"n": 0}
+
+    def _trunc_handler(_req: httpx.Request) -> httpx.Response:
+        turn_calls["n"] += 1
+        if turn_calls["n"] == 1:
+            return httpx.Response(
+                200,
+                json={
+                    "model": "example-model",
+                    "usage": {"prompt_tokens": 10, "completion_tokens": 100},
+                    "choices": [
+                        {
+                            "finish_reason": "length",
+                            "message": {
+                                "role": "assistant",
+                                "content": None,
+                                "tool_calls": [
+                                    {
+                                        "id": "call_1",
+                                        "type": "function",
+                                        "function": {
+                                            "name": "list_files",
+                                            "arguments": "{}",
+                                        },
+                                    }
+                                ],
+                            },
+                        }
+                    ],
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "model": "example-model",
+                "usage": {"prompt_tokens": 20, "completion_tokens": 100},
+                "choices": [
+                    {
+                        "finish_reason": "length",
+                        "message": {"role": "assistant", "content": "partial"},
+                    }
+                ],
+            },
+        )
+
+    caplog.clear()
+    c_trunc = httpx.Client(transport=httpx.MockTransport(_trunc_handler))
+    a_trunc = DirectApiAgent(
+        _make_treatment(),
+        "key",
+        base_url="https://api.example.com/v1",
+        http_client=c_trunc,
+        sleep_fn=lambda _: None,
+    )
+    with caplog.at_level("WARNING", logger="agenttrial.adapters.direct_api"):
+        res_trunc = a_trunc.run_turn(_make_request(ws))
+    assert res_trunc.stop_reason == "completed"
+    assert res_trunc.telemetry.extensions["direct_api"]["truncated_responses"] == 2
+    assert res_trunc.telemetry.extensions["direct_api"]["tool_calls_by_name"] == {
+        "list_files": 1
+    }
+    trunc_warnings = [
+        r for r in caplog.records if "finish_reason=length" in r.getMessage()
+    ]
+    assert len(trunc_warnings) == 2
+    c_trunc.close()
+
+    # _merge_telemetry sums both tool_calls_by_name and truncated_responses.
+    base = ExecutionTelemetry(
+        input_tokens=10,
+        cached_tokens=0,
+        output_tokens=5,
+        reasoning_tokens=None,
+        served_model="example-model",
+        cost_usd=None,
+        tool_calls=1,
+        wall_time_ms=10,
+        provider_retries=0,
+        backoff_ms=0,
+        extensions={
+            "direct_api": {
+                "tool_calls_by_name": {"read_file": 1},
+                "truncated_responses": 1,
+            }
+        },
+    )
+    extra = ExecutionTelemetry(
+        input_tokens=20,
+        cached_tokens=0,
+        output_tokens=10,
+        reasoning_tokens=None,
+        served_model="example-model",
+        cost_usd=None,
+        tool_calls=2,
+        wall_time_ms=20,
+        provider_retries=0,
+        backoff_ms=0,
+        extensions={
+            "direct_api": {
+                "tool_calls_by_name": {"read_file": 1, "edit_file": 1},
+                "truncated_responses": 2,
+            }
+        },
+    )
+    merged = _merge_telemetry(base, extra)
+    assert merged.extensions["direct_api"]["truncated_responses"] == 3
+    assert merged.extensions["direct_api"]["tool_calls_by_name"] == {
+        "read_file": 2,
+        "edit_file": 1,
+    }

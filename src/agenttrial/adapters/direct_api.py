@@ -547,6 +547,7 @@ class DirectApiAgent:
         total_backoff_ms = 0
         total_tool_calls = 0
         tool_calls_by_name: dict[str, int] = {}
+        truncated_responses = 0
         served_model: str | None = None
 
         owns_client = self._client is None
@@ -610,6 +611,7 @@ class DirectApiAgent:
                     break
                 choice0 = choices[0]
                 if choice0.get("finish_reason") == "length":
+                    truncated_responses += 1
                     logger.warning("model response truncated (finish_reason=length)")
                 message = choice0.get("message", {})
                 tool_calls = message.get("tool_calls") or []
@@ -682,7 +684,12 @@ class DirectApiAgent:
             wall_time_ms=elapsed_ms,
             provider_retries=total_retries,
             backoff_ms=total_backoff_ms,
-            extensions={"direct_api": {"tool_calls_by_name": tool_calls_by_name}},
+            extensions={
+                "direct_api": {
+                    "tool_calls_by_name": tool_calls_by_name,
+                    "truncated_responses": truncated_responses,
+                }
+            },
         )
         return AgentResult(
             telemetry=telemetry,
