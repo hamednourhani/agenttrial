@@ -82,6 +82,7 @@ Each row below is a way a run can degrade (a retry, a skipped file, an unknown p
 | Pricing unknown for `(host, model)` | WARN at start (`n/a`) | - | `pricing: null` |
 | Metrics collector unavailable | WARN per task | exception | `metrics.<name>.error` |
 | Gate feedback truncated | INFO line | counts | `feedback_truncated` |
+| Model response truncated (`finish_reason=length`) | WARN per response | warning line | `extensions.direct_api.truncated_responses` |
 | Gate or smoke timeout/crash | ERROR per iter | output tail (scrubbed) | `failures` / `smoke_kind` |
 | `--context` entries skipped | WARN at start | list | `treatment.context_skipped` |
 | Source suite dirty | WARN at create | - | `git_dirty: true` |
