@@ -38,7 +38,8 @@ Say "run the experiment" (and point to the plan if it is not in the current fold
 
 **Why:** checks are free, mistakes later cost money.
 **Do:**
-- Find the plan (`EXPERIMENT.md`) and the suite (`suite.json`) in the working directory and nearby folders, and how the tool runs (bare `agenttrial`, else `uv run agenttrial` in a runner checkout). If there is no plan, run the suite-design skill first.
+- Find the plan (`EXPERIMENT.md`) and the suite (`suite.json`) in the working directory and nearby folders.
+- Find out how the tool runs silently: (1) check `command -v agenttrial` (covers `pip`, `pipx`, and `uv tool` installs), (2) else look for a nearby `agenttrial` checkout and use `uv run --project <path> agenttrial`, (3) only if neither is found, ask once whether to install from PyPI (`pip install agenttrial` / `uv tool install agenttrial`), run with `uvx agenttrial`, or point to a local checkout. If there is no plan, run the suite-design skill first.
 - Run: `agenttrial adapters --json`, `agenttrial validate <suite> --json`, `agenttrial inspect <suite> --json`.
 - Check that the key variable named in the plan is set (non-empty, never printed), that context files exist and are text, and whether the suite folder is committed in git.
 - Report in one line only if something is wrong.

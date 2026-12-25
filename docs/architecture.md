@@ -219,14 +219,16 @@ agenttrial/
 
 ### Dependency Direction
 
-Arrows point from importer to imported.
+Arrows point from importer to imported (enforced by `import-linter` in `pyproject.toml`).
 
-```text
-cli.py --> core/ --> contracts/ --> (stdlib only)
-             |           ^
-             |           | implements
-             v           |
-          report/     adapters/
+```mermaid
+flowchart TD
+    CLI["cli.py"] --> CORE["core/"]
+    CLI --> REPORT["report/"]
+    CLI --> ADAPTERS["adapters/"]
+    CORE --> CONTRACTS["contracts/<br/>(stdlib only)"]
+    REPORT --> CONTRACTS
+    ADAPTERS -. "implements" .-> CONTRACTS
 ```
 
 - `core/` resolves adapters strictly via `AdapterRegistry` using `type` discriminators.
