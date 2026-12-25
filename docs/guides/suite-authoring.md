@@ -2,7 +2,7 @@
 
 A **Suite Pack** is the reusable exam that `agenttrial` runs every arm against. It contains the neutral interface brief, ordered tasks, and hidden black-box checks - and nothing about which model, guide, or token budget you are testing.
 
-Follow Steps 1 to 8 below to build a working 2-task Suite Pack from scratch. Every step tells you **which file to create, exactly where to put it, and what goes inside**.
+Follow Steps 1 to 8 below to build a working 2-task Suite Pack called **`b2b-demo`**. You will start by creating the `b2b-demo/` folder and moving into it (`cd b2b-demo`), so every path in Steps 2 to 8 is relative to `b2b-demo/` (for example, `suite/standing_brief.md` means `b2b-demo/suite/standing_brief.md`). At the end, you will see the complete folder tree with every file created.
 
 > **Real published reference (for humans and AI agents):**
 > Inspect [`codebase-decay-b2b-retail-py`](https://github.com/hamednourhani/agenttrial-suites/tree/main/codebase-decay-b2b-retail-py) in [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites) for a full 37-task Suite Pack (including `suite/`, `treatments/`, `reference/`, and mutation tests in `tests/`), and see its published outputs in [agenttrial-runs](https://github.com/hamednourhani/agenttrial-runs).
@@ -11,46 +11,26 @@ Follow Steps 1 to 8 below to build a working 2-task Suite Pack from scratch. Eve
 
 ---
 
-## Step 1: Create the Folder Layout
+## Step 1: Create the `b2b-demo` Folder and Subdirectories
 
-Run this once to create the folders. Notice that the pure runtime Suite Pack lives inside `suite/` so `agenttrial run --suite b2b-demo/suite` snapshots **only** the runtime files - never your treatment guides, reference code, or self-tests:
+Here we want to create a Suite Pack named `b2b-demo`. First create the `b2b-demo/` folder and move into it, then create its subdirectories. Notice that the pure runtime files live inside `suite/` so `agenttrial run --suite suite` snapshots **only** the runtime files - never your treatment guides, reference code, or self-tests:
 
 ```bash
-mkdir -p b2b-demo/suite/tasks b2b-demo/suite/scenarios \
-         b2b-demo/treatments b2b-demo/reference b2b-demo/tests
+mkdir -p b2b-demo && cd b2b-demo
+mkdir -p suite/tasks suite/scenarios treatments reference tests
 ```
 
-Final layout once you finish all steps:
-
-```text
-b2b-demo/
-├── suite/                          # Pure runtime Suite Pack (--suite b2b-demo/suite)
-│   ├── suite.json                  # Manifest (Step 3)
-│   ├── standing_brief.md           # Public interface contract (Step 2)
-│   ├── hooks.py                    # Optional invariant hook (Step 6)
-│   ├── tasks/                      # Blind sequential task prompts (Step 4)
-│   │   ├── task_01.md
-│   │   └── task_02.md
-│   └── scenarios/                  # Hidden cumulative checks (Step 5)
-│       ├── task_01.json
-│       └── task_02.json
-├── treatments/                     # Optional --context guides (Step 7)
-│   └── guide.md
-├── reference/                      # Optional working solution for self-testing (Step 7)
-└── tests/                          # Optional conformance & mutation tests (Step 7)
-```
-
-Only `suite/suite.json`, `suite/tasks/`, and `suite/scenarios/` are strictly required; everything else is optional.
+From here on, every command and file path is relative to `b2b-demo/`. Only `suite/suite.json`, `suite/tasks/`, and `suite/scenarios/` are strictly required; everything else is optional.
 
 ---
 
-## Step 2: Create `b2b-demo/suite/standing_brief.md`
+## Step 2: Create `suite/standing_brief.md`
 
 Put the public contract here. Every arm sees this file before every task, so include **only** the interface and neutral ground rules - never hints about file layout, design patterns, or hidden tests.
 
 For the Phase 1 Python gate (`python_subprocess`), the agent builds a package exposing a factory function (`create_system()`) that returns a fresh object with a `handle(request: dict)` method.
 
-**Create file:** `b2b-demo/suite/standing_brief.md`
+**Create file:** `suite/standing_brief.md`
 
 ```markdown
 # Public Interface Contract
@@ -67,13 +47,13 @@ Keep state purely in memory. Do not write to disk or call the network.
 
 ---
 
-## Step 3: Create `b2b-demo/suite/suite.json`
+## Step 3: Create `suite/suite.json`
 
 `suite.json` connects the task folder, smoke check, black-box gate, and optional metrics collectors. Two rules keep experiments fair:
 - **Zero treatment fields:** never put guides, context paths, models, agents, or token caps here.
 - **Adapter-owned config:** Python-specific settings (`package_name`, `target`, `timeout_seconds`, `invariant_hook`) live inside `smoke_check` and `gate`, never in a top-level `runtime` object.
 
-**Create file:** `b2b-demo/suite/suite.json`
+**Create file:** `suite/suite.json`
 
 ```json schema=suite/v1
 {
@@ -111,13 +91,13 @@ Tasks run in natural sort order (`task_2` before `task_10`). If you do not creat
 
 ---
 
-## Step 4: Create Two Sequential Task Prompts (`b2b-demo/suite/tasks/`)
+## Step 4: Create Two Sequential Task Prompts (`suite/tasks/`)
 
-Each task prompt describes **observable behavior only** (operations, inputs, outputs, and error codes). Never prescribe internal class names, module layout, or hint at future tasks. Every task stem (`task_01`, `task_02`) must match a scenario file of the exact same stem in `b2b-demo/suite/scenarios/`.
+Each task prompt describes **observable behavior only** (operations, inputs, outputs, and error codes). Never prescribe internal class names, module layout, or hint at future tasks. Every task stem (`task_01`, `task_02`) must match a scenario file of the exact same stem in `suite/scenarios/`.
 
 ### Task 1 (foundation)
 
-**Create file:** `b2b-demo/suite/tasks/task_01.md`
+**Create file:** `suite/tasks/task_01.md`
 
 ```markdown
 # Task 01: Warehouses and Initial Stock
@@ -133,7 +113,7 @@ Add two operations:
 
 ### Task 2 (builds on Task 1 and changes one earlier rule)
 
-**Create file:** `b2b-demo/suite/tasks/task_02.md`
+**Create file:** `suite/tasks/task_02.md`
 
 ```markdown
 # Task 02: Reservations and Updated Stock Error Code
@@ -152,7 +132,7 @@ Notice how Task 2 naturally tests **accumulation** (Task 1 still has to work) an
 
 ---
 
-## Step 5: Create Two Matching Scenario Files (`b2b-demo/suite/scenarios/`)
+## Step 5: Create Two Matching Scenario Files (`suite/scenarios/`)
 
 Scenarios are hidden from the agent and are the **sole pass/fail gate**. Each scenario runs against a fresh `create_system()` instance and checks observable `handle()` responses only.
 
@@ -160,7 +140,7 @@ Keep scenarios **deterministic**: avoid random IDs, live network calls, or curre
 
 ### Scenario file for Task 1
 
-**Create file:** `b2b-demo/suite/scenarios/task_01.json`
+**Create file:** `suite/scenarios/task_01.json`
 
 This file demonstrates `repeat` (0-based `{i}` substitution), `expect_error_code`, `expect_strict_int_fields` (rejects `bool`/`float` where an `int` is required), and `run_hook`.
 
@@ -213,7 +193,7 @@ This file demonstrates `repeat` (0-based `{i}` substitution), `expect_error_code
 
 ### Scenario file for Task 2
 
-**Create file:** `b2b-demo/suite/scenarios/task_02.json`
+**Create file:** `suite/scenarios/task_02.json`
 
 This file demonstrates how cumulative checks build on Task 1, how **`supersedes`** retires the old Task 1 scenario (`"task_01:reject_zero_qty_legacy"`) when a rule intentionally changes, and how **`max_duration_ms`** checks latency inside the gate child process.
 
@@ -264,11 +244,11 @@ When Task 2 runs, `agenttrial` executes `task_01:create_warehouses_and_reject_du
 
 ---
 
-## Step 6: Optional Domain Invariant Hook (`b2b-demo/suite/hooks.py`)
+## Step 6: Optional Domain Invariant Hook (`suite/hooks.py`)
 
-If you declared `"invariant_hook": "hooks.py:check_invariants"` in Step 3, create `b2b-demo/suite/hooks.py`. The hook runs inside the isolated gate child process (never inside the runner process) after every scenario with `"run_hook": true`.
+If you declared `"invariant_hook": "hooks.py:check_invariants"` in Step 3, create `suite/hooks.py`. The hook runs inside the isolated gate child process (never inside the runner process) after every scenario with `"run_hook": true`.
 
-**Create file:** `b2b-demo/suite/hooks.py`
+**Create file:** `suite/hooks.py`
 
 ```python
 """Optional domain invariant hook loaded inside the gate child process."""
@@ -288,19 +268,45 @@ For the full `ctx` fields (including `hook_args`), timeout behavior, and safety 
 
 Keep these files **beside** `suite/` (never inside `suite/`):
 
-- **Treatment guide (`b2b-demo/treatments/guide.md`):** Plain UTF-8 Markdown passed via `--context b2b-demo/treatments/guide.md` on the guided arm. Keep it general (engineering rules, never hints about specific tasks or expected outputs).
-- **Reference solution (`b2b-demo/reference/`):** Your own clean implementation of `b2b_retail` to prove your tasks and scenarios are solvable and unambiguous.
-- **Suite tests (`b2b-demo/tests/`):** Conformance and mutation tests that verify every active scenario passes on `reference/` and fails when you inject targeted bugs. See [`codebase-decay-b2b-retail-py/tests/`](https://github.com/hamednourhani/agenttrial-suites/tree/main/codebase-decay-b2b-retail-py/tests) for a working template.
+- **Treatment guide (`treatments/guide.md`):** Plain UTF-8 Markdown passed via `--context treatments/guide.md` on the guided arm. Keep it general (engineering rules, never hints about specific tasks or expected outputs).
+- **Reference solution (`reference/`):** Your own clean implementation of `b2b_retail` to prove your tasks and scenarios are solvable and unambiguous.
+- **Suite tests (`tests/`):** Conformance and mutation tests that verify every active scenario passes on `reference/` and fails when you inject targeted bugs. See [`codebase-decay-b2b-retail-py/tests/`](https://github.com/hamednourhani/agenttrial-suites/tree/main/codebase-decay-b2b-retail-py/tests) for a working template.
+
+---
+
+## Complete `b2b-demo/` Layout
+
+After completing Steps 1 to 7, your `b2b-demo/` folder contains:
+
+```text
+b2b-demo/
+├── suite/                          # Pure runtime Suite Pack (--suite suite)
+│   ├── suite.json                  # Required: manifest (Step 3)
+│   ├── standing_brief.md           # Optional: public interface contract (Step 2)
+│   ├── hooks.py                    # Optional: invariant hook (Step 6)
+│   ├── tasks/                      # Required: blind sequential task prompts (Step 4)
+│   │   ├── task_01.md
+│   │   └── task_02.md
+│   └── scenarios/                  # Required: hidden cumulative checks (Step 5)
+│       ├── task_01.json
+│       └── task_02.json
+├── treatments/                     # Optional: --context guides (Step 7)
+│   └── guide.md
+├── reference/                      # Optional: working solution for self-testing (Step 7)
+└── tests/                          # Optional: conformance & mutation tests (Step 7)
+```
+
+Only `suite/suite.json`, `suite/tasks/`, and `suite/scenarios/` are strictly required; everything else is optional.
 
 ---
 
 ## Step 8: Validate & Inspect Before Running Any LLM
 
-Run both commands (free, zero API calls, does not execute `hooks.py`):
+From inside `b2b-demo/`, run both commands (free, zero API calls, does not execute `hooks.py`):
 
 ```bash
-agenttrial validate b2b-demo/suite
-agenttrial inspect b2b-demo/suite --json
+agenttrial validate suite
+agenttrial inspect suite --json
 ```
 
 `validate` verifies `suite/v1`, adapter config schemas, `scenario/v1`, natural sort order, 1:1 pairing between `tasks/` and `scenarios/`, unique scenario IDs, `supersedes` targets in earlier tasks, strict path containment, and `hooks.py` syntax.
