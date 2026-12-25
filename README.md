@@ -192,25 +192,25 @@ Logs go to `stderr`. Results and deterministic `--json` output go to `stdout`. E
 
 ## Learn More
 
-Ordered from day-to-day usage at the top to advanced internals below. Full index: [docs/README.md](docs/README.md).
+Start at the top for everyday usage and work downward for suite authoring and internals. Browse the full [documentation index](docs/README.md).
 
-**Get started & run experiments**
-- [Run experiments guide](docs/guides/experiments.md) (`--arm-description`, multi-provider arms, resuming stalls, replicates, `--fork-from`)
-- [CLI reference](docs/reference/cli.md) (every flag, default, `--json` shape, and exit code)
-- Published examples: [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites) and [agenttrial-runs](https://github.com/hamednourhani/agenttrial-runs)
-- [Glossary](docs/GLOSSARY.md) (arm, run, snapshot, iteration, attempt, regression)
+**Getting started**
+- [Running Experiments Guide](docs/guides/experiments.md): Step-by-step walkthrough for creating experiments, comparing providers, resuming stalls, running replicates, and branching arms.
+- [CLI Reference](docs/reference/cli.md): Complete command reference with defaults, output formats, and exit codes.
+- [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites) · [agenttrial-runs](https://github.com/hamednourhani/agenttrial-runs): Real benchmark suites and published experiment outputs you can inspect and run.
+- [Glossary](docs/GLOSSARY.md): Shared vocabulary for arms, runs, snapshots, iterations, attempts, and regressions.
 
-**Author suites & monitor runs**
-- [Suite authoring guide](docs/guides/suite-authoring.md) (how to design and validate your own Suite Pack)
-- Playbooks for AI assistants: [using agenttrial](docs/agents/using-agenttrial.md), [authoring suites](docs/agents/authoring-suites.md), [analyzing runs](docs/agents/analyzing-runs.md)
-- [Observability reference](docs/reference/observability.md) (logging channels, console output, and `status` states)
+**Authoring suites & monitoring runs**
+- [Suite Authoring Guide](docs/guides/suite-authoring.md): How to design, structure, and validate your own black-box Suite Pack.
+- [Using agenttrial](docs/agents/using-agenttrial.md) · [Authoring Suites](docs/agents/authoring-suites.md) · [Analyzing Runs](docs/agents/analyzing-runs.md): Concise operational playbooks written for AI assistants.
+- [Observability Reference](docs/reference/observability.md): Live console output, operator logs, and run-state tracking.
 
-**Schemas, adapters & architecture (advanced)**
-- [Schemas & path privacy](docs/reference/schemas.md) (`v1`/`v2` schemas, in-memory upcaster, `PathScrubber`)
-- [Contracts & adapter registry](docs/reference/contracts.md) (Protocols, typed request/result dataclasses)
-- Adapters: [direct_api](docs/adapters/direct-api.md), [local_git](docs/adapters/local-git.md), [python_callable](docs/adapters/python-callable-smoke.md), [python_subprocess](docs/adapters/python-subprocess-gate.md), [metrics](docs/adapters/metrics-collectors.md)
-- [Architecture](docs/architecture.md) (pipeline, lifecycle, threat model, repo layout)
-- [Design decisions (ADRs)](docs/adr/README.md) and [roadmap](docs/roadmap.md)
+**Internals & extensibility**
+- [Schemas & Path Privacy Reference](docs/reference/schemas.md): Versioned file formats, backward-compatible upcasting, and path-privacy rules.
+- [Contracts & Adapter Registry](docs/reference/contracts.md): Typed boundaries and plugin interfaces between the core engine and adapters.
+- [OpenAI-Compatible Agent](docs/adapters/direct-api.md) · [Local Git Workspace](docs/adapters/local-git.md) · [Python Smoke Check](docs/adapters/python-callable-smoke.md) · [Python Subprocess Gate](docs/adapters/python-subprocess-gate.md) · [Metrics Collectors](docs/adapters/metrics-collectors.md): Built-in adapter specifications.
+- [Architecture](docs/architecture.md): Execution pipeline, lifecycle rules, threat model, and repository layout.
+- [Architecture Decision Records](docs/adr/README.md) · [Roadmap](docs/roadmap.md): Permanent design rationale and planned future milestones.
 
 ## Contributing
 
