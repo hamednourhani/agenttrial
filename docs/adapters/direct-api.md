@@ -1,12 +1,14 @@
 # Adapter: `direct_api` (`Agent`)
 
-> **Status:** Normative
-> **Read this when:** Implementing or testing `src/agenttrial/adapters/direct_api.py`.
-> **Source of truth:** Protocol signature in [../reference/contracts.md](../reference/contracts.md).
+## Overview
 
----
+`direct_api` is the `Agent` adapter that talks to a model over an OpenAI-compatible chat-completions HTTP API and lets it edit the workspace through six file tools. It is the agent that does the coding in a real run. You care about it when you choose a provider and model, set credentials, or want to know exactly what the model is sent and how cost and tokens are counted.
+
+> **Status:** Normative. Implemented in `src/agenttrial/adapters/direct_api.py`. The Protocol signature lives in [../reference/contracts.md](../reference/contracts.md).
 
 ## 1. Transport, Credentials & Retry Policy
+
+How requests are sent, which credentials are used, and what happens on errors:
 
 - **OpenAI-compatible chat-completions HTTP only** (covers OpenAI, DeepSeek, OpenRouter, and Gemini's OpenAI-compatible endpoint).
 - **No LangChain, no LangGraph**, and no multi-SDK provider matrix.
@@ -18,12 +20,16 @@
 
 ## 2. Reproducibility Knobs & Asset Hashing
 
+Settings that make a run repeatable, and the checks that stop them drifting silently:
+
 - Treatment identity is stored in `treatments/<arm>/treatment.json` (canonical list: [../reference/schemas.md §6](../reference/schemas.md#6-treatmentv1-treatmentsarmtreatmentjson)).
 - **`temperature`**: default `0.0`; `null` omits the parameter from the request payload (for reasoning models that reject it).
 - **Committed prompt & tool schema assets:** The `direct_api/v1` preamble and tool JSON schemas live as versioned asset files under `src/agenttrial/adapters/assets/`. Their SHA-256 digests (`prompt_sha256`, `tool_schema_sha256`) are recorded in `treatment.json` and pinned by a CI test so silent edits without a version bump fail CI.
 - **`step_cap`** (default `60` model responses plus their tool calls per turn) lives on `task_started.limits`.
 
 ## 3. Normative System Prompt & `--context` Assembly Order
+
+This section fixes exactly what the model sees, so every arm gets the same structure.
 
 The **system** message is assembled deterministically, separated by `\n\n---\n\n`:
 
@@ -35,10 +41,14 @@ User turns carry `request.prompt` (`kind="task"`, `kind="gate_feedback"`, or `ki
 
 ## 4. Session Behavior & Logging
 
+When the model's conversation history is kept or reset, and what is logged:
+
 - Phase 1 uses **`session_mode = "cold_per_task"`** only: `direct_api` starts a fresh message history whenever `(task_id, attempt)` changes, and preserves history across iterations within that same `(task_id, attempt)`.
 - Logs via `logging.getLogger("agenttrial.adapters.direct_api")` (never `print`); records `provider_retries` and `backoff_ms` on `ExecutionTelemetry` and populates `ErrorInfo` on `infra_error` / `context_overflow`.
 
 ## 5. Six Pure Workspace Tools
+
+The model edits code only through these tools. The table lists what each does and its numeric caps.
 
 These 6 tools belong **only** to `direct_api` (future external CLI agents use their own native tools). There is **no** agent-visible `smoke_check` tool in Phase 1.
 
@@ -54,6 +64,8 @@ These 6 tools belong **only** to `direct_api` (future external CLI agents use th
 All tool paths are strictly path-jailed inside `workspace_path`; any `../` or symlink escaping the workspace returns a structured tool error.
 
 ## 6. Telemetry, Tokens & Pricing
+
+What is measured per turn, and how tokens and cost are reported:
 
 - Normalizes token counts so `input_tokens` **always includes `cached_tokens`** (`cached_tokens <= input_tokens`).
 - Captures `reasoning_tokens` (when reported) and `served_model`.

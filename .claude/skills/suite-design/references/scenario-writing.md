@@ -1,6 +1,6 @@
 # Scenario Writing: black-box checks, reference, and mutants
 
-Read at stage 6. The authoritative semantics (response envelope, fresh instance per scenario, equality rules, `repeat`, `supersedes`, hooks) are in [docs/adapters/python-subprocess-gate.md](../../../../docs/adapters/python-subprocess-gate.md); the schema and a full example are in [docs/reference/schemas.md](../../../../docs/reference/schemas.md). Read both before writing files. This page adds the practical workflow and patterns.
+Read at step 3 and step 6. The authoritative semantics (response envelope, fresh instance per scenario, equality rules, `repeat`, `supersedes`, hooks) are in [docs/adapters/python-subprocess-gate.md](../../../../docs/adapters/python-subprocess-gate.md); the schema and a full example are in [docs/reference/schemas.md](../../../../docs/reference/schemas.md). Read both before writing files. This page adds the practical workflow and patterns.
 
 ## 1. Patterns for each task
 
@@ -41,7 +41,7 @@ Report the result to the user as a small table: rule, mutant, expected failing t
 
 ## 4. Fix loop for `validate`
 
-Run: `agenttrial validate <suite> --json`. Each reported error has a row in `validate-errors.md`. Fix the cause, never the symptom, then re-run until the result is valid. Then Run: `agenttrial inspect <suite> --json` and confirm the task order matches the plan from stage 5.
+Run: `agenttrial validate <suite> --json`. Each reported error has a row in `validate-errors.md`. Fix the cause, never the symptom, then re-run until the result is valid. Then Run: `agenttrial inspect <suite> --json` and confirm the task order matches the plan from step 3.
 
 ## 5. Before declaring the suite done
 

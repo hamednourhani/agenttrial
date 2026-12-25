@@ -7,6 +7,8 @@
 - [docs/agents/using-agenttrial.md](docs/agents/using-agenttrial.md) - Operator playbook (`agenttrial guide using`): create, resume, fork, exit codes, troubleshooting
 - [docs/agents/authoring-suites.md](docs/agents/authoring-suites.md) - Suite authoring loop, `handle()` protocol, mutation testing
 - [docs/agents/analyzing-runs.md](docs/agents/analyzing-runs.md) - Reading `run-log.jsonl` and interpreting results honestly
+- [.claude/skills/suite-design/SKILL.md](.claude/skills/suite-design/SKILL.md) - Interactive skill: design an experiment and write a validated Suite Pack
+- [.claude/skills/run-experiment/SKILL.md](.claude/skills/run-experiment/SKILL.md) - Interactive skill: run, monitor, resume, report, and analyse
 - [docs/guides/experiments.md](docs/guides/experiments.md) - Step-by-step experiment recipes
 - [docs/guides/suite-authoring.md](docs/guides/suite-authoring.md) - Treatment-neutral Suite Pack rules
 
@@ -20,6 +22,5 @@
 ## Architecture & Contributors
 - [AGENTS.md](AGENTS.md) - Contributor rules, enforcement, doc routing table
 - [docs/architecture.md](docs/architecture.md) - Pipeline, lifecycle, threat model, repo layout
-- [docs/phases/phase1-plan.md](docs/phases/phase1-plan.md) - Ordered Phase 1 implementation plan (Steps 1-9)
 - [docs/roadmap.md](docs/roadmap.md) - Deferred Phase 2+ items and non-goals
 - [docs/adr/README.md](docs/adr/README.md) - Architecture Decision Records (ADR-0001 to ADR-0006)

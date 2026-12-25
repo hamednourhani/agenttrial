@@ -1,8 +1,17 @@
 # Architecture
 
-> **Status:** Normative (pre-implementation baseline)
-> **Read this when:** Understanding the pipeline, snapshot-first lifecycle, resume/fork state machine, threat model, locking, or repo layout.
-> **Source of truth:** This file owns the repo layout tree (§6), experiment directory layout (§5), and orchestration lifecycle (§3, §5). Core principles live in [AGENTS.md](../AGENTS.md).
+This page explains how an `agenttrial` run works: the pipeline each task goes through, how an experiment is created and frozen, how resume and fork behave, how locking works, what the threat model covers, and how the repository is laid out. It is written for curious users and new contributors, and it can be read top to bottom. For definitions of terms such as arm, run, iteration and attempt, see [GLOSSARY.md](GLOSSARY.md).
+
+> **Note:** This page is normative (pre-implementation baseline) and is the source of truth for the repo layout tree (section 6), the experiment directory layout (section 5), and the orchestration lifecycle (sections 3 and 5). Core principles live in [AGENTS.md](../AGENTS.md).
+
+## Contents
+
+1. [Product Positioning](#1-product-positioning) - what the tool is and is not
+2. [The Five Core Architectural Seams](#2-the-five-core-architectural-seams) - the main extension points
+3. [Fixed Longitudinal Pipeline & Bounded Inner Loop](#3-fixed-longitudinal-pipeline--bounded-inner-loop) - what happens for each task
+4. [Isolation, Blind Delivery, Feedback Channel & Threat Model](#4-isolation-blind-delivery-feedback-channel--threat-model) - what the agent can and cannot see
+5. [Snapshot-First Lifecycle, Resume, Fork & Locking](#5-snapshot-first-lifecycle-resume-fork--locking) - experiment layout, resume, fork, locks
+6. [Repository Layout & Dependency Direction](#6-repository-layout--dependency-direction) - where code lives
 
 ---
 
@@ -10,7 +19,7 @@
 
 **`agenttrial`** is a controlled, reproducible, longitudinal A/B experiment runner for AI coding setups. It executes an ordered sequence of blind requirements (`T01 -> T0N`) against an agent's own accumulating codebase, measuring external black-box pass/fail, extension cost, and regression risk across arbitrary treatment arms.
 
-What `agenttrial` is not:
+In short, it runs a fixed list of tasks against an agent and checks the results from the outside. What `agenttrial` is not:
 - Not a general-purpose coding agent or IDE plugin.
 - Not a hosted SaaS platform, database, or public leaderboard.
 - Not a repository of real benchmark suites (suites live in separate repositories such as `agenttrial-suites`).
@@ -18,6 +27,8 @@ What `agenttrial` is not:
 ---
 
 ## 2. The Five Core Architectural Seams
+
+A "seam" is a boundary where one part of the system can change without touching the others. The table below lists the five seams, what each one separates, and where its full specification lives.
 
 | Seam | What It Decouples | Canonical Spec |
 | --- | --- | --- |
@@ -30,6 +41,8 @@ What `agenttrial` is not:
 ---
 
 ## 3. Fixed Longitudinal Pipeline & Bounded Inner Loop
+
+Every task goes through the same stages, shown left to right in the diagram below. Look for the loops: the agent turn repeats after a failed smoke check or a failed gate, and an `infra_error` skips straight to logging.
 
 ```mermaid
 flowchart LR
@@ -47,7 +60,7 @@ flowchart LR
 
 ### Turn-Result State Table (Per Iteration `1..max_iters`)
 
-Each iteration starts with an agent turn (`kind="task"` on iteration 1, `kind="gate_feedback"` on iteration 2+). `step_cap` counts **one model response plus its tool calls**.
+The table below says what happens after each possible outcome of an agent turn. Each iteration starts with an agent turn (`kind="task"` on iteration 1, `kind="gate_feedback"` on iteration 2+). `step_cap` counts **one model response plus its tool calls**.
 
 | Agent Turn Outcome | Smoke Check Stage | Gate Stage | Next Action |
 | --- | --- | --- | --- |
@@ -56,7 +69,7 @@ Each iteration starts with an agent turn (`kind="task"` on iteration 1, `kind="g
 | `completed` | Skipped if `auto_smoke_retries == 0`; else checks up to `auto_smoke_retries` fix turns in same iteration | Always runs (even if smoke still fails) | If gate passes -> `passed`; else if `task_tokens >= max_task_tokens` -> `token_cap`; else format feedback and continue |
 | Loop exhausts `max_iters` | - | - | Stop task with `stop_reason = "max_iters"` |
 
-Key invariants:
+Key invariants (rules that always hold):
 - `auto_smoke_retries` defaults to `3`. Setting `0` skips the smoke check stage entirely.
 - Smoke retries run inside the **same iteration** (do not consume `max_iters`); their tokens count toward both iteration and task totals.
 - `SmokeCheck` runs solely as this post-turn harness stage (no agent-visible `smoke_check` tool in Phase 1).
@@ -65,6 +78,8 @@ Key invariants:
 ---
 
 ## 4. Isolation, Blind Delivery, Feedback Channel & Threat Model
+
+The points below describe what the agent can see, how feedback reaches it, and how agent-written code is contained. The threat model that follows states the limits of that containment.
 
 1. **Blind delivery:** The agent receives only the current task prompt, optional neutral `standing_brief.md`, and the arm's ordered `--context` blocks. Future tasks, `scenarios/`, `hooks.py`, `reference/`, and `tests/` are never mounted or visible in `.workspaces/`.
 2. **Gate feedback channel (explicit, symmetric):** After a failed gate, the core-owned **`FeedbackFormatter`** sends a deterministic, size-capped, path-scrubbed summary (max 15 failures) back to the agent. The agent never sees scenario files on disk.
@@ -80,9 +95,11 @@ Blind delivery is enforced against the **agent's tool surface** (path-jailed fil
 
 ## 5. Snapshot-First Lifecycle, Resume, Fork & Locking
 
+This section follows an experiment from creation to resume and fork. The key idea: the suite is copied once into the experiment directory, and every arm runs only from that copy.
+
 ### Experiment Directory Layout
 
-This is the single canonical home for the experiment output layout:
+The tree below shows what one experiment directory contains; look at `snapshot/` (frozen input), `treatments/` (per-arm settings), and the local-only folders (`.locks/`, `.logs/`, `.workspaces/`). This is the single canonical home for the experiment output layout:
 
 ```text
 <runs_root>/<experiment_id>/        # Default <runs_root> = ./agenttrial_runs
@@ -115,16 +132,19 @@ This is the single canonical home for the experiment output layout:
 ```
 
 ### Snapshot-First & Atomic Creation
+Creating an experiment copies the suite once; later commands only verify that copy.
 - On create, write `snapshot/` into a temporary sibling directory, atomically rename it into place, and write `snapshot/provenance.json` **last**. A directory missing `provenance.json` is treated as incomplete (exit `4`).
 - On every resume, extend, or fork, re-verify `snapshot/` against `provenance.json` (`sha256`) and exit `5` on mismatch.
 - Dirty source suite trees are allowed by default and recorded honestly with `git_dirty: true` (`--require-clean` enforces a clean tree).
 
 ### Treatment Identity vs Operational Limits
-See [ADR-0005](adr/0005-session-limits-resume-and-fork-semantics.md) and [reference/schemas.md §6](reference/schemas.md#6-treatmentv1-treatmentsarmtreatmentjson) for the canonical treatment-identity field list.
+Settings fall into two groups: those that define an arm (fixed for its life) and those that only bound effort (adjustable on resume). See [ADR-0005](adr/0005-session-limits-resume-and-fork-semantics.md) and [reference/schemas.md §6](reference/schemas.md#6-treatmentv1-treatmentsarmtreatmentjson) for the canonical treatment-identity field list.
 - **Treatment identity** is frozen in `treatments/<arm>/treatment.json` and cannot change on resume.
 - **Operational limits** (`max_iters`, `max_task_tokens`, `auto_smoke_retries`, `step_cap`) are logged on every `task_started.limits` and may change on resume (automatically emits `experiment_note(note_kind="limits_changed")`).
 
 ### Resume & Attempt State Machine
+The steps below describe how a run proceeds and how it picks up after an interruption or a stall.
+
 1. `agenttrial run` executes selected tasks (`--tasks` range or all remaining) in natural sort order and **stops the arm on the first non-passed task** (engine returns typed outcome; CLI maps stalls to exit `6` and `infra_error` to exit `7`).
 2. Every task-scoped event carries a 1-based `attempt` integer.
 3. On resume of an existing `(arm, run_id)`:
@@ -137,13 +157,15 @@ See [ADR-0005](adr/0005-session-limits-resume-and-fork-semantics.md) and [refere
 4. **Reporting rule:** A task's pass/fail status is its **latest** `task_finished` event; total tokens and cost sum **all `iteration_finished` events**.
 
 ### Forking an Arm (`--fork-from`, Phase 1)
-Simple model for mid-stream treatment swaps and reusing paid prefixes:
+A fork starts a new arm from the state of an existing arm. It is a simple model for mid-stream treatment swaps and reusing paid prefixes:
 - `--fork-from <arm>[:<run_id>][@<task_id>]` requires the source `(arm, run_id)` lock to be free.
 - Clones the source workspace at the target passed-task commit **preserving full git history** (`git clone --no-hardlinks` equivalent).
 - Writes `forked_from` (`arm`, `run_id`, `task_id`, `commit`, `inherited_task_ids`) into `treatments/<new_arm>/treatment.json` and emits `experiment_note(note_kind="arm_forked")`.
 - Runs strictly from the next task onward using the new arm's treatment and limits. `report` simply notes `Forked from <arm> at <task>` and reports the new arm's own tasks honestly (no complex cost-blending math).
 
 ### Concurrency & Locking
+These rules keep concurrent processes from corrupting an experiment.
+
 - **Experiment create:** exclusive `mkdir` on `<runs_root>/<experiment_id>`; two concurrent creates of the same ID fail with exit `5`.
 - **Per-run lock:** `fcntl.flock` on `.locks/<arm>/<run_id>.lock` prevents running the same `(arm, run_id)` twice simultaneously.
 - **Append-only log:** every event is written as a single `write()` of one JSON line under `flock`.
@@ -153,7 +175,7 @@ Simple model for mid-stream treatment swaps and reusing paid prefixes:
 
 ## 6. Repository Layout & Dependency Direction
 
-This is the single canonical home for the `agenttrial` repository layout:
+The tree below is the single canonical home for the `agenttrial` repository layout. The dependency diagram after it shows which packages may import which.
 
 ```text
 agenttrial/
@@ -183,12 +205,11 @@ agenttrial/
 │   ├── contracts/              # Parametrized contract tests + contract_surface.json
 │   ├── schemas/                # Schema validation, schema_hashes.json, doc/anchor/hygiene tests
 │   └── integration/            # 100%-stub engine, snapshot, resume, fork, fault & CLI tests
-├── .claude/skills/suite-design/ # Vendor-agnostic suite-design skill (verified in Step 9)
+├── .claude/skills/              # Vendor-agnostic skills: suite-design (define) and run-experiment (run, monitor, analyse)
 └── docs/
     ├── GLOSSARY.md
     ├── architecture.md         # This file
     ├── roadmap.md              # Deferred Phase 2+ items only
-    ├── phases/                 # phase1-plan.md (Steps 1-9) + step-9-suite-design-skill.md build spec
     ├── agents/                 # User/agent playbooks (using, authoring-suites, analyzing-runs)
     ├── reference/              # contracts.md, schemas.md, cli.md, observability.md
     ├── guides/                 # suite-authoring.md, experiments.md
@@ -197,6 +218,8 @@ agenttrial/
 ```
 
 ### Dependency Direction
+
+Arrows point from importer to imported.
 
 ```text
 cli.py --> core/ --> contracts/ --> (stdlib only)

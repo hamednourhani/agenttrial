@@ -1,12 +1,14 @@
 # Reference: Operator Observability & No Silent Degradation
 
-> **Status:** Normative
-> **Read this when:** Implementing logging, console progress, `.logs/`, `.state.json`, or `status`.
-> **Source of truth:** [ADR-0006](../adr/0006-operator-observability-and-no-silent-degradation.md); persisted field definitions in [schemas.md](schemas.md).
+This page explains where `agenttrial` reports information while it runs (console, log files, run state) and which problems must never be hidden. It is for operators watching a run and for anyone implementing logging, console progress, `.logs/`, `.state.json`, or `status`.
+
+Authoritative for: operator observability and the no-silent-degradation rules (normative). See [ADR-0006](../adr/0006-operator-observability-and-no-silent-degradation.md) and, for persisted field definitions, [schemas.md](schemas.md).
 
 ---
 
 ## 1. Four Channels & Decision Rule
+
+Output goes to four separate channels, each with a different audience. The decision rule below the table says which channel a given piece of information belongs in.
 
 | Channel | Audience | Contents | Stability |
 | --- | --- | --- | --- |
@@ -21,10 +23,14 @@
 
 ## 2. Console Contract (`stderr`)
 
+The console is what an operator sees live. Its rules:
+
 - **`stdout` is for results and `--json` only.** All logs, progress lines, and warnings go to `stderr`.
 - Flags: `-v/--verbose` (DEBUG on console), `-q/--quiet` (warnings/errors only), `--log-level`. Honor `NO_COLOR`; auto-disable color on non-TTY.
 - Context prefix on every line: `HH:MM:SS <LEVEL> <experiment_id> <arm>/<run_id> <task_id> a<attempt> i<iter> ...` (populated via `contextvars`, so adapters need no extra args).
 - **30s heartbeat** during long agent turns: `agent turn 90s, 14 tool calls, 210k tokens, retries 1`.
+
+Example console output (a resumed run that hits a retry, a smoke failure, a gate pass, and finally an infrastructure error):
 
 ```text
 12:00:00 INFO  my-trial guided/run-01 start: 37 tasks, 11 passed, resuming task_12 a2 (limits_changed: max_task_tokens 8000000 -> 16000000)
@@ -39,6 +45,8 @@
 
 ## 3. Operator Log File (`.logs/<arm>/<run_id>.log`)
 
+The operator log is a debugging aid for later, not part of the results. Its rules:
+
 - Auto-ignored by `<experiment>/.gitignore`. Written with stdlib `logging` only at DEBUG level.
 - Records: scrubbed runner tracebacks, HTTP statuses and `x-request-id`, rate-limit headers, subprocess output tails, lock waits, scrubber hit counts.
 - **Never logs** API keys, `Authorization` headers, prompts, or completions by default. Opt-in `--log-http` writes redacted request/response bodies locally.
@@ -49,10 +57,10 @@
 
 ## 4. Live Run State (`.locks/<arm>/<run_id>.state.json`)
 
-Atomically rewritten at each stage transition:
+A small state file lets `agenttrial status` tell whether a run is alive. It is atomically rewritten at each stage transition:
 `{"pid": 12345, "started_at": "...", "task_id": "task_12", "attempt": 2, "iteration": 1, "stage": "agent_turn", "updated_at": "..."}` (zero paths).
 
-`agenttrial status` combines the `flock` state and `.state.json`:
+`agenttrial status` combines the `flock` state (the file lock held by a live run) and `.state.json` to report one of these states:
 - **`running`**: lock held, recent `updated_at`.
 - **`stale`**: state file says running, lock is free (process died).
 - **`partial`**: at least one task passed and some tasks remain pending.
@@ -63,7 +71,7 @@ Atomically rewritten at each stage transition:
 
 ## 5. No Silent Degradation Table
 
-Every row maps to a fault-injection test in Step 3b:
+Each row below is a way a run can degrade (a retry, a skipped file, an unknown price, and so on). The table shows where each one must be surfaced, so nothing happens silently. Every row maps to a fault-injection test in Step 3b:
 
 | Degradation | Console | Operator log | Run log / Treatment |
 | --- | --- | --- | --- |

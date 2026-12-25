@@ -1,11 +1,10 @@
 # Playbook: Analyzing Runs Honestly (For Analysts & Their AI Assistants)
 
-> **Status:** Normative (packaged via `agenttrial guide analysis`)
-> **Read this when:** Interpreting `run-log.jsonl`, `treatment.json`, `provenance.json`, and `REPORT.md`.
+This playbook explains how to read the results of an experiment and describe them honestly, using `run-log.jsonl`, `treatment.json`, `provenance.json`, and `REPORT.md`. It is for analysts and their AI assistants, and it is also printed by `agenttrial guide analysis`.
 
 ---
 
-## 1. Key Files in `<runs_root>/<experiment_id>/`
+## 1. Know the Key Files in `<runs_root>/<experiment_id>/`
 
 - `snapshot/provenance.json` - suite SHA-256, `git_commit`, `git_dirty`, runner version.
 - `treatments/<arm>/treatment.json` - frozen treatment identity, `context` hashes/bytes, `context_skipped`, `pricing`, `forked_from`.
@@ -14,7 +13,9 @@
 
 ---
 
-## 2. Quick Queries (`jq`)
+## 2. Run Quick Queries (`jq`)
+
+These `jq` queries answer common questions straight from `run-log.jsonl`:
 
 ```bash
 # Total tokens, cost-known count, and retries per (arm, run_id) from iteration_finished
@@ -35,7 +36,9 @@ jq 'select(.event=="iteration_finished" and (.regression_task_ids|length)>0)
 
 ---
 
-## 3. Honest Interpretation Rules
+## 3. Follow the Honest Interpretation Rules
+
+Apply these rules whenever you summarize or compare results:
 
 1. **Sum costs from `iteration_finished`, not only `task_finished`:** Killed or failed attempts still spent real tokens and money.
 2. **Task pass/fail status is the latest `task_finished`**, including all prior attempt counts.

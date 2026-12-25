@@ -1,14 +1,16 @@
 # Reference: CLI Commands, Flags & Exit Codes
 
-> **Status:** Normative
-> **Read this when:** Adding/changing CLI commands, flags, ID validation, `--json` output shapes, or exit codes.
-> **Source of truth:** `src/agenttrial/cli.py` and `--help`.
+This page is the lookup reference for the `agenttrial` command line: which commands exist, what flags `run` accepts, what each exit code means, and what the `--json` output looks like. It is for people using the CLI and for anyone changing it.
+
+Authoritative for: CLI commands, flags, ID validation, `--json` output shapes, and exit codes (normative). The code in `src/agenttrial/cli.py` and `--help` are the source of truth.
+
+Contents: [1. Identifier & Storage Rules](#1-identifier--storage-rules), [2. Exit Codes](#2-exit-codes), [3. Command Reference & `--json` Shapes](#3-command-reference----json-shapes), [4. `agenttrial run`](#4-agenttrial-run-mode-inference--flags), [5. `agenttrial report`](#5-agenttrial-report--mttr-definition).
 
 ---
 
 ## 1. Identifier & Storage Rules
 
-`--experiment-id`, `--arm`, and `--run-id` MUST match:
+Names you choose for experiments, arms, and runs become directory names, so they are restricted. `--experiment-id`, `--arm`, and `--run-id` MUST match:
 
 ```text
 ^[a-z0-9][a-z0-9._-]{0,63}$
@@ -16,16 +18,18 @@
 
 Violations exit `2` before creating files.
 
-Runs root precedence:
+The runs root is the directory where experiments are stored. It is resolved in this order (first match wins):
 1. `--runs-root <path>`
 2. `$AGENTTRIAL_RUNS_ROOT`
 3. `./agenttrial_runs`
 
-At startup and completion, the CLI writes the resolved `experiment_id`, runs root, and next/resume command (including `--runs-root` when explicitly supplied) to **`stderr`**. On exit `0`, completion prints `next='agenttrial report ...'`; on non-zero exit (`6`/`7`), it prints `resume='agenttrial run ...'`. **`stdout` is strictly reserved for command results and `--json` output.** See [observability.md](observability.md) for console format and operator logs.
+The CLI keeps its output channels separate. At startup and completion, the CLI writes the resolved `experiment_id`, runs root, and next/resume command (including `--runs-root` when explicitly supplied) to **`stderr`**. On exit `0`, completion prints `next='agenttrial report ...'`; on non-zero exit (`6`/`7`), it prints `resume='agenttrial run ...'`. **`stdout` is strictly reserved for command results and `--json` output.** See [observability.md](observability.md) for console format and operator logs.
 
 ---
 
 ## 2. Exit Codes
+
+Every command ends with one of these exit codes. Codes `6` and `7` are resumable: the run can be continued later with the same command.
 
 | Code | Meaning |
 | --- | --- |
@@ -42,6 +46,8 @@ At startup and completion, the CLI writes the resolved `experiment_id`, runs roo
 
 ## 3. Command Reference & `--json` Shapes
 
+The table lists each command, its arguments, and whether it supports `--json` for machine-readable output.
+
 | Command | Arguments | Purpose | `--json` |
 | --- | --- | --- | --- |
 | `validate` | `<suite_path>` | Validate `suite.json`, `scenario/v1`, natural sort, 1:1 pairing, `supersedes`, path containment, `hooks.py` syntax | Yes |
@@ -53,7 +59,7 @@ At startup and completion, the CLI writes the resolved `experiment_id`, runs roo
 | `status` | `<experiment_id>` | Show provenance, arms, completed/inherited/pending tasks, stalls, and infra errors | Yes |
 | `report` | `<experiment_id>` | Print per-arm/per-task summary (or `--json`) AND atomically write `REPORT.md` | Optional |
 
-Compact `--json` output shapes (locked by golden tests in `tests/integration/`):
+The shapes below show what each command prints with `--json`. Compact `--json` output shapes (locked by golden tests in `tests/integration/`):
 - `validate`: `{"valid": true, "suite_id": "...", "task_count": 2, "errors": []}`
 - `inspect`: `{"suite_id": "...", "tasks": ["task_01", "task_02"], "adapters": {"smoke_check": "python_callable", "gate": "python_subprocess", "metrics": ["baseline_git"]}}`
 - `adapters`: `{"workspace": ["local_git"], "agent": ["direct_api", "stub"], "smoke_check": ["python_callable"], "gate": ["python_subprocess"], "metrics": ["baseline_git", "python_ast"]}`
@@ -68,12 +74,17 @@ Compact `--json` output shapes (locked by golden tests in `tests/integration/`):
 
 ## 4. `agenttrial run` Mode Inference & Flags
 
+`run` has no explicit mode flag. It decides what to do from the flags you pass:
+
 - **`--suite` present -> CREATE mode:** fails with exit `5` if `--experiment-id` already exists. Atomically writes `snapshot/` with `provenance.json` last.
 - **`--suite` absent -> RESUME / EXTEND / FORK mode:** requires `--experiment-id` (exit `4` if missing or snapshot incomplete).
   - Existing `(arm, run_id)`: loads frozen treatment identity directly from `treatments/<arm>/treatment.json` (**never re-reads live `--context` files**). Supplying **any treatment flag** on resume is **rejected outright with exit `2`** (`E_TREATMENT_FROZEN`: "treatment is frozen; omit these flags"). Only limit flags, `--tasks`, and `--api-key-env` are accepted.
   - `--fork-from`: clones source arm's workspace at a passed task commit (preserving git history; source lock must be free) and writes `treatments/<new_arm>/treatment.json`.
 
 ### Key Flags
+
+Treatment flags describe the setup being tested (agent, model, context). They are set when an arm is created and then frozen. Operational limit flags only cap how much work a run may do, so they can be changed on resume.
+
 - `--runs-root <path>`, `--suite <path>`, `--require-clean`, `--experiment-id <id>`, `--arm <name>`, `--run-id <id>` (default `run-01`), `--tasks <range>` (e.g., `task_01..task_10`), `--fork-from <arm>[:<run_id>][@<task_id>]`.
 - Treatment flags (required only when creating a **new** arm; locked thereafter):
   - `--agent {direct_api,stub}`
@@ -97,6 +108,8 @@ Compact `--json` output shapes (locked by golden tests in `tests/integration/`):
 ---
 
 ## 5. `agenttrial report` & MTTR Definition
+
+`report` reads the run log and prints a summary, and also writes `REPORT.md`. Details of what it computes (MTTR is defined below):
 
 - Sums tokens and cost across **all `iteration_finished` events** (so mid-attempt crashes never silently drop completed iterations' cost). Task pass/fail status uses the latest `task_finished`.
 - **MTTR definition** (computed per regression episode): iterations, tokens, cost (`n/a` if any iteration cost is `null`), and wall time elapsed from the first iteration containing a regression (`scenario.task_id != current_task_id`) to the first subsequent iteration with zero regressions.
