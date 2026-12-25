@@ -195,34 +195,22 @@ Logs go to `stderr`. Results and deterministic `--json` output go to `stdout`. E
 Start at the top for everyday usage and work downward for suite authoring and internals. Browse the full [documentation index](docs/README.md).
 
 **Getting started**
-- Step-by-step walkthrough for creating experiments, comparing providers, resuming stalls, running replicates, and branching arms
-  [Running Experiments Guide](docs/guides/experiments.md)
-- Complete command reference with defaults, output formats, and exit codes
-  [CLI Reference](docs/reference/cli.md)
-- Real benchmark suites and published experiment outputs you can inspect and run
-  [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites) · [agenttrial-runs](https://github.com/hamednourhani/agenttrial-runs)
-- Shared vocabulary for arms, runs, snapshots, iterations, attempts, and regressions
-  [Glossary](docs/GLOSSARY.md)
+- [Running Experiments Guide](docs/guides/experiments.md): Step-by-step walkthrough for creating experiments, comparing providers, resuming stalls, running replicates, and branching arms.
+- [CLI Reference](docs/reference/cli.md): Complete command reference with defaults, output formats, and exit codes.
+- [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites) · [agenttrial-runs](https://github.com/hamednourhani/agenttrial-runs): Real benchmark suites and published experiment outputs you can inspect and run.
+- [Glossary](docs/GLOSSARY.md): Shared vocabulary for arms, runs, snapshots, iterations, attempts, and regressions.
 
 **Authoring suites & monitoring runs**
-- How to design, structure, and validate your own black-box Suite Pack
-  [Suite Authoring Guide](docs/guides/suite-authoring.md)
-- Concise operational playbooks written for AI assistants
-  [Using agenttrial](docs/agents/using-agenttrial.md) · [Authoring Suites](docs/agents/authoring-suites.md) · [Analyzing Runs](docs/agents/analyzing-runs.md)
-- Live console output, operator logs, and run-state tracking
-  [Observability Reference](docs/reference/observability.md)
+- [Suite Authoring Guide](docs/guides/suite-authoring.md): How to design, structure, and validate your own black-box Suite Pack.
+- [Using agenttrial](docs/agents/using-agenttrial.md) · [Authoring Suites](docs/agents/authoring-suites.md) · [Analyzing Runs](docs/agents/analyzing-runs.md): Concise operational playbooks written for AI assistants.
+- [Observability Reference](docs/reference/observability.md): Live console output, operator logs, and run-state tracking.
 
 **Internals & extensibility**
-- Versioned file formats, backward-compatible upcasting, and path-privacy rules
-  [Schemas & Path Privacy Reference](docs/reference/schemas.md)
-- Typed boundaries and plugin interfaces between the core engine and adapters
-  [Contracts & Adapter Registry](docs/reference/contracts.md)
-- Built-in adapter specifications for agents, workspaces, smoke checks, gates, and metrics
-  [OpenAI-Compatible Agent](docs/adapters/direct-api.md) · [Local Git Workspace](docs/adapters/local-git.md) · [Python Smoke Check](docs/adapters/python-callable-smoke.md) · [Python Subprocess Gate](docs/adapters/python-subprocess-gate.md) · [Metrics Collectors](docs/adapters/metrics-collectors.md)
-- Execution pipeline, lifecycle rules, threat model, and repository layout
-  [Architecture](docs/architecture.md)
-- Permanent design rationale and planned future milestones
-  [Architecture Decision Records](docs/adr/README.md) · [Roadmap](docs/roadmap.md)
+- [Schemas & Path Privacy Reference](docs/reference/schemas.md): Versioned file formats, backward-compatible upcasting, and path-privacy rules.
+- [Contracts & Adapter Registry](docs/reference/contracts.md): Typed boundaries and plugin interfaces between the core engine and adapters.
+- [OpenAI-Compatible Agent](docs/adapters/direct-api.md) · [Local Git Workspace](docs/adapters/local-git.md) · [Python Smoke Check](docs/adapters/python-callable-smoke.md) · [Python Subprocess Gate](docs/adapters/python-subprocess-gate.md) · [Metrics Collectors](docs/adapters/metrics-collectors.md): Built-in adapter specifications.
+- [Architecture](docs/architecture.md): Execution pipeline, lifecycle rules, threat model, and repository layout.
+- [Architecture Decision Records](docs/adr/README.md) · [Roadmap](docs/roadmap.md): Permanent design rationale and planned future milestones.
 
 ## Contributing
 
