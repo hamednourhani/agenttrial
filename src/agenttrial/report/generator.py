@@ -34,6 +34,11 @@ def _format_cost(cost: float | None) -> str:
     return "n/a" if cost is None else f"${cost:.4f}"
 
 
+def _sanitize_md_cell(text: str) -> str:
+    collapsed = " ".join(text.split())
+    return collapsed.replace("|", "\\|")
+
+
 def compute_mttr_episodes(
     iterations: Sequence[IterationFinishedEvent],
 ) -> list[dict[str, Any]]:
@@ -67,8 +72,10 @@ def compute_mttr_episodes(
                 episodes.append(
                     {
                         "start_task_id": active[0].task_id,
+                        "start_attempt": active[0].attempt,
                         "start_iteration": active[0].iteration,
                         "end_task_id": ev.task_id,
+                        "end_attempt": ev.attempt,
                         "end_iteration": ev.iteration,
                         "resolved": True,
                         "iterations": len(active),
@@ -89,8 +96,10 @@ def compute_mttr_episodes(
         episodes.append(
             {
                 "start_task_id": active[0].task_id,
+                "start_attempt": active[0].attempt,
                 "start_iteration": active[0].iteration,
                 "end_task_id": active[-1].task_id,
+                "end_attempt": active[-1].attempt,
                 "end_iteration": active[-1].iteration,
                 "resolved": False,
                 "iterations": len(active),
@@ -142,7 +151,7 @@ def build_report_data(
     finished_by_key: dict[tuple[str, str], dict[str, TaskFinishedEvent]] = {}
     notes_list: list[dict[str, Any]] = []
     seen_replicates: set[tuple[str, str]] = set()
-    initial_limits: dict[str, int] | None = None
+    initial_limits: dict[str, int | float] | None = None
 
     for event in events:
         key = (event.arm, event.run_id)
@@ -155,6 +164,10 @@ def build_report_data(
                     "auto_smoke_retries": event.limits.auto_smoke_retries,
                     "step_cap": event.limits.step_cap,
                 }
+                if event.request_timeout is not None:
+                    initial_limits["request_timeout"] = event.request_timeout
+                if event.provider_retries is not None:
+                    initial_limits["provider_retries"] = event.provider_retries
         elif isinstance(event, IterationFinishedEvent):
             seen_replicates.add(key)
             iters_by_key.setdefault(key, []).append(event)
@@ -279,6 +292,7 @@ def build_report_data(
             {
                 "arm": arm,
                 "run_id": run_id,
+                "description": treatment.description if treatment is not None else None,
                 "agent": treatment.agent if treatment is not None else "unknown",
                 "model": treatment.model if treatment is not None else None,
                 "served_models": served_models,
@@ -324,12 +338,17 @@ def render_report_markdown(data: dict[str, Any]) -> str:
     ]
     if data.get("initial_limits"):
         lim = data["initial_limits"]
-        lines.append(
-            f"- **Initial limits:** `max_iters={lim['max_iters']}`, "
-            f"`max_task_tokens={lim['max_task_tokens']}`, "
-            f"`auto_smoke_retries={lim['auto_smoke_retries']}`, "
-            f"`step_cap={lim['step_cap']}`"
-        )
+        lim_parts = [
+            f"`max_iters={lim['max_iters']}`",
+            f"`max_task_tokens={lim['max_task_tokens']}`",
+            f"`auto_smoke_retries={lim['auto_smoke_retries']}`",
+            f"`step_cap={lim['step_cap']}`",
+        ]
+        if lim.get("request_timeout") is not None:
+            lim_parts.append(f"`request_timeout={lim['request_timeout']}`")
+        if lim.get("provider_retries") is not None:
+            lim_parts.append(f"`provider_retries={lim['provider_retries']}`")
+        lines.append(f"- **Initial limits:** {', '.join(lim_parts)}")
     lines.extend(
         [
             "",
@@ -342,10 +361,13 @@ def render_report_markdown(data: dict[str, Any]) -> str:
     )
 
     for arm in data["arms"]:
-        fork_note = "-"
+        note_parts: list[str] = []
+        if arm.get("description"):
+            note_parts.append(_sanitize_md_cell(str(arm["description"])))
         if arm["forked_from"] is not None:
             src = arm["forked_from"]
-            fork_note = f"Forked from {src['arm']} at {src['task_id']}"
+            note_parts.append(f"Forked from {src['arm']} at {src['task_id']}")
+        arm_note = "; ".join(note_parts) if note_parts else "-"
         model_str = arm["model"] if arm["model"] is not None else "n/a"
         served = arm.get("served_models") or []
         mismatched = [m for m in served if m != arm["model"]]
@@ -355,7 +377,7 @@ def render_report_markdown(data: dict[str, Any]) -> str:
             f"| `{arm['arm']}/{arm['run_id']}` | `{arm['agent']}` | `{model_str}` "
             f"| {arm['passed']}/{arm['total_tasks']} | {arm['inherited']} "
             f"| {arm['input_tokens']}/{arm['cached_tokens']}/{arm['output_tokens']} "
-            f"| {_format_cost(arm['cost_usd'])} | {arm['wall_time_ms']} | {fork_note} |"
+            f"| {_format_cost(arm['cost_usd'])} | {arm['wall_time_ms']} | {arm_note} |"
         )
 
     lines.extend(
@@ -420,8 +442,8 @@ def render_report_markdown(data: dict[str, Any]) -> str:
         for arm_name, run_id, ep in mttr_rows:
             lines.append(
                 f"| `{arm_name}/{run_id}` "
-                f"| `{ep['start_task_id']} i{ep['start_iteration']}` "
-                f"| `{ep['end_task_id']} i{ep['end_iteration']}` "
+                f"| `{ep['start_task_id']} a{ep['start_attempt']} i{ep['start_iteration']}` "
+                f"| `{ep['end_task_id']} a{ep['end_attempt']} i{ep['end_iteration']}` "
                 f"| {ep['resolved']} | {ep['iterations']} | {ep['tokens']} "
                 f"| {_format_cost(ep['cost_usd'])} | {ep['wall_time_ms']} |"
             )
@@ -454,13 +476,14 @@ def render_report_text(data: dict[str, Any]) -> str:
         if arm["forked_from"] is not None:
             src = arm["forked_from"]
             fork_suffix = f" [Forked from {src['arm']} at {src['task_id']}]"
+        desc_suffix = f" - {arm['description']}" if arm.get("description") else ""
         lines.append(
             f"  {arm['arm']}/{arm['run_id']}: "
             f"passed={arm['passed']}/{arm['total_tasks']} "
             f"inherited={arm['inherited']} "
             f"tokens={arm['input_tokens']:,}/{arm['cached_tokens']:,}/{arm['output_tokens']:,} "
             f"(in/cached/out) "
-            f"cost={_format_cost(arm['cost_usd'])}{fork_suffix}"
+            f"cost={_format_cost(arm['cost_usd'])}{fork_suffix}{desc_suffix}"
         )
         arm_tasks = tasks_by_arm.get((str(arm["arm"]), str(arm["run_id"])), [])
         pending_buf: list[str] = []

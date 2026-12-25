@@ -75,6 +75,7 @@ from agenttrial.core import (
     TreatmentFrozenError,
     TreatmentInput,
     UnknownAdapterError,
+    UnsupportedSchemaVersionError,
     is_lock_held,
     load_treatment,
     lock_paths,
@@ -173,6 +174,13 @@ def _emit_error(
     return exit_code
 
 
+def _emit_schema_error(exc: SchemaValidationError, *, as_json: bool = False) -> int:
+    hint = ""
+    if isinstance(exc, UnsupportedSchemaVersionError) and exc.upgrade_required:
+        hint = "Upgrade agenttrial (for example: pip install -U agenttrial)."
+    return _emit_error(3, "E_VALIDATION_FAILED", str(exc), hint=hint, as_json=as_json)
+
+
 def _build_default_registry(
     *,
     stub_script_path: Path | None = None,
@@ -266,6 +274,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--require-clean", action="store_true")
     p_run.add_argument("--experiment-id")
     p_run.add_argument("--arm")
+    p_run.add_argument("--arm-description")
     p_run.add_argument("--run-id", default="run-01")
     p_run.add_argument("--tasks")
     p_run.add_argument("--fork-from")
@@ -299,6 +308,7 @@ def build_parser() -> argparse.ArgumentParser:
 def _has_treatment_flags(args: argparse.Namespace) -> bool:
     return any(
         (
+            args.arm_description is not None,
             args.agent is not None,
             args.stub_script is not None,
             args.base_url is not None,
@@ -455,18 +465,23 @@ def _cmd_status(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
     snapshotter = Snapshotter(registry=schemas)
     try:
         provenance = snapshotter.verify_snapshot(experiment_dir)
+        suite: SuiteSpec = schemas.load_file("suite", experiment_dir / "snapshot" / "suite.json")
+        schemas.check_experiment_treatments(experiment_dir)
+        events = EventLogger(
+            experiment_dir / "run-log.jsonl", PathScrubber(), schemas
+        ).read_events()
     except SnapshotIncompleteError as exc:
         return _emit_error(4, "E_NOT_FOUND", str(exc), as_json=as_json)
     except SnapshotIntegrityError as exc:
         return _emit_error(5, "E_SNAPSHOT_MISMATCH", str(exc), as_json=as_json)
+    except SchemaValidationError as exc:
+        return _emit_schema_error(exc, as_json=as_json)
 
-    suite: SuiteSpec = schemas.load_file("suite", experiment_dir / "snapshot" / "suite.json")
     tasks_dir = experiment_dir / "snapshot" / suite.tasks_dir
     all_task_ids = sorted(
         (p.stem for p in tasks_dir.glob("*.md") if p.is_file()),
         key=natural_sort_key,
     )
-    events = EventLogger(experiment_dir / "run-log.jsonl", PathScrubber(), schemas).read_events()
 
     treatments_dir = experiment_dir / "treatments"
     arm_names = (
@@ -555,6 +570,7 @@ def _cmd_status(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
                 {
                     "arm": arm,
                     "run_id": run_id,
+                    "description": treatment.description,
                     "state": state_str,
                     "passed": len(passed),
                     "inherited": len(inherited),
@@ -616,6 +632,8 @@ def _cmd_report(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
         report_path = write_report_markdown(experiment_dir, data)
     except (FileNotFoundError, SnapshotIncompleteError) as exc:
         return _emit_error(4, "E_NOT_FOUND", str(exc), as_json=as_json)
+    except SchemaValidationError as exc:
+        return _emit_schema_error(exc, as_json=as_json)
 
     sys.stderr.write(f"Wrote {report_path}\n")
     if as_json:
@@ -663,6 +681,7 @@ def _build_treatment_input_from_args(
                 stub_script_path=script_path,
                 context_paths=context_paths,
                 metrics_collectors=metrics_collectors,
+                description=args.arm_description,
             ),
             script_path,
             _DEFAULT_BASE_URL,
@@ -731,6 +750,7 @@ def _build_treatment_input_from_args(
             context_paths=context_paths,
             pricing=pricing,
             metrics_collectors=metrics_collectors,
+            description=args.arm_description,
         ),
         None,
         norm_url,
@@ -788,6 +808,12 @@ def _cmd_run(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
             as_json=as_json,
         )
 
+    if not is_create:
+        try:
+            schemas.check_experiment_treatments(experiment_dir)
+        except SchemaValidationError as exc:
+            return _emit_schema_error(exc, as_json=as_json)
+
     arm_treatment_path = experiment_dir / "treatments" / arm / "treatment.json"
     is_existing_arm = not is_create and arm_treatment_path.is_file()
 
@@ -805,7 +831,10 @@ def _cmd_run(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
                 hint=f"agenttrial run --experiment-id {experiment_id} --arm {arm}",
                 as_json=as_json,
             )
-        frozen = load_treatment(experiment_dir, arm, schemas)
+        try:
+            frozen = load_treatment(experiment_dir, arm, schemas)
+        except SchemaValidationError as exc:
+            return _emit_schema_error(exc, as_json=as_json)
         env_var = args.api_key_env or frozen.api_key_env
         if env_var:
             api_key = os.environ.get(env_var)
@@ -898,7 +927,9 @@ def _cmd_run(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
         return _emit_error(2, "E_BAD_USAGE", msg, as_json=as_json)
     except (InvalidContextError, TaskRangeError, UnknownAdapterError) as exc:
         return _emit_error(2, "E_BAD_USAGE", str(exc), as_json=as_json)
-    except (SuiteResolutionError, SchemaValidationError, AdapterConfigError) as exc:
+    except SchemaValidationError as exc:
+        return _emit_schema_error(exc, as_json=as_json)
+    except (SuiteResolutionError, AdapterConfigError) as exc:
         return _emit_error(3, "E_VALIDATION_FAILED", str(exc), as_json=as_json)
     except (SnapshotIncompleteError, FileNotFoundError) as exc:
         return _emit_error(4, "E_NOT_FOUND", str(exc), as_json=as_json)

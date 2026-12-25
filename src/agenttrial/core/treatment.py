@@ -20,7 +20,10 @@ from agenttrial.contracts.types import (
     ContextSkipped,
     TreatmentSpec,
 )
-from agenttrial.core.schemas import SchemaRegistry
+from agenttrial.core.schemas import (
+    CURRENT_TREATMENT_SCHEMA_VERSION,
+    SchemaRegistry,
+)
 
 
 class InvalidContextError(ValueError):
@@ -178,11 +181,12 @@ def snapshot_context_inputs(
 
 
 def treatment_to_dict(spec: TreatmentSpec) -> dict[str, Any]:
-    """Serialize a ``TreatmentSpec`` dataclass to a ``treatment/v1`` JSON object."""
+    """Serialize a ``TreatmentSpec`` dataclass to a ``treatment/v2`` JSON object."""
     return {
-        "schema_version": "1",
+        "schema_version": CURRENT_TREATMENT_SCHEMA_VERSION,
         "experiment_id": spec.experiment_id,
         "arm": spec.arm,
+        "description": spec.description,
         "agent": spec.agent,
         "provider": spec.provider,
         "base_url": spec.base_url,

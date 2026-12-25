@@ -51,7 +51,13 @@ from agenttrial.core.registry import (
     AdapterRegistry,
     UnknownAdapterError,
 )
-from agenttrial.core.schemas import SchemaRegistry, SchemaValidationError
+from agenttrial.core.schemas import (
+    CURRENT_RUN_LOG_SCHEMA_VERSION,
+    CURRENT_TREATMENT_SCHEMA_VERSION,
+    SchemaRegistry,
+    SchemaValidationError,
+    UnsupportedSchemaVersionError,
+)
 from agenttrial.core.scrubber import PathScrubber, PathScrubbingFilter
 from agenttrial.core.snapshot import (
     DirtySuiteError,
@@ -79,6 +85,8 @@ from agenttrial.core.treatment import (
 from agenttrial.core.validator import natural_sort_key, resolve_contained_path, validate_suite
 
 __all__ = [
+    "CURRENT_RUN_LOG_SCHEMA_VERSION",
+    "CURRENT_TREATMENT_SCHEMA_VERSION",
     "FEEDBACK_FORMATTER_VERSION",
     "AdapterConfigBlock",
     "AdapterConfigError",
@@ -112,6 +120,7 @@ __all__ = [
     "ScenarioStep",
     "SchemaRegistry",
     "SchemaValidationError",
+    "UnsupportedSchemaVersionError",
     "SnapshotIncompleteError",
     "SnapshotIntegrityError",
     "Snapshotter",

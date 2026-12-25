@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -61,10 +62,10 @@ def test_offline_quickstart_end_to_end_and_byte_identical_report(
     sch_out = json.loads(capsys.readouterr().out)
     assert sch_out == {
         "provenance": ["1"],
-        "run-log": ["1"],
+        "run-log": ["1", "2"],
         "scenario": ["1"],
         "suite": ["1"],
-        "treatment": ["1"],
+        "treatment": ["1", "2"],
     }
 
     assert main(["schemas", "show", "suite"]) == 0
@@ -1326,3 +1327,467 @@ def test_cli_request_timeout_and_provider_retries_flags(
     out = json.loads(capsys.readouterr().out)
     assert out["ok"] is True
     assert out["tasks_passed"] == 2
+
+
+def test_report_mttr_includes_attempt_numbers_across_resume(tmp_path: Path) -> None:
+    """Multi-attempt regression episode renders `a<N>` in REPORT.md and JSON."""
+    from agenttrial.core import EventLogger, PathScrubber, SchemaRegistry, Snapshotter
+    from agenttrial.core.snapshot import SuiteResolver
+    from agenttrial.report import (
+        build_report_data,
+        compute_mttr_episodes,
+        render_report_markdown,
+    )
+
+    exp_dir = tmp_path / "mttr-attempts"
+    exp_dir.mkdir(parents=True)
+    resolved = SuiteResolver().resolve(EXAMPLE_DIR)
+    Snapshotter().create_snapshot(
+        resolved,
+        exp_dir,
+        "mttr-attempts",
+        runner_version="0.3.0",
+        runner_git_commit=None,
+    )
+    scrubber = PathScrubber(runs_root=tmp_path)
+    logger = EventLogger(exp_dir / "run-log.jsonl", scrubber, SchemaRegistry())
+
+    def _iter_event(
+        *,
+        attempt: int,
+        iteration: int,
+        regressions: list[str],
+        gate_passed: bool,
+        cost: float,
+    ) -> dict[str, Any]:
+        return {
+            "schema_version": "2",
+            "event": "iteration_finished",
+            "experiment_id": "mttr-attempts",
+            "arm": "guided",
+            "run_id": "run-01",
+            "task_id": "task_02",
+            "attempt": attempt,
+            "iteration": iteration,
+            "timestamp": "2026-12-25T12:00:00Z",
+            "agent_stop_reason": "completed" if gate_passed else "step_cap",
+            "provider_retries": 0,
+            "backoff_ms": 0,
+            "smoke_retries": 0,
+            "smoke_passed_final": True,
+            "smoke_kind": "ok",
+            "smoke_summary": "",
+            "gate_passed": gate_passed,
+            "active_passed": 2 if gate_passed else 1,
+            "active_total": 2,
+            "failed_ids": [] if gate_passed else ["task_01:health_check"],
+            "failures": [],
+            "feedback_truncated": None,
+            "regression_task_ids": regressions,
+            "failure_class": None if gate_passed else "regression",
+            "diff_stats": {"files_changed": 1, "lines_added": 5, "lines_deleted": 0},
+            "input_tokens": 100,
+            "cached_tokens": 0,
+            "output_tokens": 50,
+            "reasoning_tokens": None,
+            "served_model": None,
+            "cost_usd": cost,
+            "tool_calls": 1,
+            "wall_time_ms": 1000,
+            "error": None,
+            "extensions": {},
+        }
+
+    # Attempt 1 iter 1 regresses and stalls; Attempt 2 iter 1 resolves it.
+    logger.append(
+        _iter_event(
+            attempt=1,
+            iteration=1,
+            regressions=["task_01"],
+            gate_passed=False,
+            cost=0.10,
+        )
+    )
+    logger.append(
+        _iter_event(
+            attempt=2,
+            iteration=1,
+            regressions=[],
+            gate_passed=True,
+            cost=0.20,
+        )
+    )
+
+    events = logger.read_events()
+    iters = [e for e in events if isinstance(e, IterationFinishedEvent)]
+    episodes = compute_mttr_episodes(iters)
+    assert len(episodes) == 1
+    assert episodes[0]["start_task_id"] == "task_02"
+    assert episodes[0]["start_attempt"] == 1
+    assert episodes[0]["start_iteration"] == 1
+    assert episodes[0]["end_task_id"] == "task_02"
+    assert episodes[0]["end_attempt"] == 2
+    assert episodes[0]["end_iteration"] == 1
+    assert episodes[0]["iterations"] == 2
+    assert episodes[0]["resolved"] is True
+
+    data = build_report_data(exp_dir)
+    md = render_report_markdown(data)
+    assert "| `guided/run-01` | `task_02 a1 i1` | `task_02 a2 i1` | True | 2 |" in md
+
+
+def test_resume_same_non_default_http_limits_emits_no_phantom_diff(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Starting and resuming with identical custom timeout/retries logs zero phantom diffs."""
+    from agenttrial.core import ExperimentNoteEvent, SchemaRegistry, TaskStartedEvent
+
+    runs_root = tmp_path / "runs"
+    exp_id = "http-limits-exact"
+    raw_stub = json.loads(STUB_SCRIPT.read_text(encoding="utf-8"))
+    raw_stub["tasks"][1]["fail_iterations"] = 1
+    script_path = tmp_path / "stall_once.json"
+    script_path.write_text(json.dumps(raw_stub), encoding="utf-8")
+
+    # Start with non-default request_timeout=300 and provider_retries=7; stalls on task_02.
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--suite",
+                str(EXAMPLE_DIR),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "baseline",
+                "--agent",
+                "stub",
+                "--stub-script",
+                str(script_path),
+                "--max-iters",
+                "1",
+                "--request-timeout",
+                "300",
+                "--provider-retries",
+                "7",
+                "--json",
+            ]
+        )
+        == 6
+    )
+    capsys.readouterr()
+
+    # Resume raising ONLY --max-iters while keeping identical timeout and retries.
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "baseline",
+                "--max-iters",
+                "3",
+                "--request-timeout",
+                "300",
+                "--provider-retries",
+                "7",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    schemas = SchemaRegistry()
+    lines = (runs_root / exp_id / "run-log.jsonl").read_text(encoding="utf-8").splitlines()
+    events = [schemas.load("run-log", json.loads(line)) for line in lines if line.strip()]
+    started = [e for e in events if isinstance(e, TaskStartedEvent)]
+    assert all(e.request_timeout == 300.0 and e.provider_retries == 7 for e in started)
+
+    notes = [
+        e
+        for e in events
+        if isinstance(e, ExperimentNoteEvent) and e.note_kind == "limits_changed"
+    ]
+    assert len(notes) == 1
+    assert notes[0].details == {"max_iters": {"old": 1, "new": 3}}
+    assert "request_timeout" not in notes[0].details
+    assert "provider_retries" not in notes[0].details
+
+
+def test_arm_description_scrubbing_freeze_and_reporting(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """--arm-description is saved in treatment/v2, scrubbed, frozen, and shown in reports."""
+    runs_root = tmp_path / "runs"
+    exp_id = "arm-desc-demo"
+    raw_desc = f"Guided | checklist from {tmp_path}/secret_dir\nline two"
+
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--suite",
+                str(EXAMPLE_DIR),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "guided",
+                "--arm-description",
+                raw_desc,
+                "--agent",
+                "stub",
+                "--stub-script",
+                str(STUB_SCRIPT),
+                "--tasks",
+                "task_01",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    treatment_raw = json.loads(
+        (runs_root / exp_id / "treatments" / "guided" / "treatment.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert treatment_raw["schema_version"] == "2"
+    assert str(tmp_path) not in treatment_raw["description"]
+    assert "Guided | checklist" in treatment_raw["description"]
+
+    # Passing --arm-description on resume is rejected as E_TREATMENT_FROZEN.
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "guided",
+                "--arm-description",
+                "Changed description",
+                "--json",
+            ]
+        )
+        == 2
+    )
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "E_TREATMENT_FROZEN"
+
+    # Status and report JSON + Markdown surface the description safely (pipes escaped).
+    assert main(["status", exp_id, "--runs-root", str(runs_root), "--json"]) == 0
+    st = json.loads(capsys.readouterr().out)
+    assert st["arms"][0]["description"] == treatment_raw["description"]
+
+    assert main(["report", exp_id, "--runs-root", str(runs_root), "--json"]) == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["arms"][0]["description"] == treatment_raw["description"]
+    md = (runs_root / exp_id / "REPORT.md").read_text(encoding="utf-8")
+    assert r"Guided \| checklist" in md
+    assert "\nline two" not in md
+
+
+def test_mixed_v1_and_v2_experiment_backward_and_forward_compatibility(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Legacy v1 arm coexists with v2 arm & resume; future v3 file fails fast with upgrade hint."""
+    runs_root = tmp_path / "runs"
+    exp_id = "mixed-compat"
+
+    # 1. Create an experiment using current v2 runner, then rewrite arm-v1 artifacts to genuine v1.
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--suite",
+                str(EXAMPLE_DIR),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "arm-v1",
+                "--agent",
+                "stub",
+                "--stub-script",
+                str(STUB_SCRIPT),
+                "--tasks",
+                "task_01",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    exp_dir = runs_root / exp_id
+    t1_path = exp_dir / "treatments" / "arm-v1" / "treatment.json"
+    t1_raw = json.loads(t1_path.read_text(encoding="utf-8"))
+    t1_raw["schema_version"] = "1"
+    t1_raw.pop("description", None)
+    t1_path.write_text(json.dumps(t1_raw, indent=2) + "\n", encoding="utf-8")
+
+    log_path = exp_dir / "run-log.jsonl"
+    v1_lines: list[str] = []
+    for line in log_path.read_text(encoding="utf-8").splitlines():
+        ev = json.loads(line)
+        ev["schema_version"] = "1"
+        if ev["event"] == "task_started":
+            ev["limits"].pop("request_timeout", None)
+            ev["limits"].pop("provider_retries", None)
+        v1_lines.append(json.dumps(ev, separators=(",", ":")))
+    log_path.write_text("\n".join(v1_lines) + "\n", encoding="utf-8")
+
+    # 2. Resume arm-v1 with custom HTTP timeout/retries: v2 lines appended, ZERO phantom diff.
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "arm-v1",
+                "--request-timeout",
+                "300",
+                "--provider-retries",
+                "7",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    # 3. Add a brand-new v2 arm ("arm-v2") with --arm-description in the exact same experiment.
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "arm-v2",
+                "--arm-description",
+                "New v2 sibling arm",
+                "--agent",
+                "stub",
+                "--stub-script",
+                str(STUB_SCRIPT),
+                "--json",
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    # Confirm genuine mixed v1 + v2 persistence on disk.
+    raw_events = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()]
+    versions = {ev["schema_version"] for ev in raw_events}
+    assert versions == {"1", "2"}
+    assert not any(
+        ev["event"] == "experiment_note" and ev["note_kind"] == "limits_changed"
+        for ev in raw_events
+    )
+    assert json.loads(t1_path.read_text(encoding="utf-8"))["schema_version"] == "1"
+    t2_path = exp_dir / "treatments" / "arm-v2" / "treatment.json"
+    assert json.loads(t2_path.read_text(encoding="utf-8"))["schema_version"] == "2"
+
+    # Status and report work seamlessly on mixed v1+v2 experiment.
+    assert main(["status", exp_id, "--runs-root", str(runs_root), "--json"]) == 0
+    st = json.loads(capsys.readouterr().out)
+    by_arm = {item["arm"]: item for item in st["arms"]}
+    assert by_arm["arm-v1"]["description"] is None
+    assert by_arm["arm-v2"]["description"] == "New v2 sibling arm"
+    assert by_arm["arm-v1"]["passed"] == 2
+    assert by_arm["arm-v2"]["passed"] == 2
+
+    assert main(["report", exp_id, "--runs-root", str(runs_root), "--json"]) == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert len(rep["arms"]) == 2
+    md = (exp_dir / "REPORT.md").read_text(encoding="utf-8")
+    assert "New v2 sibling arm" in md
+
+    # 4. Forward-compatibility check: inject a future v3 sibling treatment and confirm fail-fast.
+    future_dir = exp_dir / "treatments" / "arm-future"
+    future_dir.mkdir(parents=True)
+    future_t = json.loads(t2_path.read_text(encoding="utf-8"))
+    future_t["arm"] = "arm-future"
+    future_t["schema_version"] = "3"
+    (future_dir / "treatment.json").write_text(json.dumps(future_t), encoding="utf-8")
+
+    log_before = log_path.read_text(encoding="utf-8")
+    for cmd in (
+        ["status", exp_id, "--runs-root", str(runs_root), "--json"],
+        ["report", exp_id, "--runs-root", str(runs_root), "--json"],
+        [
+            "run",
+            "--runs-root",
+            str(runs_root),
+            "--experiment-id",
+            exp_id,
+            "--arm",
+            "arm-new",
+            "--agent",
+            "stub",
+            "--stub-script",
+            str(STUB_SCRIPT),
+            "--json",
+        ],
+    ):
+        assert main(cmd) == 3
+        err_payload = json.loads(capsys.readouterr().out)
+        assert err_payload["error"]["code"] == "E_VALIDATION_FAILED"
+        assert "upgrade agenttrial" in err_payload["error"]["message"].lower()
+        assert "Upgrade agenttrial" in err_payload["error"]["hint"]
+    assert log_path.read_text(encoding="utf-8") == log_before
+
+    # Remove v3 treatment and append a future v3 line to run-log.jsonl -> fails without mutating.
+    (future_dir / "treatment.json").unlink()
+    future_dir.rmdir()
+    v3_event = dict(raw_events[-1])
+    v3_event["schema_version"] = "3"
+    with log_path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(v3_event, separators=(",", ":")) + "\n")
+    log_with_v3 = log_path.read_text(encoding="utf-8")
+
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "arm-new",
+                "--agent",
+                "stub",
+                "--stub-script",
+                str(STUB_SCRIPT),
+                "--json",
+            ]
+        )
+        == 3
+    )
+    err_payload = json.loads(capsys.readouterr().out)
+    assert err_payload["error"]["code"] == "E_VALIDATION_FAILED"
+    assert "upgrade agenttrial" in err_payload["error"]["message"].lower()
+    assert "Upgrade agenttrial" in err_payload["error"]["hint"]
+    assert log_path.read_text(encoding="utf-8") == log_with_v3

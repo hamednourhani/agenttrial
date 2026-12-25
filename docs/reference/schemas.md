@@ -2,7 +2,7 @@
 
 This page describes the JSON files that `agenttrial` reads and writes, how they are versioned, and how local paths are kept out of saved results. It is for suite authors who need the file formats and for contributors editing schemas, upcasters, `EventLogger`, `PathScrubber`, or provenance verification.
 
-Authoritative for: semantics and examples (normative). The files `schemas/*/v1.schema.json` are the source of truth.
+Authoritative for: semantics and examples (normative). The files `schemas/*/v*.schema.json` are the source of truth.
 
 Contents:
 - [1. Schema Registry & In-Memory Upcaster](#1-schema-registry--in-memory-upcaster)
@@ -21,25 +21,25 @@ Contents:
 Each file format has a versioned JSON Schema, and old versions are converted ("upcast") in memory so the rest of the code only deals with the latest typed form. Every external input and persisted JSON/JSONL artifact carries `"schema_version"` (string `"1"` in v1) and validates against `schemas/<kind>/v<N>.schema.json`:
 
 1. Read raw JSON and inspect `"schema_version"`.
-2. Validate strictly against `schemas/<kind>/v<N>.schema.json`.
+2. Validate strictly against `schemas/<kind>/v<N>.schema.json`. If `"schema_version"` is a higher numeric version than the runner supports, fail fast on startup with `UnsupportedSchemaVersionError` (exit `3`) and an upgrade hint, without writing to `run-log.jsonl`.
 3. Upcast in memory along `vN -> vN+1 -> ... -> latest` into the canonical typed dataclass.
 4. Core, adapters, and `report/` never consume raw JSON dicts.
 
-Tagged JSON blocks in docs use `` ```json schema=<kind>/v1 `` so CI automatically validates every example below against the real schemas.
+Tagged JSON blocks in docs use `` ```json schema=<kind>/v<N> `` so CI automatically validates every example below against the real schemas.
 
 ---
 
 ## 2. The Five Schemas
 
-There are five schemas in version 1. The table shows where each lives and which component owns it.
+There are five schema kinds. `v1` schemas remain frozen; `treatment` and `run-log` also provide `v2` with built-in in-memory `v1 -> v2` upcasters ([ADR-0007](../adr/0007-run-log-v2-treatment-v2-and-forward-schema-guard.md)).
 
 | Schema | Path | Owner | Purpose |
 | --- | --- | --- | --- |
 | `suite/v1` | `schemas/suite/v1.schema.json` | Core | Language-agnostic, treatment-neutral Suite Pack manifest |
 | `scenario/v1` | `schemas/scenario/v1.schema.json` | `python_subprocess` gate | Cumulative black-box scenario file format |
 | `provenance/v1` | `schemas/provenance/v1.schema.json` | Core | Frozen snapshot origin + runner identity |
-| `treatment/v1` | `schemas/treatment/v1.schema.json` | Core | Frozen per-arm treatment identity + `--context` hashes |
-| `run-log/v1` | `schemas/run-log/v1.schema.json` | Core | Append-only event stream (`oneOf` 4 event types) |
+| `treatment/v1`, `v2` | `schemas/treatment/v{1,2}.schema.json` | Core | Frozen per-arm treatment identity, optional `description` (`v2`), and `--context` hashes |
+| `run-log/v1`, `v2` | `schemas/run-log/v{1,2}.schema.json` | Core | Append-only event stream (`oneOf` 4 event types; `v2` adds HTTP timeout/retries to `task_started.limits`) |
 
 ---
 
@@ -210,6 +210,39 @@ Notes on individual fields:
 - `session_mode`: `"cold_per_task"` in Phase 1 (kept in schema for forward compatibility).
 - `pricing`: frozen `{"version", "host", "model", "input_uncached_per_1m", "input_cached_per_1m", "output_per_1m"}` when known, or `null` when unknown.
 - `forked_from`: `null` or `{"arm", "run_id", "task_id", "commit", "inherited_task_ids"}`.
+- `description` (`treatment/v2`): optional `string | null` frozen arm description set via `--arm-description` (path-scrubbed before persisting; `v1` treatments upcast in memory to `null`).
+
+Example `treatment/v2` record (written by `agenttrial` `v0.3.0+`):
+
+```json schema=treatment/v2
+{
+  "schema_version": "2",
+  "experiment_id": "my-trial",
+  "arm": "guided",
+  "description": "Guided arm with architecture checklist",
+  "agent": "direct_api",
+  "provider": "openai-compatible",
+  "base_url": "https://api.example.com/v1",
+  "base_url_label": "api.example.com",
+  "base_url_sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+  "api_key_env": "MY_PROVIDER_API_KEY",
+  "model": "example-model",
+  "temperature": 0.0,
+  "max_response_tokens": 16384,
+  "session_mode": "cold_per_task",
+  "prompt_template_version": "direct_api/v1",
+  "prompt_sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "tool_set_version": "direct_api_tools/v1",
+  "tool_schema_sha256": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
+  "stub_script_sha256": null,
+  "feedback_formatter_version": "core_feedback/v1",
+  "context": [],
+  "context_skipped": [],
+  "pricing": null,
+  "metrics_collectors": ["baseline_git", "python_ast"],
+  "forked_from": null
+}
+```
 
 ---
 
@@ -236,6 +269,12 @@ The run log is an append-only file with one event per line. Each line is one JSO
 
 ```json schema=run-log/v1
 {"schema_version":"1","event":"experiment_note","experiment_id":"my-trial","arm":"guided","run_id":"run-01","task_id":"task_12","timestamp":"2026-12-24T12:15:00Z","note_kind":"limits_changed","message":"Raised max_task_tokens from 20000000 to 32000000 on resume.","details":{"max_task_tokens":{"old":20000000,"new":32000000}}}
+```
+
+In `run-log/v2` (written by `agenttrial` `v0.3.0+`), `task_started.limits` also records `request_timeout` (`number | null`) and `provider_retries` (`integer | null`). Mixed `v1` and `v2` lines in the same `run-log.jsonl` are supported natively (`v1` `task_started` events upcast in memory with `null` for both fields):
+
+```json schema=run-log/v2
+{"schema_version":"2","event":"task_started","experiment_id":"my-trial","arm":"guided","run_id":"run-01","task_id":"task_01","attempt":1,"timestamp":"2026-12-25T12:00:01Z","base_commit":"0000000000000000000000000000000000000000","runner_version":"0.3.0","runner_git_commit":"fedcba9876543210fedcba9876543210fedcba98","limits":{"max_iters":10,"max_task_tokens":20000000,"auto_smoke_retries":3,"step_cap":150,"request_timeout":240.0,"provider_retries":5}}
 ```
 
 ---

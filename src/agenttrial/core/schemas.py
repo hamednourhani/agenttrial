@@ -63,6 +63,10 @@ _DEFAULT_SCHEMAS_DIR = (
 )
 
 
+CURRENT_TREATMENT_SCHEMA_VERSION = "2"
+CURRENT_RUN_LOG_SCHEMA_VERSION = "2"
+
+
 class SchemaValidationError(ValueError):
     """Raised when a payload fails schema version lookup or Draft 2020-12 validation."""
 
@@ -72,6 +76,29 @@ class SchemaValidationError(ValueError):
         self.errors = errors
         joined = "; ".join(errors)
         super().__init__(f"{kind} (v{version or '?'}) schema validation failed: {joined}")
+
+
+class UnsupportedSchemaVersionError(SchemaValidationError):
+    """Raised when a payload declares a ``schema_version`` not supported by this runner."""
+
+    def __init__(
+        self,
+        kind: str,
+        version: str,
+        *,
+        latest_supported: str,
+        upgrade_required: bool,
+    ) -> None:
+        self.latest_supported = latest_supported
+        self.upgrade_required = upgrade_required
+        if upgrade_required:
+            detail = (
+                f"unsupported schema_version {version!r} for {kind}: newer than "
+                f"latest supported ({latest_supported!r}); upgrade agenttrial to continue"
+            )
+        else:
+            detail = f"unsupported schema_version {version!r} for {kind}"
+        super().__init__(kind, version, (detail,))
 
 
 def _parse_adapter_block(raw: dict[str, Any]) -> AdapterConfigBlock:
@@ -212,6 +239,7 @@ def _parse_treatment(data: dict[str, Any]) -> TreatmentSpec:
         metrics_collectors=tuple(data["metrics_collectors"]),
         forked_from=forked_from,
         base_url=data.get("base_url"),
+        description=data.get("description"),
     )
 
 
@@ -229,6 +257,8 @@ def _parse_run_log_event(data: dict[str, Any]) -> RunLogEvent:
     event = data["event"]
     if event == "task_started":
         limits = data["limits"]
+        req_timeout = limits.get("request_timeout")
+        prov_retries = limits.get("provider_retries")
         return TaskStartedEvent(
             schema_version=data["schema_version"],
             event="task_started",
@@ -247,6 +277,8 @@ def _parse_run_log_event(data: dict[str, Any]) -> RunLogEvent:
                 auto_smoke_retries=int(limits["auto_smoke_retries"]),
                 step_cap=int(limits["step_cap"]),
             ),
+            request_timeout=None if req_timeout is None else float(req_timeout),
+            provider_retries=None if prov_retries is None else int(prov_retries),
         )
     if event == "iteration_finished":
         diff = data["diff_stats"]
@@ -354,6 +386,29 @@ def _parse_run_log_event(data: dict[str, Any]) -> RunLogEvent:
     raise SchemaValidationError("run-log", data.get("schema_version"), (f"unknown event: {event}",))
 
 
+def _upcast_treatment_v1_to_v2(data: dict[str, Any]) -> dict[str, Any]:
+    upgraded = copy.deepcopy(data)
+    upgraded["schema_version"] = "2"
+    upgraded.setdefault("description", None)
+    return upgraded
+
+
+def _upcast_run_log_v1_to_v2(data: dict[str, Any]) -> dict[str, Any]:
+    upgraded = copy.deepcopy(data)
+    upgraded["schema_version"] = "2"
+    if upgraded.get("event") == "task_started":
+        limits = dict(upgraded["limits"])
+        limits.setdefault("request_timeout", None)
+        limits.setdefault("provider_retries", None)
+        upgraded["limits"] = limits
+    return upgraded
+
+
+DEFAULT_UPCASTERS: tuple[tuple[str, str, str, UpcasterFn], ...] = (
+    ("treatment", "1", "2", _upcast_treatment_v1_to_v2),
+    ("run-log", "1", "2", _upcast_run_log_v1_to_v2),
+)
+
 DEFAULT_PARSERS: dict[str, ParserFn] = {
     "suite": _parse_suite,
     "scenario": _parse_scenario_file,
@@ -380,6 +435,13 @@ class SchemaRegistry:
         self._parsers: dict[str, ParserFn] = dict(DEFAULT_PARSERS)
         if autoload:
             self._load_dir(schemas_dir or _DEFAULT_SCHEMAS_DIR)
+            for kind, from_ver, to_ver, fn in DEFAULT_UPCASTERS:
+                if (
+                    kind in self._schemas
+                    and from_ver in self._schemas[kind]
+                    and to_ver in self._schemas[kind]
+                ):
+                    self.register_upcaster(kind, from_ver, to_ver, fn)
 
     def _load_dir(self, schemas_dir: Path) -> None:
         if not schemas_dir.is_dir():
@@ -437,6 +499,23 @@ class SchemaRegistry:
         """Return the set of schema kinds that have a registered canonical parser."""
         return set(self._parsers.keys())
 
+    def latest_version(self, kind: str) -> str:
+        """Return the latest registered schema version string for ``kind``."""
+        latest = self._latest.get(kind)
+        if latest is None:
+            raise SchemaValidationError(kind, None, (f"unknown schema kind: {kind}",))
+        return latest
+
+    def check_experiment_treatments(self, experiment_dir: Path) -> None:
+        """Validate every existing ``treatments/*/treatment.json`` under ``experiment_dir``."""
+        treatments_dir = experiment_dir / "treatments"
+        if not treatments_dir.is_dir():
+            return
+        for arm_dir in sorted(p for p in treatments_dir.iterdir() if p.is_dir()):
+            treatment_file = arm_dir / "treatment.json"
+            if treatment_file.is_file():
+                self.load_file("treatment", treatment_file)
+
     def get_schema(self, kind: str, version: str | None = None) -> dict[str, Any]:
         """Return the JSON Schema dict for ``kind`` (defaulting to its latest version)."""
         versions = self._schemas.get(kind)
@@ -468,10 +547,17 @@ class SchemaRegistry:
             raise SchemaValidationError(kind, raw_version, (f"unknown schema kind: {kind}",))
         validator = validators.get(raw_version)
         if validator is None:
-            raise SchemaValidationError(
+            latest = self._latest[kind]
+            upgrade_required = (
+                raw_version.isdigit()
+                and latest.isdigit()
+                and int(raw_version) > int(latest)
+            )
+            raise UnsupportedSchemaVersionError(
                 kind,
                 raw_version,
-                (f"unsupported schema_version {raw_version!r} for {kind}",),
+                latest_supported=latest,
+                upgrade_required=upgrade_required,
             )
         errors = sorted(validator.iter_errors(data), key=lambda err: list(err.absolute_path))
         if errors:

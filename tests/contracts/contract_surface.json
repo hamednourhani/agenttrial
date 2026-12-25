@@ -710,6 +710,11 @@
         "name": "base_url",
         "type": "str | None",
         "has_default": true
+      },
+      {
+        "name": "description",
+        "type": "str | None",
+        "has_default": true
       }
     ]
   },
