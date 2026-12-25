@@ -64,8 +64,9 @@ To start, open this repository (or copy both folders from `.claude/skills/` into
 
 Point `--suite` at any local Suite Pack (for example a clone of [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites)). `--api-key-env` is required whenever `--base-url` is given, so the wrong provider key is never sent to a third-party host.
 
+**1. Run the control arm (creates the experiment):** Passing `--suite` starts a new experiment, freezes a snapshot of the suite, and runs the baseline (`unguided`) arm against the model specified by `--base-url`, `--api-key-env`, and `--model`.
+
 ```bash
-# Control arm (creates the frozen snapshot)
 agenttrial run \
   --suite path/to/your-suite \
   --arm unguided \
@@ -74,8 +75,11 @@ agenttrial run \
   --api-key-env MY_PROVIDER_API_KEY \
   --model your-model-name \
   --experiment-id my-trial
+```
 
-# Treatment arm with ordered --context inputs (reuses the frozen snapshot)
+**2. Add a treatment arm (reuses the frozen snapshot):** Omitting `--suite` extends the same `--experiment-id` against the frozen snapshot. Pass one or more `--context` files or folders in order so only the treatment changes.
+
+```bash
 agenttrial run \
   --experiment-id my-trial \
   --arm guided \
@@ -85,12 +89,17 @@ agenttrial run \
   --model your-model-name \
   --context ./AGENTS.md \
   --context ./docs/rules/
+```
 
-# Print the per-arm, per-task summary and write REPORT.md
+**3. Generate the report:** Prints the per-arm, per-task summary (tokens, cost, passes, regressions) in the terminal and writes `REPORT.md`.
+
+```bash
 agenttrial report my-trial
 ```
 
 Experiments are stored under `--runs-root`, then `$AGENTTRIAL_RUNS_ROOT`, and by default in `./agenttrial_runs/<experiment_id>/`.
+
+For full usage details, see the [CLI reference (all commands, flags, limits, and exit codes)](docs/reference/cli.md) and the [running experiments guide (resuming, replicates, and forking)](docs/guides/experiments.md).
 
 ## Commands
 
