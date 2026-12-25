@@ -78,7 +78,7 @@ The shapes below show what each command prints with `--json`. Compact `--json` o
 
 - **`--suite` present -> CREATE mode:** fails with exit `5` if `--experiment-id` already exists. Atomically writes `snapshot/` with `provenance.json` last.
 - **`--suite` absent -> RESUME / EXTEND / FORK mode:** requires `--experiment-id` (exit `4` if missing or snapshot incomplete).
-  - Existing `(arm, run_id)`: loads frozen treatment identity directly from `treatments/<arm>/treatment.json` (**never re-reads live `--context` files**). Supplying **any treatment flag** on resume is **rejected outright with exit `2`** (`E_TREATMENT_FROZEN`: "treatment is frozen; omit these flags"). Only limit flags, `--tasks`, and `--api-key-env` are accepted.
+  - Existing `(arm, run_id)`: loads frozen treatment identity directly from `treatments/<arm>/treatment.json` (**never re-reads live `--context` files**). Supplying **any treatment flag** on resume is **rejected outright with exit `2`** (`E_TREATMENT_FROZEN`: "treatment is frozen; omit these flags"). Optional flags accepted on resume are the operational limits (`--max-iters`, `--max-task-tokens`, `--max-response-tokens`, `--auto-smoke-retries`, `--step-cap`, `--request-timeout`, `--provider-retries`), `--tasks`, and `--api-key-env`.
   - `--fork-from`: clones source arm's workspace at a passed task commit (preserving git history; source lock must be free) and writes `treatments/<new_arm>/treatment.json`.
 
 ### Key Flags

@@ -69,6 +69,8 @@ agenttrial run \
   --max-task-tokens 16000000
 ```
 
+Optional flags accepted on resume (also usable at start): `--max-iters`, `--max-task-tokens`, `--max-response-tokens` (records a `limits_changed` note when changed), `--auto-smoke-retries`, `--step-cap`, `--request-timeout`, `--provider-retries`, `--tasks`, and `--api-key-env`.
+
 On resume, the following happens automatically:
 - Already-passed tasks (`01..11`) are skipped.
 - Live external `--context` files are **never** re-read.
