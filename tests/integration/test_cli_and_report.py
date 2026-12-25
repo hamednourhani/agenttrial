@@ -1028,3 +1028,138 @@ def test_status_partial_run_json_error_shape_and_report_enhancements(
     assert "**Initial limits:**" in md
     assert "req-model (served: srv-model)" in md
     assert "`task_02..task_03` | `pending (2)`" in md
+
+
+def test_cli_resume_with_max_response_tokens_override(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from agenttrial.adapters import StubAgent
+    from agenttrial.contracts import AgentRequest, AgentResult
+    from agenttrial.core import ExperimentNoteEvent, SchemaRegistry
+
+    runs_root = tmp_path / "runs"
+    exp_id = "resp-cap-resume"
+
+    # Initial run executes task_01 only with default max_response_tokens=8192.
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--suite",
+                str(EXAMPLE_DIR),
+                "--arm",
+                "baseline",
+                "--agent",
+                "stub",
+                "--stub-script",
+                str(STUB_SCRIPT),
+                "--tasks",
+                "task_01..task_01",
+                "--experiment-id",
+                exp_id,
+                "--json",
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    # Invalid --max-response-tokens < 1 exits 2 / E_BAD_USAGE.
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "baseline",
+                "--max-response-tokens",
+                "0",
+                "--json",
+            ]
+        )
+        == 2
+    )
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "E_BAD_USAGE"
+
+    # Spy on StubAgent.run_turn to confirm the resumed turn receives 16384.
+    seen_caps: list[int] = []
+    orig_run_turn = StubAgent.run_turn
+
+    def _spy_run_turn(self: StubAgent, request: AgentRequest) -> AgentResult:
+        seen_caps.append(request.max_response_tokens)
+        return orig_run_turn(self, request)
+
+    monkeypatch.setattr(StubAgent, "run_turn", _spy_run_turn)
+
+    # Resume with --max-response-tokens 16384 succeeds and records limits_changed.
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "baseline",
+                "--max-response-tokens",
+                "16384",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    res_out = json.loads(capsys.readouterr().out)
+    assert res_out["ok"] is True
+    assert res_out["tasks_passed"] == 2
+    assert seen_caps == [16384]
+
+    # Run log validates strictly against run-log/v1 and contains limits_changed note.
+    schemas = SchemaRegistry()
+    raw_lines = (runs_root / exp_id / "run-log.jsonl").read_text(encoding="utf-8").splitlines()
+    events = [schemas.load("run-log", json.loads(line)) for line in raw_lines if line.strip()]
+    notes = [
+        e
+        for e in events
+        if isinstance(e, ExperimentNoteEvent) and e.note_kind == "limits_changed"
+    ]
+    assert len(notes) == 1
+    assert notes[0].task_id == "task_02"
+    assert notes[0].details == {"max_response_tokens": {"old": 8192, "new": 16384}}
+
+    # Report surfaces the limits_changed note.
+    assert main(["report", exp_id, "--runs-root", str(runs_root), "--json"]) == 0
+    report_json = json.loads(capsys.readouterr().out)
+    assert any(
+        n["note_kind"] == "limits_changed" and "max_response_tokens" in n["message"]
+        for n in report_json["notes"]
+    )
+    report_md = (runs_root / exp_id / "REPORT.md").read_text(encoding="utf-8")
+    assert "max_response_tokens" in report_md
+
+    # Frozen treatment flag (--temperature) is still rejected with E_TREATMENT_FROZEN.
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "baseline",
+                "--temperature",
+                "0.5",
+                "--json",
+            ]
+        )
+        == 2
+    )
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "E_TREATMENT_FROZEN"

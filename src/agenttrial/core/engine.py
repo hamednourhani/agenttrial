@@ -47,6 +47,7 @@ from agenttrial.core.logging_setup import (
 )
 from agenttrial.core.models import (
     AdapterConfigBlock,
+    ExperimentNoteEvent,
     RunLogEvent,
     SuiteSpec,
     TaskFinishedEvent,
@@ -133,6 +134,7 @@ class RunConfig:
         auto_smoke_retries=3,
         step_cap=60,
     )
+    max_response_tokens_override: int | None = None
     suite_dir: Path | None = None
     require_clean: bool = False
     tasks_spec: str | None = None
@@ -695,6 +697,13 @@ class ExperimentEngine:
                 shutil.rmtree(created_experiment_dir, ignore_errors=True)
             raise
 
+        if (
+            config.max_response_tokens_override is not None
+            and config.max_response_tokens_override < 1
+        ):
+            msg = "max_response_tokens must be >= 1"
+            raise ValueError(msg)
+
         workspace_path = experiment_dir / ".workspaces" / config.arm / config.run_id
         scrubber = PathScrubber(
             workspace_root=workspace_path,
@@ -778,10 +787,17 @@ class ExperimentEngine:
             )
             context_blocks = load_snapshotted_context_blocks(experiment_dir, treatment)
 
+            effective_max_response_tokens = (
+                config.max_response_tokens_override
+                if config.max_response_tokens_override is not None
+                else treatment.max_response_tokens
+            )
+
             passed_tasks: set[str] = set()
             if treatment.forked_from is not None:
                 passed_tasks.update(treatment.forked_from.inherited_task_ids)
             last_started_by_task: dict[str, TaskStartedEvent] = {}
+            prev_max_response_tokens = treatment.max_response_tokens
             for event in existing_events:
                 if event.arm != config.arm or event.run_id != config.run_id:
                     continue
@@ -789,6 +805,15 @@ class ExperimentEngine:
                     last_started_by_task[event.task_id] = event
                 elif isinstance(event, TaskFinishedEvent) and event.passed:
                     passed_tasks.add(event.task_id)
+                elif (
+                    isinstance(event, ExperimentNoteEvent)
+                    and event.note_kind == "limits_changed"
+                    and isinstance(event.details.get("max_response_tokens"), dict)
+                ):
+                    new_cap = event.details["max_response_tokens"].get("new")
+                    if isinstance(new_cap, int) and not isinstance(new_cap, bool):
+                        prev_max_response_tokens = new_cap
+            response_cap_note_emitted = False
 
             served_model_warned = False
             tasks_passed_count = len(passed_tasks)
@@ -821,6 +846,15 @@ class ExperimentEngine:
                         details={"attempt": attempt, "base_commit": base_commit},
                     )
                     diffs = _limits_diff(prior_start.limits, config.limits)
+                    if (
+                        not response_cap_note_emitted
+                        and effective_max_response_tokens != prev_max_response_tokens
+                    ):
+                        diffs["max_response_tokens"] = {
+                            "old": prev_max_response_tokens,
+                            "new": effective_max_response_tokens,
+                        }
+                        response_cap_note_emitted = True
                     if diffs:
                         limits_msg = f"Limits changed on resume for {task_id}: {diffs}"
                         logger.info("%s", limits_msg)
@@ -857,6 +891,27 @@ class ExperimentEngine:
                 else:
                     attempt = 1
                     base_commit = workspace.current_commit(workspace_path)
+                    if (
+                        not response_cap_note_emitted
+                        and effective_max_response_tokens != prev_max_response_tokens
+                    ):
+                        cap_diff = {
+                            "max_response_tokens": {
+                                "old": prev_max_response_tokens,
+                                "new": effective_max_response_tokens,
+                            }
+                        }
+                        limits_msg = f"Limits changed on resume for {task_id}: {cap_diff}"
+                        logger.info("%s", limits_msg)
+                        self._emit_note(
+                            event_logger,
+                            config,
+                            note_kind="limits_changed",
+                            task_id=task_id,
+                            message=limits_msg,
+                            details=cap_diff,
+                        )
+                        response_cap_note_emitted = True
 
                 set_log_context(task_id=task_id, attempt=attempt, iteration=None)
                 event_logger.append(
@@ -918,7 +973,7 @@ class ExperimentEngine:
                         prompt=next_prompt,
                         standing_brief=standing_brief,
                         context_blocks=context_blocks,
-                        max_response_tokens=treatment.max_response_tokens,
+                        max_response_tokens=effective_max_response_tokens,
                         remaining_tokens=remaining,
                         step_cap=config.limits.step_cap,
                         session_mode=treatment.session_mode,

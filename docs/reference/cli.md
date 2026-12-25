@@ -93,15 +93,15 @@ Treatment flags describe the setup being tested (agent, model, context). They ar
   - `--api-key-env <ENV_VAR>` (**required whenever `--base-url` is given**, no default; env var name stored in `treatment.json` so resume can reuse it)
   - `--model <model>` (required iff `--agent direct_api`; `null` for `stub`)
   - `--temperature <float>` (default `0.0`; pass `none` to omit for models rejecting temperature)
-  - `--max-response-tokens <int>` (default `8192`)
   - `--context <path>` (repeatable; skips dot-dirs and logs them in `context_skipped`, sorted relative paths inside folders, rejects binary/non-UTF-8 with exit `2`)
   - `--metrics <list>` (comma-separated override; `baseline_git` always runs)
   - `--price-input-uncached`, `--price-input-cached`, `--price-output` (optional USD/1M overrides)
 - Logging flags (all output goes to `stderr`; see [observability.md](observability.md)):
   - `-v / --verbose` (DEBUG on console), `-q / --quiet` (warnings/errors only), `--log-level <level>`, `--log-http` (opt-in redacted HTTP body log in `.logs/`)
-- Operational limit flags (logged on `task_started.limits`, changeable on resume):
+- Operational limit flags (logged on `task_started.limits` or `experiment_note(limits_changed)`, changeable on resume):
   - `--max-iters <int>` (default `5`; pass `--max-iters 10` explicitly when matching 10-iteration baselines)
   - `--max-task-tokens <int>` (default `8000000`)
+  - `--max-response-tokens <int>` (default `8192`; initial default stored on `treatment.json`, overrides on resume emit a `limits_changed` note)
   - `--auto-smoke-retries <int>` (default `3`; `0` skips smoke check entirely)
   - `--step-cap <int>` (default `60` model responses + their tool calls per turn)
 

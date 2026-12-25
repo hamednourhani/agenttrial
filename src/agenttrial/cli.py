@@ -285,7 +285,6 @@ def _has_treatment_flags(args: argparse.Namespace) -> bool:
             args.base_url is not None,
             args.model is not None,
             args.temperature is not None,
-            args.max_response_tokens is not None,
             bool(args.context),
             args.metrics is not None,
             args.price_input_uncached is not None,
@@ -735,6 +734,14 @@ def _cmd_run(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
     except ValueError as exc:
         return _emit_error(2, "E_BAD_USAGE", str(exc), as_json=as_json)
 
+    if args.max_response_tokens is not None and int(args.max_response_tokens) < 1:
+        return _emit_error(
+            2,
+            "E_BAD_USAGE",
+            "--max-response-tokens must be >= 1.",
+            as_json=as_json,
+        )
+
     runs_root = _resolve_runs_root(args.runs_root)
     rr_flag = _runs_root_flag(args.runs_root)
     experiment_dir = runs_root / experiment_id
@@ -826,6 +833,9 @@ def _cmd_run(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
         arm=arm,
         run_id=run_id,
         limits=limits,
+        max_response_tokens_override=(
+            int(args.max_response_tokens) if args.max_response_tokens is not None else None
+        ),
         suite_dir=Path(args.suite) if is_create else None,
         require_clean=bool(args.require_clean),
         tasks_spec=args.tasks,
