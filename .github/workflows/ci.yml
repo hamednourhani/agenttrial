@@ -27,3 +27,6 @@ jobs:
 
       - name: Run scripts/check.sh
         run: ./scripts/check.sh
+
+      - name: Run dependency vulnerability audit (pip-audit)
+        run: uv run --with pip-audit pip-audit --skip-editable
