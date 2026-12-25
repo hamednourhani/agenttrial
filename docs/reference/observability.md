@@ -12,7 +12,7 @@ Output goes to four separate channels, each with a different audience. The decis
 
 | Channel | Audience | Contents | Stability |
 | --- | --- | --- | --- |
-| `run-log.jsonl` | Analysts, `report`, agents | Typed facts affecting result interpretation | Contract (`run-log/v1`) |
+| `run-log.jsonl` | Analysts, `report`, agents | Typed facts affecting result interpretation | Contract (`run-log/v1, v2`) |
 | **Console (`stderr`)** | Operator watching now | Live progress, warnings, errors, 30s heartbeat | Human text |
 | **Operator log (`.logs/<arm>/<run_id>.log`)** | Debugging later | Always-DEBUG diagnostics (gitignored, deletable) | Diagnostic only |
 | **Run state (`.locks/<arm>/<run_id>.state.json`)** | `agenttrial status` | Current stage/PID/heartbeat (no paths) | Internal |

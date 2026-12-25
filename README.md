@@ -142,10 +142,12 @@ agenttrial run \
   --tasks task_01..task_03 \
   --runs-root ./runs
 
-# 2. Supply USD-per-1M-token pricing if your (host, model) is not in pricing.json
+# 2. Label an arm and supply USD-per-1M-token pricing if not in pricing.json
+#    (each arm can also target its own OpenAI-compatible --base-url and --api-key-env)
 agenttrial run \
   --experiment-id b2b-retail-demo \
   --arm guided \
+  --arm-description "Guided arm with custom pricing" \
   --agent direct_api \
   --base-url https://api.deepseek.com/v1 \
   --api-key-env DEEPSEEK_API_KEY \
@@ -190,24 +192,25 @@ Logs go to `stderr`. Results and deterministic `--json` output go to `stdout`. E
 
 ## Learn More
 
-Start with the [documentation index](docs/README.md). Direct links:
+Ordered from day-to-day usage at the top to advanced internals below. Full index: [docs/README.md](docs/README.md).
 
-**Use it**
-- [Run experiments, resume stalls, fork arms](docs/guides/experiments.md)
-- [Write a Suite Pack](docs/guides/suite-authoring.md)
-- [Terms used throughout (arm, run, iteration, attempt, regression)](docs/GLOSSARY.md)
+**Get started & run experiments**
+- [Run experiments guide](docs/guides/experiments.md) (`--arm-description`, multi-provider arms, resuming stalls, replicates, `--fork-from`)
+- [CLI reference](docs/reference/cli.md) (every flag, default, `--json` shape, and exit code)
+- Published examples: [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites) and [agenttrial-runs](https://github.com/hamednourhani/agenttrial-runs)
+- [Glossary](docs/GLOSSARY.md) (arm, run, snapshot, iteration, attempt, regression)
+
+**Author suites & monitor runs**
+- [Suite authoring guide](docs/guides/suite-authoring.md) (how to design and validate your own Suite Pack)
 - Playbooks for AI assistants: [using agenttrial](docs/agents/using-agenttrial.md), [authoring suites](docs/agents/authoring-suites.md), [analyzing runs](docs/agents/analyzing-runs.md)
+- [Observability reference](docs/reference/observability.md) (logging channels, console output, and `status` states)
 
-**Look things up**
-- [CLI flags, `--json` shapes, and exit codes](docs/reference/cli.md)
-- [Logging, console output, and `status` states](docs/reference/observability.md)
-- [JSON Schemas, examples, and path-privacy rules](docs/reference/schemas.md)
-- [Adapters](docs/adapters/direct-api.md): [local_git](docs/adapters/local-git.md), [python_callable](docs/adapters/python-callable-smoke.md), [python_subprocess](docs/adapters/python-subprocess-gate.md), [metrics](docs/adapters/metrics-collectors.md)
-
-**Understand the design**
-- [Architecture: pipeline, lifecycle, threat model, repo layout](docs/architecture.md)
-- [Design decisions (ADRs)](docs/adr/README.md)
-- [Roadmap and non-goals](docs/roadmap.md)
+**Schemas, adapters & architecture (advanced)**
+- [Schemas & path privacy](docs/reference/schemas.md) (`v1`/`v2` schemas, in-memory upcaster, `PathScrubber`)
+- [Contracts & adapter registry](docs/reference/contracts.md) (Protocols, typed request/result dataclasses)
+- Adapters: [direct_api](docs/adapters/direct-api.md), [local_git](docs/adapters/local-git.md), [python_callable](docs/adapters/python-callable-smoke.md), [python_subprocess](docs/adapters/python-subprocess-gate.md), [metrics](docs/adapters/metrics-collectors.md)
+- [Architecture](docs/architecture.md) (pipeline, lifecycle, threat model, repo layout)
+- [Design decisions (ADRs)](docs/adr/README.md) and [roadmap](docs/roadmap.md)
 
 ## Contributing
 
