@@ -15,6 +15,12 @@ from urllib.parse import urlparse
 
 import httpx
 
+from agenttrial.contracts.defaults import (
+    DEFAULT_PROVIDER_RETRIES as MAX_RETRIES,
+)
+from agenttrial.contracts.defaults import (
+    DEFAULT_REQUEST_TIMEOUT_SECONDS as DEFAULT_TIMEOUT_SECONDS,
+)
 from agenttrial.contracts.types import (
     AgentRequest,
     AgentResult,
@@ -27,8 +33,6 @@ from agenttrial.contracts.types import (
 
 PROMPT_TEMPLATE_VERSION = "direct_api/v1"
 TOOL_SET_VERSION = "direct_api_tools/v1"
-DEFAULT_TIMEOUT_SECONDS = 240.0
-MAX_RETRIES = 5
 
 READ_DEFAULT_LINES = 250
 READ_MAX_BYTES = 32_768

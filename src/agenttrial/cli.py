@@ -39,6 +39,15 @@ from agenttrial.adapters import (
     lookup_pricing,
     normalize_base_url,
 )
+from agenttrial.contracts.defaults import (
+    DEFAULT_AUTO_SMOKE_RETRIES,
+    DEFAULT_MAX_ITERS,
+    DEFAULT_MAX_RESPONSE_TOKENS,
+    DEFAULT_MAX_TASK_TOKENS,
+    DEFAULT_PROVIDER_RETRIES,
+    DEFAULT_REQUEST_TIMEOUT_SECONDS,
+    DEFAULT_STEP_CAP,
+)
 from agenttrial.contracts.types import PricingSnapshot, TaskLimits, TreatmentSpec
 from agenttrial.core import (
     AdapterConfigError,
@@ -168,8 +177,8 @@ def _build_default_registry(
     *,
     stub_script_path: Path | None = None,
     base_url: str = _DEFAULT_BASE_URL,
-    request_timeout: float = 240.0,
-    provider_retries: int = 5,
+    request_timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
+    provider_retries: int = DEFAULT_PROVIDER_RETRIES,
 ) -> AdapterRegistry:
     registry = AdapterRegistry()
     registry.register_workspace("local_git", LocalGitWorkspace)
@@ -276,12 +285,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("-q", "--quiet", action="store_true")
     p_run.add_argument("--log-level")
     p_run.add_argument("--log-http", action="store_true")
-    p_run.add_argument("--max-iters", type=int, default=10)
-    p_run.add_argument("--max-task-tokens", type=int, default=20_000_000)
-    p_run.add_argument("--auto-smoke-retries", type=int, default=3)
-    p_run.add_argument("--step-cap", type=int, default=150)
-    p_run.add_argument("--request-timeout", type=float, default=240.0)
-    p_run.add_argument("--provider-retries", type=int, default=5)
+    p_run.add_argument("--max-iters", type=int, default=DEFAULT_MAX_ITERS)
+    p_run.add_argument("--max-task-tokens", type=int, default=DEFAULT_MAX_TASK_TOKENS)
+    p_run.add_argument("--auto-smoke-retries", type=int, default=DEFAULT_AUTO_SMOKE_RETRIES)
+    p_run.add_argument("--step-cap", type=int, default=DEFAULT_STEP_CAP)
+    p_run.add_argument("--request-timeout", type=float, default=DEFAULT_REQUEST_TIMEOUT_SECONDS)
+    p_run.add_argument("--provider-retries", type=int, default=DEFAULT_PROVIDER_RETRIES)
     p_run.add_argument("--json", action="store_true", dest="as_json")
 
     return parser
@@ -628,7 +637,7 @@ def _build_treatment_input_from_args(
     else:
         temperature = float(args.temperature)
 
-    max_response_tokens = int(args.max_response_tokens or 16384)
+    max_response_tokens = int(args.max_response_tokens or DEFAULT_MAX_RESPONSE_TOKENS)
     context_paths = tuple(Path(p) for p in (args.context or []))
     metrics_collectors = (
         tuple(m.strip() for m in str(args.metrics).split(",") if m.strip())
