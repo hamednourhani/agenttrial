@@ -6,6 +6,8 @@ Find out, with evidence, whether a change to your AI coding setup (a context fil
 
 Most coding benchmarks are one prompt, pass or fail. `agenttrial` is different: it measures how a setup holds up as code accumulates, and every run can be reproduced from a frozen snapshot of the suite.
 
+> **Background & motivation:** `agenttrial` grew out of a codebase-decay experiment described in [The game didn't change, new players joined](https://hamednourhani.de/daily/2026/12/20-the-game-didnt-change-new-players-joined/) (the thesis) and [Building the testbed for codebase decay](https://hamednourhani.de/daily/2026/12/23-building-the-testbed-for-codebase-decay/) (the original harness design). Those posts explain the reasoning behind blind sequential tasks, isolated runs, and black-box gating - while `agenttrial` generalizes that design beyond codebase decay so you can test any AI coding question or domain with your own suites.
+
 ```mermaid
 flowchart LR
     S["Suite Snapshot<br/>(frozen once)"] --> W["Isolated Workspace<br/>(local_git)"]
