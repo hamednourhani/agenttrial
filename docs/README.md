@@ -41,5 +41,3 @@ These pages are also printed by `agenttrial guide using`, `agenttrial guide suit
 ## For contributors
 
 - [AGENTS.md](../AGENTS.md): toolchain, rules, and the definition of done.
-- [Phase 1 plan](phases/phase1-plan.md): the build order, step by step.
-- [Step 9: the skills](phases/step-9-suite-design-skill.md): the specification behind the two skills.

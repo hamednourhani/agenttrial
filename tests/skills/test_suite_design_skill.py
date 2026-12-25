@@ -1,4 +1,4 @@
-"""Automated verification tests for the vendor-agnostic suite-design skill (Step 9)."""
+"""Automated verification tests for the vendor-agnostic suite-design skill."""
 
 from __future__ import annotations
 

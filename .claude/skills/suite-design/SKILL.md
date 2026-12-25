@@ -119,4 +119,4 @@ Re-verify whenever a schema, CLI flag, exit code, adapter, or the example suite 
 9. **Run** `tests/skills/` and all end-of-iteration checks in [AGENTS.md](../../../AGENTS.md#enforcement--definition-of-done).
 10. **Update the verification line below.**
 
-**Verification status:** rewritten on `2026-12-25` after a live trial (a one-task fact-versus-no-fact experiment, run end to end with a real provider) against `agenttrial` Phase 1 (`main` after PR #14). Mechanical checks are in `tests/skills/`. A second, unrelated-domain walkthrough must be recorded in the PR (Step 9 spec, section 8).
+**Verification status:** rewritten on `2026-12-25` after a live trial (a one-task fact-versus-no-fact experiment, run end to end with a real provider) against `agenttrial` Phase 1 (`main` after PR #14). Mechanical checks are in `tests/skills/`. A second, unrelated-domain walkthrough must be recorded in the PR.

@@ -21,15 +21,13 @@ flowchart LR
 
 ## Phase 1 - Core Runner, Contract Tests & Full Metrics *(Current Target)*
 
-Detailed step-by-step plan: [phases/phase1-plan.md](phases/phase1-plan.md).
-
 Phase 1 includes:
 - Pure core engine, 5 JSON Schemas (`suite`, `scenario`, `provenance`, `treatment`, `run-log`), SchemaRegistry + in-memory upcaster.
 - 5 `Protocol` contracts + explicit in-process `AdapterRegistry`.
 - 6 concrete adapters (`local_git`, `direct_api`, `python_callable`, `python_subprocess`, `baseline_git`, `python_ast`) + built-in `stub` agent.
 - Snapshot-first execution, N arms x K runs, resume with changed limits, `--fork-from`, `--tasks`, repeatable `--context`, `PathScrubber`, `flock` locking.
 - 8 CLI commands (`validate`, `inspect`, `adapters`, `schemas`, `guide`, `run`, `status`, `report`) with deterministic `--json`, exit codes `0-7`, terminal report summary, and atomic `REPORT.md`.
-- Two vendor-agnostic skills (verified in Step 9): `suite-design` (`.claude/skills/suite-design/`) to design an experiment and write and validate a Suite Pack, and `run-experiment` (`.claude/skills/run-experiment/`) to run, monitor, resume, report, and analyse it.
+- Two vendor-agnostic skills: `suite-design` (`.claude/skills/suite-design/`) to design an experiment and write and validate a Suite Pack, and `run-experiment` (`.claude/skills/run-experiment/`) to run, monitor, resume, report, and analyse it.
 
 ---
 
@@ -40,7 +38,7 @@ Do not build any of the following during Phase 1:
 - **Cohesive Agent Bundles / Profiles:** Group an `Agent` adapter with its native telemetry parser and optional richer metric collector(s) (e.g., `claude`, `codex` bundles) while keeping universal core telemetry and per-component overrides.
 - **Additional language & gate adapters:** `shell_command` smoke check, `http_blackbox` / `cli_subprocess` gates, `ts_ast` / `go_ast` metrics.
 - **Remote git `SuiteResolver`:** Optional `git+https://...@sha#subdir=...` resolver caching fetched suites locally.
-- **Vendor-specific skill packaging and richer skills:** The vendor-agnostic `suite-design` and `run-experiment` playbooks ship in Phase 1 (Step 9). Phase 2 may add vendor wrappers and an installer command if real usage shows demand.
+- **Vendor-specific skill packaging and richer skills:** The vendor-agnostic `suite-design` and `run-experiment` playbooks ship in Phase 1. Phase 2 may add vendor wrappers and an installer command if real usage shows demand.
 - **Single-page user docs & installable release.**
 
 ---

@@ -210,7 +210,6 @@ agenttrial/
     ├── GLOSSARY.md
     ├── architecture.md         # This file
     ├── roadmap.md              # Deferred Phase 2+ items only
-    ├── phases/                 # phase1-plan.md (Steps 1-9) + step-9-suite-design-skill.md skills build spec
     ├── agents/                 # User/agent playbooks (using, authoring-suites, analyzing-runs)
     ├── reference/              # contracts.md, schemas.md, cli.md, observability.md
     ├── guides/                 # suite-authoring.md, experiments.md

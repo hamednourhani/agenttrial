@@ -22,6 +22,5 @@
 ## Architecture & Contributors
 - [AGENTS.md](AGENTS.md) - Contributor rules, enforcement, doc routing table
 - [docs/architecture.md](docs/architecture.md) - Pipeline, lifecycle, threat model, repo layout
-- [docs/phases/phase1-plan.md](docs/phases/phase1-plan.md) - Ordered Phase 1 implementation plan (Steps 1-9)
 - [docs/roadmap.md](docs/roadmap.md) - Deferred Phase 2+ items and non-goals
 - [docs/adr/README.md](docs/adr/README.md) - Architecture Decision Records (ADR-0001 to ADR-0006)

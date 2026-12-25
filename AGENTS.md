@@ -22,7 +22,7 @@ Python `>= 3.11`, managed with `uv`: `uv sync` · `scripts/check.sh` (single DoD
 
 ## Working Agreement
 
-- Work **one** `docs/phases/phase1-plan.md` step per PR; cover every implemented component with unit/contract/integration tests in the same PR before moving on, and run `scripts/check.sh` on GitHub Actions CI once Phase 1 is wired.
+- Keep PRs small and focused; cover every implemented component with unit/contract/integration tests in the same PR, and keep `scripts/check.sh` passing on GitHub Actions CI.
 - **Stop and ask** before expanding Phase 1 scope (adapters: `local_git`, `direct_api`, `python_callable`, `python_subprocess`, `baseline_git`, `python_ast`, `stub`; CLI: `validate`, `inspect`, `adapters`, `schemas`, `run`, `status`, `report`, `guide`; skills: `suite-design` and `run-experiment` in `.claude/skills/`, plain Markdown, no CLI command or dependency).
 - When a check fails, fix the code. Editing checks/snapshots or adding `noqa`, `type: ignore`, `skip`, or `xfail` requires PR justification (and an ADR for snapshot files).
 - **Precedence on conflict:** accepted ADR -> `docs/reference/` -> `docs/adapters/` -> `docs/guides/`.
@@ -46,6 +46,6 @@ Run **`scripts/check.sh`** (must exit `0`; docs-only PRs run doc/hygiene checks)
 | Changing logging, console output, `.logs/`, or `status` states | [docs/reference/observability.md](docs/reference/observability.md) |
 | Implementing or changing a Phase 1 adapter | `docs/adapters/<name>.md` |
 | Changing loop, resume, fork, locking, threat model, or layout | [docs/architecture.md](docs/architecture.md) |
-| Checking terminology or next Phase 1 step | [docs/GLOSSARY.md](docs/GLOSSARY.md) · [docs/phases/phase1-plan.md](docs/phases/phase1-plan.md) |
-| Verifying or changing the `suite-design` or `run-experiment` skills (`.claude/skills/`) | [docs/phases/step-9-suite-design-skill.md](docs/phases/step-9-suite-design-skill.md) |
+| Checking terminology | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
+| Verifying or changing the `suite-design` or `run-experiment` skills (`.claude/skills/`) | [.claude/skills/suite-design/SKILL.md](.claude/skills/suite-design/SKILL.md) · [.claude/skills/run-experiment/SKILL.md](.claude/skills/run-experiment/SKILL.md) |
 | Changing a `Protocol`, schema major version, or principle | [docs/adr/README.md](docs/adr/README.md) (append-only ADR first) |

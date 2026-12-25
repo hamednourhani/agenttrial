@@ -126,7 +126,7 @@ Start with the [documentation index](docs/README.md). Direct links:
 
 ## Contributing
 
-Working on `agenttrial` itself? Read [AGENTS.md](AGENTS.md) first. It covers the toolchain, the rules, and the checks every change must pass (`scripts/check.sh`). The Phase 1 build order is in [docs/phases/phase1-plan.md](docs/phases/phase1-plan.md).
+Working on `agenttrial` itself? Read [AGENTS.md](AGENTS.md) first. It covers the toolchain, the rules, and the checks every change must pass (`scripts/check.sh`).
 
 ## License
 

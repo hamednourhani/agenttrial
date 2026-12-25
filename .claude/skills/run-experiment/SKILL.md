@@ -102,7 +102,7 @@ Re-verify whenever a flag, exit code, `status` or `report` shape, log behaviour,
 5. **Re-check sections 10 to 13** of `../suite-design/templates/EXPERIMENT.md`; keep both skills aligned.
 6. **Replace heuristics with measurements** where real runs exist, without naming private experiments.
 7. **Run** `tests/skills/` and all end-of-iteration checks in [AGENTS.md](../../../AGENTS.md#enforcement--definition-of-done).
-8. **Run the acceptance walkthrough** ([Step 9 spec](../../../docs/phases/step-9-suite-design-skill.md#8-acceptance-manual-recorded-in-the-pr)) and record it in the PR.
+8. **Run an end-to-end walkthrough** on an unrelated domain and record it in the PR.
 9. **Update the verification line below.**
 
-**Verification status:** rewritten on `2026-12-25` after a live trial (a one-task fact-versus-no-fact experiment with two run types, six valid runs plus two invalid ones, against a real provider) on `agenttrial` Phase 1 (`main` after PR #14). Mechanical checks are in `tests/skills/`. A second, unrelated-domain walkthrough must be recorded in the PR (Step 9 spec, section 8).
+**Verification status:** rewritten on `2026-12-25` after a live trial (a one-task fact-versus-no-fact experiment with two run types, six valid runs plus two invalid ones, against a real provider) on `agenttrial` Phase 1 (`main` after PR #14). Mechanical checks are in `tests/skills/`. A second, unrelated-domain walkthrough must be recorded in the PR.
