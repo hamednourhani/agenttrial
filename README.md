@@ -12,7 +12,7 @@
 - **Fair comparisons:** Every setup (**arm**) gets the exact same frozen snapshot of tasks and hidden black-box checks.
 - **Blind, isolated execution:** Each task runs in its own git workspace; future tasks and test files are never visible to the agent.
 - **Honest accounting:** Every pass, regression, stall, retry, token count, and dollar cost is appended to `run-log.jsonl` and summarized in a deterministic `REPORT.md` - the tool reports facts and leaves the verdict to you.
-- **Built for real runs:** Resume stalled or interrupted runs with raised limits, fork an arm from any passed task, and keep local paths and secrets out of saved outputs.
+- **Built for real runs:** Resume stalled or interrupted runs with adjusted limits, fork an arm from any passed task, and keep local paths and secrets out of saved outputs.
 
 > **Background & motivation:** `agenttrial` grew out of a codebase-decay experiment described in [The game didn't change, new players joined](https://hamednourhani.de/daily/2026/12/20-the-game-didnt-change-new-players-joined/) (the thesis) and [Building the testbed for codebase decay](https://hamednourhani.de/daily/2026/12/23-building-the-testbed-for-codebase-decay/) (the original harness design). Those posts explain the reasoning behind blind sequential tasks, isolated runs, and black-box gating - while `agenttrial` generalizes that design beyond codebase decay so you can test any AI coding question or domain with your own suites.
 
@@ -26,7 +26,7 @@ flowchart LR
     M --> L["run-log.jsonl & REPORT.md"]
 ```
 
-## Getting Started
+## Install
 
 You need Python 3.11 or newer. Install `agenttrial` from PyPI:
 
@@ -44,62 +44,58 @@ uvx agenttrial --help
 
 Once installed, run `agenttrial` from any directory by passing `--suite` and `--runs-root`.
 
-## Offline Quickstart (No API Key Required)
+## Try It Offline Without an LLM (Stub Agent)
 
-To try the bundled toy suite with a scripted `stub` agent (no model call, zero cost), clone this repo with [uv](https://docs.astral.sh/uv/):
+Want to see the full pipeline work before spending a cent? The bundled `stub` agent replays scripted file edits so you can test validation, snapshotting, black-box gating, metrics, and reporting locally with **no API key and zero cost**.
+
+Clone the repository once to use the bundled toy suite (`examples/minimal-v1`):
 
 ```bash
-git clone git@github.com:hamednourhani/agenttrial.git
+git clone https://github.com/hamednourhani/agenttrial.git
 cd agenttrial
-uv sync
 
-# 1. Check that the bundled example suite is valid
-uv run agenttrial validate examples/minimal-v1
+# 1. Check that the example suite is valid
+agenttrial validate examples/minimal-v1
 
 # 2. Run it offline with the scripted stub agent
-uv run agenttrial run \
+agenttrial run \
   --suite examples/minimal-v1 \
   --arm baseline \
   --agent stub \
   --stub-script examples/minimal-v1/stub_script.json \
   --experiment-id quickstart-demo
 
-# 3. Look at the status, then print and write REPORT.md
-uv run agenttrial status quickstart-demo
-uv run agenttrial report quickstart-demo
+# 3. Inspect status, then print and write REPORT.md
+agenttrial status quickstart-demo
+agenttrial report quickstart-demo
 ```
 
 Results are written to `./agenttrial_runs/quickstart-demo/`.
 
-## Let an AI Assistant Guide You
-
-If you would rather describe what you want and let an assistant do the work, use the two bundled skills (plain Markdown, they work with any assistant that can read them):
-
-- [`suite-design`](.claude/skills/suite-design/SKILL.md) turns an idea, and any documents you point to, into a validated and tested experiment.
-- [`run-experiment`](.claude/skills/run-experiment/SKILL.md) runs it, watches it, and reports the results with caveats.
-
-They ask only for your goal, the provider and model when needed, where to save the suite and the results, and one go-ahead before spending money. Everything else is decided for you and summarized at the end.
-
-To start, open this repository (or copy both folders from `.claude/skills/` into your own suites repository, side by side) in your assistant and say: *"Use the suite-design skill. I want to find out whether ..."*
-
 ## Run a Real Experiment
 
-Point `--suite` at any local Suite Pack (for example a clone of [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites)). `--api-key-env` is required whenever `--base-url` is given, so the wrong provider key is never sent to a third-party host.
+> **Supported adapters today:** `agenttrial` currently ships with the **`direct_api`** agent adapter for **OpenAI-compatible APIs** (so you need a provider **`--base-url`**, **`--model`**, and an API key in an env var named by **`--api-key-env`**), plus the offline **`stub`** adapter above. Suites currently use Python black-box gates (`python_subprocess`) and smoke checks (`python_callable`).
 
-**1. Run the control arm (creates the experiment):** Passing `--suite` starts a new experiment, freezes a snapshot of the suite, and runs the baseline (`unguided`) arm against the model specified by `--base-url`, `--api-key-env`, and `--model`.
+Quick checklist before running:
+1. Install `agenttrial` (see [Install](#install)).
+2. Point `--suite` at a local Suite Pack (for example a clone of [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites)) or author your own with the [suite authoring guide](docs/guides/suite-authoring.md).
+3. Export your provider's API key in your shell (for example `export MY_PROVIDER_API_KEY=...`). `agenttrial` reads only the env var *name* you pass via `--api-key-env` so the wrong key is never sent to a third-party host.
+4. Run the control arm, add a treatment arm on the same `--experiment-id`, and generate the report.
+
+**1. Control arm (minimum required flags - creates the experiment and freezes the suite snapshot):**
 
 ```bash
 agenttrial run \
   --suite path/to/your-suite \
+  --experiment-id my-trial \
   --arm unguided \
   --agent direct_api \
   --base-url https://api.example.com/v1 \
   --api-key-env MY_PROVIDER_API_KEY \
-  --model your-model-name \
-  --experiment-id my-trial
+  --model your-model-name
 ```
 
-**2. Add a treatment arm (reuses the frozen snapshot):** Omitting `--suite` extends the same `--experiment-id` against the frozen snapshot. Pass one or more `--context` files or folders in order so only the treatment changes.
+**2. Treatment arm (omits `--suite` to reuse the frozen snapshot; adds `--context`):**
 
 ```bash
 agenttrial run \
@@ -113,7 +109,7 @@ agenttrial run \
   --context ./docs/rules/
 ```
 
-**3. Generate the report:** Prints the per-arm, per-task summary (tokens, cost, passes, regressions) in the terminal and writes `REPORT.md`.
+**3. Generate the report (prints summary and writes `REPORT.md`):**
 
 ```bash
 agenttrial report my-trial
@@ -128,13 +124,61 @@ Example `REPORT.md` output (arms compared side by side with no hidden averages o
 
 See published real-world runs and reports in [agenttrial-runs](https://github.com/hamednourhani/agenttrial-runs).
 
-Experiments are stored under `--runs-root`, then `$AGENTTRIAL_RUNS_ROOT`, and by default in `./agenttrial_runs/<experiment_id>/`.
+Results are stored under `--runs-root`, then `$AGENTTRIAL_RUNS_ROOT`, and by default in `./agenttrial_runs/<experiment_id>/`.
 
-For full usage details, see the [CLI reference (all commands, flags, limits, and exit codes)](docs/reference/cli.md) and the [running experiments guide (resuming, replicates, and forking)](docs/guides/experiments.md).
+### Useful Optional Flags
+
+Add these only when you need them (safe defaults are already configured for multi-file runs):
+
+```bash
+# 1. Run a small slice into a custom results folder first
+agenttrial run \
+  --suite path/to/your-suite \
+  --experiment-id my-trial \
+  --arm unguided \
+  --agent direct_api \
+  --base-url https://api.example.com/v1 \
+  --api-key-env MY_PROVIDER_API_KEY \
+  --model your-model-name \
+  --tasks task_01..task_03 \
+  --runs-root ./runs
+
+# 2. Supply USD-per-1M-token pricing if your (host, model) is not in pricing.json
+agenttrial run \
+  --experiment-id my-trial \
+  --arm guided \
+  --agent direct_api \
+  --base-url https://api.example.com/v1 \
+  --api-key-env MY_PROVIDER_API_KEY \
+  --model your-model-name \
+  --context ./AGENTS.md \
+  --price-input-uncached 0.28 \
+  --price-input-cached 0.028 \
+  --price-output 0.42
+
+# 3. Tighten or raise operational safety caps on resume (no treatment flags)
+agenttrial run \
+  --experiment-id my-trial \
+  --arm guided \
+  --max-iters 5 \
+  --max-task-tokens 5000000 \
+  --max-response-tokens 16384
+```
+
+For every flag, default, limit, and exit code, see the [CLI reference](docs/reference/cli.md) and the [running experiments guide](docs/guides/experiments.md) (resuming stalls, replicates, and `--fork-from`).
+
+## Let an AI Assistant Guide You
+
+Prefer to describe your experiment in plain English and let an assistant handle the files and commands? `agenttrial` includes two vendor-agnostic Markdown skills (they work with any assistant that can read them):
+
+- [`suite-design`](.claude/skills/suite-design/SKILL.md) turns an idea (and any reference docs) into a validated, tested Suite Pack.
+- [`run-experiment`](.claude/skills/run-experiment/SKILL.md) checks readiness, asks once before spending money, runs the arms, monitors progress, and writes an honest summary with caveats.
+
+To start, copy both folders from `.claude/skills/` into your workspace (or open this repo in your assistant) and say: *"Use the suite-design skill. I want to find out whether ..."*
 
 ## Commands
 
-Logs go to `stderr`. Results and the deterministic `--json` output go to `stdout`. Exit codes are `0` to `7`.
+Logs go to `stderr`. Results and deterministic `--json` output go to `stdout`. Exit codes are `0` to `7`.
 
 - `validate <suite_path>`: check `suite.json`, scenarios, containment, and `hooks.py` syntax.
 - `inspect <suite_path>`: print the resolved suite, its ordered tasks, and the adapters it needs.
