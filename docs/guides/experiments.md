@@ -65,6 +65,7 @@ agenttrial run \
 
 - `--context` is **repeatable** and preserves exact CLI order. Folders expand in sorted relative path order and skip dot-directories (recording skipped entries in `context_skipped`).
 - All `--context` files are copied into `treatments/<arm>/context/` when the arm is created; editing the live files later never affects a running or resumed arm.
+- Add an optional `--arm-description "<text>"` to record a short human description on the arm (frozen in `treatment.json`, path-scrubbed, and shown in `REPORT.md`, `report --json`, and `status --json`).
 
 ### Step 4: Generate the report
 
@@ -121,6 +122,21 @@ agenttrial run \
 
 Results directory precedence: `--runs-root` -> `$AGENTTRIAL_RUNS_ROOT` -> `./agenttrial_runs/`.
 
+### Label arms & compare different providers
+
+Every arm freezes its own OpenAI-compatible `--base-url`, `--api-key-env` (env var name only), `--model`, `--temperature`, pricing, and optional `--arm-description` inside `treatments/<arm>/treatment.json`. Because `snapshot/` stays treatment-neutral, different arms in the same experiment can target different providers without leaking keys across endpoints:
+
+```bash
+agenttrial run \
+  --experiment-id b2b-retail-demo \
+  --arm alt-provider \
+  --arm-description "Alternative OpenAI-compatible provider comparison" \
+  --agent direct_api \
+  --base-url https://api.openai.com/v1 \
+  --api-key-env OPENAI_API_KEY \
+  --model gpt-5-mini
+```
+
 ### Supply pricing for custom models or hosts
 
 If your `(host, model)` pair is not in the bundled `pricing.json`, costs print as `n/a` (never `$0`). Pass USD per 1M tokens when creating each arm so both arms record identical pricing:
@@ -159,7 +175,7 @@ Defaults are intentionally generous safety nets so multi-file runs do not stall 
 
 ### Resume after a stall (exit `6`) or provider error (exit `7`)
 
-**Omit all treatment flags** on resume (passing `--model`, `--temperature`, `--context`, or `--metrics` exits `2` with `E_TREATMENT_FROZEN`). Optional flags accepted on resume are the 7 operational flags above plus `--tasks` and `--api-key-env`:
+**Omit all treatment flags** on resume (passing `--arm-description`, `--model`, `--temperature`, `--context`, or `--metrics` exits `2` with `E_TREATMENT_FROZEN`). Optional flags accepted on resume are the 7 operational flags above plus `--tasks` and `--api-key-env`:
 
 ```bash
 agenttrial run \
