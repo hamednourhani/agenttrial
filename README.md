@@ -20,11 +20,24 @@ flowchart LR
 
 ## Getting Started
 
-You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
+You need Python 3.11 or newer. Install the `agenttrial` CLI directly from GitHub with any standard Python installer:
+
+```bash
+# Recommended: isolated CLI install with uv
+uv tool install git+https://github.com/hamednourhani/agenttrial.git
+
+# Or with pipx
+pipx install git+https://github.com/hamednourhani/agenttrial.git
+
+# Or into a virtualenv with pip
+pip install git+https://github.com/hamednourhani/agenttrial.git
+```
+
+Once installed, run `agenttrial` from any directory by passing `--suite` and `--runs-root`.
 
 ## Offline Quickstart (No API Key Required)
 
-This runs the bundled toy suite with a scripted `stub` agent, so no model is called and nothing costs money:
+To try the bundled toy suite with a scripted `stub` agent (no model call, zero cost), clone this repo with [uv](https://docs.astral.sh/uv/):
 
 ```bash
 git clone git@github.com:hamednourhani/agenttrial.git
