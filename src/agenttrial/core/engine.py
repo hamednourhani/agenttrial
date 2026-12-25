@@ -108,7 +108,7 @@ class TreatmentInput:
     api_key_env: str | None = None
     model: str | None = None
     temperature: float | None = 0.0
-    max_response_tokens: int = 8192
+    max_response_tokens: int = 16384
     prompt_template_version: str | None = None
     prompt_sha256: str | None = None
     tool_set_version: str | None = None
@@ -129,21 +129,21 @@ class RunConfig:
     arm: str
     run_id: str = "run-01"
     limits: TaskLimits = TaskLimits(
-        max_iters=5,
-        max_task_tokens=8_000_000,
+        max_iters=10,
+        max_task_tokens=20_000_000,
         auto_smoke_retries=3,
-        step_cap=60,
+        step_cap=150,
     )
     max_response_tokens_override: int | None = None
-    request_timeout: float = 120.0
-    provider_retries: int = 3
+    request_timeout: float = 240.0
+    provider_retries: int = 5
     suite_dir: Path | None = None
     require_clean: bool = False
     tasks_spec: str | None = None
     fork_from: str | None = None
     treatment_input: TreatmentInput | None = None
     api_key: str | None = None
-    runner_version: str = "0.1.0"
+    runner_version: str = "0.2.0"
     runner_git_commit: str | None = None
     workspace_adapter: str = "local_git"
     console_level: int = logging.INFO
@@ -325,8 +325,8 @@ def _extract_prev_op_limits(
 ) -> tuple[int, float, int]:
     """Return latest recorded ``(max_response_tokens, request_timeout, provider_retries)``."""
     prev_resp = initial_response_tokens
-    prev_timeout = 120.0
-    prev_retries = 3
+    prev_timeout = 240.0
+    prev_retries = 5
     for event in events:
         if (
             event.arm != arm

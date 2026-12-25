@@ -98,14 +98,14 @@ Treatment flags describe the setup being tested (agent, model, context). They ar
   - `--price-input-uncached`, `--price-input-cached`, `--price-output` (optional USD/1M overrides)
 - Logging flags (all output goes to `stderr`; see [observability.md](observability.md)):
   - `-v / --verbose` (DEBUG on console), `-q / --quiet` (warnings/errors only), `--log-level <level>`, `--log-http` (opt-in redacted HTTP body log in `.logs/`)
-- Operational limit flags (logged on `task_started.limits` or `experiment_note(limits_changed)`, changeable on resume):
-  - `--max-iters <int>` (default `5`; pass `--max-iters 10` explicitly when matching 10-iteration baselines)
-  - `--max-task-tokens <int>` (default `8000000`)
-  - `--max-response-tokens <int>` (default `8192`; initial default stored on `treatment.json`, overrides on resume emit a `limits_changed` note)
+- Operational limit flags (logged on `task_started.limits` or `experiment_note(limits_changed)`, changeable on resume). Defaults are intentionally generous safety nets for multi-file runs - tighten them on demand for budget-sensitive experiments (for example `--max-iters 3 --max-task-tokens 2000000`):
+  - `--max-iters <int>` (default `10`)
+  - `--max-task-tokens <int>` (default `20000000`)
+  - `--max-response-tokens <int>` (default `16384`; initial default stored on `treatment.json`, overrides on resume emit a `limits_changed` note)
   - `--auto-smoke-retries <int>` (default `3`; `0` skips smoke check entirely)
-  - `--step-cap <int>` (default `60` model responses + their tool calls per turn)
-  - `--request-timeout <float>` (default `120.0` seconds per HTTP request; optional on start and resume)
-  - `--provider-retries <int>` (default `3` retries on 429/5xx/network errors; optional on start and resume)
+  - `--step-cap <int>` (default `150` model responses + their tool calls per turn)
+  - `--request-timeout <float>` (default `240.0` seconds per HTTP request; optional on start and resume)
+  - `--provider-retries <int>` (default `5` retries on 429/5xx/network errors; optional on start and resume)
 
 ---
 

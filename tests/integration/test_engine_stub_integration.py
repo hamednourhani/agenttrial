@@ -626,7 +626,7 @@ def test_delete_source_suite_and_context_then_resume_with_notes_and_frozen_guard
                 auto_smoke_retries=2,
                 step_cap=5,
             ),
-            runner_version="0.2.0",
+            runner_version="0.3.0",
         )
     )
     assert res2.outcome == RunOutcome.PASSED

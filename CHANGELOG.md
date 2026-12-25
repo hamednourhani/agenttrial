@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
+### Changed
+- Raised operational safety defaults so multi-file runs do not stall prematurely (tighten on demand via CLI flags):
+  - `--max-iters`: `5` -> `10`
+  - `--max-task-tokens`: `8,000,000` -> `20,000,000`
+  - `--max-response-tokens`: `8,192` -> `16,384`
+  - `--step-cap`: `60` -> `150`
+  - `--request-timeout`: `120.0s` -> `240.0s`
+  - `--provider-retries`: `3` -> `5`
+- Documented the generous-defaults / tighten-on-demand policy in `docs/reference/cli.md`.
+
 ### Added
 - `pip-audit` dependency vulnerability audit in PR CI (`.github/workflows/ci.yml`).
 - Auto-creation of GitHub Releases on `v*` tags after PyPI publish.
