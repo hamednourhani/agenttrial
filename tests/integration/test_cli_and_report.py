@@ -1098,7 +1098,8 @@ def test_cli_resume_with_max_response_tokens_override(
 
     monkeypatch.setattr(StubAgent, "run_turn", _spy_run_turn)
 
-    # Resume with --max-response-tokens 16384 succeeds and records limits_changed.
+    # Resume with --max-response-tokens 16384 and other raised limits succeeds
+    # and records all changes in one limits_changed note on task_02.
     assert (
         main(
             [
@@ -1109,8 +1110,16 @@ def test_cli_resume_with_max_response_tokens_override(
                 exp_id,
                 "--arm",
                 "baseline",
+                "--max-iters",
+                "10",
+                "--max-task-tokens",
+                "16000000",
                 "--max-response-tokens",
                 "16384",
+                "--request-timeout",
+                "240",
+                "--provider-retries",
+                "5",
                 "--json",
             ]
         )
@@ -1132,7 +1141,13 @@ def test_cli_resume_with_max_response_tokens_override(
     ]
     assert len(notes) == 1
     assert notes[0].task_id == "task_02"
-    assert notes[0].details == {"max_response_tokens": {"old": 8192, "new": 16384}}
+    assert notes[0].details == {
+        "max_iters": {"old": 5, "new": 10},
+        "max_task_tokens": {"old": 8000000, "new": 16000000},
+        "max_response_tokens": {"old": 8192, "new": 16384},
+        "request_timeout": {"old": 120.0, "new": 240.0},
+        "provider_retries": {"old": 3, "new": 5},
+    }
 
     # Report surfaces the limits_changed note.
     assert main(["report", exp_id, "--runs-root", str(runs_root), "--json"]) == 0

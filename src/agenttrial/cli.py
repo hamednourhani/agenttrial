@@ -865,6 +865,8 @@ def _cmd_run(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
         max_response_tokens_override=(
             int(args.max_response_tokens) if args.max_response_tokens is not None else None
         ),
+        request_timeout=float(args.request_timeout),
+        provider_retries=int(args.provider_retries),
         suite_dir=Path(args.suite) if is_create else None,
         require_clean=bool(args.require_clean),
         tasks_spec=args.tasks,
