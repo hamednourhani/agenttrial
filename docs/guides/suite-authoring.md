@@ -1,46 +1,56 @@
 # Guide: Authoring a Suite Pack
 
-A **Suite Pack** is the reusable exam that `agenttrial` runs every arm against. It contains the neutral brief, ordered tasks, and hidden black-box checks - and nothing about which model, guide, or token budget you are testing.
+A **Suite Pack** is the reusable exam that `agenttrial` runs every arm against. It contains the neutral interface brief, ordered tasks, and hidden black-box checks - and nothing about which model, guide, or token budget you are testing.
 
-This guide walks step by step through building a clean, reliable Suite Pack you can validate and test before spending a cent on API calls.
+Follow Steps 1 to 8 below to build a working 2-task Suite Pack from scratch. Every step tells you **which file to create, exactly where to put it, and what goes inside**.
 
-> **Real reference Suite Pack (for humans and AI agents):**
-> Inspect [`codebase-decay-b2b-retail-py`](https://github.com/hamednourhani/agenttrial-suites/tree/main/codebase-decay-b2b-retail-py) in [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites) for a complete, production-grade 37-task Suite Pack (including `suite/`, `treatments/`, `reference/`, and mutation tests in `tests/`), and see its published outputs in [agenttrial-runs](https://github.com/hamednourhani/agenttrial-runs).
+> **Real published reference (for humans and AI agents):**
+> Inspect [`codebase-decay-b2b-retail-py`](https://github.com/hamednourhani/agenttrial-suites/tree/main/codebase-decay-b2b-retail-py) in [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites) for a full 37-task Suite Pack (including `suite/`, `treatments/`, `reference/`, and mutation tests in `tests/`), and see its published outputs in [agenttrial-runs](https://github.com/hamednourhani/agenttrial-runs).
 >
 > Prefer to have an AI assistant draft the suite with you? Copy `.claude/skills/suite-design/` into your workspace and describe what you want to measure.
 
 ---
 
-## Step 1: Separate Runtime Files From Everything Else
+## Step 1: Create the Folder Layout
 
-Keep the pure runtime Suite Pack inside its own `suite/` subdirectory so `agenttrial run --suite .../suite` snapshots **only** the runtime files - never your reference solution, treatment guides, or self-tests:
+Run this once to create the folders. Notice that the pure runtime Suite Pack lives inside `suite/` so `agenttrial run --suite b2b-demo/suite` snapshots **only** the runtime files - never your treatment guides, reference code, or self-tests:
 
-```text
-codebase-decay-b2b-retail-py/
-├── suite/                      # Pure runtime Suite Pack (--suite .../suite)
-│   ├── suite.json              # Language-agnostic, treatment-neutral manifest (suite/v1)
-│   ├── standing_brief.md       # Neutral domain/interface contract shown to every arm
-│   ├── hooks.py                # Optional domain invariant hook (gate child process only)
-│   ├── tasks/                  # Ordered blind task prompts (task_01.md, task_02.md, ...)
-│   └── scenarios/              # Hidden cumulative black-box checks (task_01.json, ...)
-├── treatments/                 # Optional --context guides (never snapshotted with suite/)
-│   └── path_a_guide.md
-├── reference/                  # Optional reference implementation for self-testing
-│   └── b2b_retail/
-└── tests/                      # Conformance and mutation tests for the suite itself
-    ├── test_conformance.py
-    └── test_mutations.py
+```bash
+mkdir -p b2b-demo/suite/tasks b2b-demo/suite/scenarios \
+         b2b-demo/treatments b2b-demo/reference b2b-demo/tests
 ```
 
-If you start small, only `suite.json`, `tasks/`, and `scenarios/` are required inside `suite/`.
+Final layout once you finish all steps:
+
+```text
+b2b-demo/
+├── suite/                          # Pure runtime Suite Pack (--suite b2b-demo/suite)
+│   ├── suite.json                  # Manifest (Step 3)
+│   ├── standing_brief.md           # Public interface contract (Step 2)
+│   ├── hooks.py                    # Optional invariant hook (Step 6)
+│   ├── tasks/                      # Blind sequential task prompts (Step 4)
+│   │   ├── task_01.md
+│   │   └── task_02.md
+│   └── scenarios/                  # Hidden cumulative checks (Step 5)
+│       ├── task_01.json
+│       └── task_02.json
+├── treatments/                     # Optional --context guides (Step 7)
+│   └── guide.md
+├── reference/                      # Optional working solution for self-testing (Step 7)
+└── tests/                          # Optional conformance & mutation tests (Step 7)
+```
+
+Only `suite/suite.json`, `suite/tasks/`, and `suite/scenarios/` are strictly required; everything else is optional.
 
 ---
 
-## Step 2: Write `standing_brief.md` (The Public Contract)
+## Step 2: Create `b2b-demo/suite/standing_brief.md`
 
-Every arm receives `standing_brief.md` before every task. Define **only** the public interface and neutral ground rules - never hints about architecture, file structure, or hidden tests.
+Put the public contract here. Every arm sees this file before every task, so include **only** the interface and neutral ground rules - never hints about file layout, design patterns, or hidden tests.
 
-For the Phase 1 Python gate (`python_subprocess`), the agent builds a package exposing a factory function (for example `create_system()`) that returns a fresh object with a `handle(request: dict)` method:
+For the Phase 1 Python gate (`python_subprocess`), the agent builds a package exposing a factory function (`create_system()`) that returns a fresh object with a `handle(request: dict)` method.
+
+**Create file:** `b2b-demo/suite/standing_brief.md`
 
 ```markdown
 # Public Interface Contract
@@ -57,17 +67,19 @@ Keep state purely in memory. Do not write to disk or call the network.
 
 ---
 
-## Step 3: Write `suite.json` (Treatment-Neutral Manifest)
+## Step 3: Create `b2b-demo/suite/suite.json`
 
-`suite.json` declares the task folder, smoke check, black-box gate, and optional metrics collectors. Notice two design invariants:
-- **Zero treatment fields:** No `guides`, `context`, `model`, `agent`, or token caps.
-- **Adapter-owned config:** Python-specific fields live inside `smoke_check` and `gate`, never in a top-level `runtime` object.
+`suite.json` connects the task folder, smoke check, black-box gate, and optional metrics collectors. Two rules keep experiments fair:
+- **Zero treatment fields:** never put guides, context paths, models, agents, or token caps here.
+- **Adapter-owned config:** Python-specific settings (`package_name`, `target`, `timeout_seconds`, `invariant_hook`) live inside `smoke_check` and `gate`, never in a top-level `runtime` object.
+
+**Create file:** `b2b-demo/suite/suite.json`
 
 ```json schema=suite/v1
 {
   "schema_version": "1",
-  "suite_id": "codebase-decay-b2b-retail-py",
-  "title": "B2B Retail Supply Chain (Python, 37 tasks)",
+  "suite_id": "b2b-demo",
+  "title": "B2B Inventory Demo (Python, 2 tasks)",
   "standing_brief": "standing_brief.md",
   "tasks": {
     "dir": "tasks",
@@ -86,7 +98,7 @@ Keep state purely in memory. Do not write to disk or call the network.
     "target": "b2b_retail:create_system",
     "scenarios_dir": "scenarios",
     "timeout_seconds": 30,
-    "invariant_hook": "hooks.py:check_ledger_invariants"
+    "invariant_hook": "hooks.py:check_invariants"
   },
   "metrics": [
     { "type": "baseline_git" },
@@ -95,44 +107,68 @@ Keep state purely in memory. Do not write to disk or call the network.
 }
 ```
 
-Tasks sort naturally (`task_2` before `task_10`). Every task prompt stem (`^[A-Za-z0-9_-]+$`) must pair 1:1 with a scenario file of the same stem (`tasks/task_01.md` <-> `scenarios/task_01.json`).
+Tasks run in natural sort order (`task_2` before `task_10`). If you do not create `hooks.py` (Step 6), set `"invariant_hook": null`.
 
 ---
 
-## Step 4: Write Blind Sequential Tasks (`tasks/task_01.md`, ...)
+## Step 4: Create Two Sequential Task Prompts (`b2b-demo/suite/tasks/`)
 
-Each task describes **observable behavior** - what operation is added or changed, what inputs it accepts, what outputs or errors it returns - without prescribing internal classes, file layout, or mentioning future tasks:
+Each task prompt describes **observable behavior only** (operations, inputs, outputs, and error codes). Never prescribe internal class names, module layout, or hint at future tasks. Every task stem (`task_01`, `task_02`) must match a scenario file of the exact same stem in `b2b-demo/suite/scenarios/`.
+
+### Task 1 (foundation)
+
+**Create file:** `b2b-demo/suite/tasks/task_01.md`
 
 ```markdown
-# Task 01: Warehouses & Inventory Lots
+# Task 01: Warehouses and Initial Stock
 
-Add operations:
+Add two operations:
+
 - `create_warehouse`: `{"op": "create_warehouse", "warehouse_id": str, "name": str}`
   Returns `{"warehouse_id": str, "name": str}`. Reject duplicate IDs with `DUPLICATE_ID`.
 - `receive_stock`: `{"op": "receive_stock", "warehouse_id": str, "sku": str, "qty": int}`
-  Reject non-positive `qty` with `INVALID_QTY` and unknown warehouses with `NOT_FOUND`.
+  Adds `qty` units to the warehouse/SKU balance and returns `{"warehouse_id": str, "sku": str, "qty": int}` (new total).
+  Reject unknown warehouses with `NOT_FOUND`, and reject `qty <= 0` with `INVALID_QTY`.
 ```
 
-Good tasks accumulate naturally so earlier contracts remain active while new requirements stress existing code.
+### Task 2 (builds on Task 1 and changes one earlier rule)
+
+**Create file:** `b2b-demo/suite/tasks/task_02.md`
+
+```markdown
+# Task 02: Reservations and Updated Stock Error Code
+
+Add a reservation operation that builds on existing warehouses and stock:
+
+- `reserve_stock`: `{"op": "reserve_stock", "warehouse_id": str, "sku": str, "qty": int}`
+  Decreases available stock and returns `{"warehouse_id": str, "sku": str, "available": int}`.
+  Reject unknown warehouses with `NOT_FOUND`, `qty <= 0` with `INVALID_QTY`, and insufficient stock with `INSUFFICIENT_STOCK`.
+
+Rule change:
+- `receive_stock` with `qty <= 0` must now return error code `NEGATIVE_OR_ZERO_QTY` instead of `INVALID_QTY`.
+```
+
+Notice how Task 2 naturally tests **accumulation** (Task 1 still has to work) and an **intentional rule change** (handled in Step 5 with `supersedes`).
 
 ---
 
-## Step 5: Write Cumulative Black-Box Scenarios (`scenarios/task_01.json`, ...)
+## Step 5: Create Two Matching Scenario Files (`b2b-demo/suite/scenarios/`)
 
-Scenarios are the **sole pass/fail gate**. They call `handle()` on a fresh instance per scenario and never inspect internal code or private attributes.
+Scenarios are hidden from the agent and are the **sole pass/fail gate**. Each scenario runs against a fresh `create_system()` instance and checks observable `handle()` responses only.
 
-Key features supported by `scenario/v1`:
-- **`steps`:** Ordered requests with `expect_ok`, optional `expect_data` (exact subset match), optional `expect_error_code`, and optional `expect_strict_int_fields` (rejects `bool` or `float` where an `int` is required).
-- **`repeat`:** Repeats a step `N` times, substituting 0-based `{i}` (`0..N-1`) inside strings.
-- **`max_duration_ms`:** Optional per-scenario latency budget inside the gate child process (failures are reported distinctly as `perf_budget`).
-- **`supersedes`:** When a later task intentionally reverses an earlier rule, list the retired scenario ID (`"task_01:old_name"`) so cumulative runs retire it cleanly instead of failing.
-- **`run_hook` & `hook_args`:** Opt in per scenario to run your domain invariant hook after the scenario's steps.
+Keep scenarios **deterministic**: avoid random IDs, live network calls, or current-time dependencies.
+
+### Scenario file for Task 1
+
+**Create file:** `b2b-demo/suite/scenarios/task_01.json`
+
+This file demonstrates `repeat` (0-based `{i}` substitution), `expect_error_code`, `expect_strict_int_fields` (rejects `bool`/`float` where an `int` is required), and `run_hook`.
 
 ```json schema=scenario/v1
 {
   "schema_version": "1",
   "task_id": "task_01",
-  "title": "Warehouses and initial stock",
+  "title": "Warehouses and stock receipts",
   "scenarios": [
     {
       "name": "create_warehouses_and_reject_duplicate",
@@ -145,7 +181,7 @@ Key features supported by `scenario/v1`:
           "expect_data": { "warehouse_id": "WH-{i}" }
         },
         {
-          "request": { "op": "create_warehouse", "warehouse_id": "WH-0", "name": "Dup" },
+          "request": { "op": "create_warehouse", "warehouse_id": "WH-0", "name": "Duplicate" },
           "expect_ok": false,
           "expect_error_code": "DUPLICATE_ID"
         },
@@ -156,44 +192,126 @@ Key features supported by `scenario/v1`:
           "expect_strict_int_fields": ["qty"]
         }
       ]
+    },
+    {
+      "name": "reject_zero_qty_legacy",
+      "steps": [
+        {
+          "request": { "op": "create_warehouse", "warehouse_id": "WH-0", "name": "Hub 0" },
+          "expect_ok": true
+        },
+        {
+          "request": { "op": "receive_stock", "warehouse_id": "WH-0", "sku": "SKU-1", "qty": 0 },
+          "expect_ok": false,
+          "expect_error_code": "INVALID_QTY"
+        }
+      ]
     }
   ]
 }
 ```
 
-Keep scenarios **deterministic**: avoid random IDs, live network calls, or wall-clock timestamps.
+### Scenario file for Task 2
 
----
+**Create file:** `b2b-demo/suite/scenarios/task_02.json`
 
-## Step 6: Optional Domain Invariant Hook (`hooks.py`)
+This file demonstrates how cumulative checks build on Task 1, how **`supersedes`** retires the old Task 1 scenario (`"task_01:reject_zero_qty_legacy"`) when a rule intentionally changes, and how **`max_duration_ms`** checks latency inside the gate child process.
 
-When you want to assert a domain-wide invariant across every opted-in scenario (for example, ledger conservation: received units minus dispatched units equals on-hand units), declare `"invariant_hook": "hooks.py:check_ledger_invariants"` in `suite.json` and set `"run_hook": true` on the scenarios that should check it.
-
-`hooks.py` runs strictly inside the isolated gate child process (never inside the runner process). See the exact signature and error handling in [../adapters/python-subprocess-gate.md §4](../adapters/python-subprocess-gate.md#4-optional-hookspy-signature--safety).
-
----
-
-## Step 7: Validate, Inspect & Mutation-Test Before Spending Money
-
-Always check your suite statically first (free, zero LLM calls, does not execute `hooks.py`):
-
-```bash
-agenttrial validate agenttrial-suites/codebase-decay-b2b-retail-py/suite
-agenttrial inspect agenttrial-suites/codebase-decay-b2b-retail-py/suite --json
+```json schema=scenario/v1
+{
+  "schema_version": "1",
+  "task_id": "task_02",
+  "title": "Reservations and updated error code",
+  "scenarios": [
+    {
+      "name": "reserve_stock_and_updated_qty_error",
+      "supersedes": ["task_01:reject_zero_qty_legacy"],
+      "max_duration_ms": 1000,
+      "run_hook": true,
+      "steps": [
+        {
+          "request": { "op": "create_warehouse", "warehouse_id": "WH-0", "name": "Hub 0" },
+          "expect_ok": true
+        },
+        {
+          "request": { "op": "receive_stock", "warehouse_id": "WH-0", "sku": "SKU-1", "qty": 0 },
+          "expect_ok": false,
+          "expect_error_code": "NEGATIVE_OR_ZERO_QTY"
+        },
+        {
+          "request": { "op": "receive_stock", "warehouse_id": "WH-0", "sku": "SKU-1", "qty": 10 },
+          "expect_ok": true,
+          "expect_data": { "qty": 10 }
+        },
+        {
+          "request": { "op": "reserve_stock", "warehouse_id": "WH-0", "sku": "SKU-1", "qty": 4 },
+          "expect_ok": true,
+          "expect_data": { "available": 6 },
+          "expect_strict_int_fields": ["available"]
+        },
+        {
+          "request": { "op": "reserve_stock", "warehouse_id": "WH-0", "sku": "SKU-1", "qty": 7 },
+          "expect_ok": false,
+          "expect_error_code": "INSUFFICIENT_STOCK"
+        }
+      ]
+    }
+  ]
+}
 ```
 
-`validate` checks `suite/v1`, adapter config sub-schemas, `scenario/v1`, natural sort order, 1:1 pairing, unique scenario IDs, `supersedes` targets in earlier tasks, strict path containment, and `hooks.py` syntax.
+When Task 2 runs, `agenttrial` executes `task_01:create_warehouses_and_reject_duplicate` plus `task_02:reserve_stock_and_updated_qty_error` - and automatically skips the retired `task_01:reject_zero_qty_legacy`.
 
-Then, for serious benchmarks:
-1. Build a clean **reference implementation** under `reference/` and verify it passes every active scenario across every task.
-2. **Mutation-test your scenarios** (introduce targeted bugs into a copy of `reference/` and confirm the gate catches every one). See the conformance and mutation harness in [`codebase-decay-b2b-retail-py/tests/`](https://github.com/hamednourhani/agenttrial-suites/tree/main/codebase-decay-b2b-retail-py/tests) for a working template.
-3. Run a small slice (`--tasks task_01..task_03`) before launching the full sequence.
+---
+
+## Step 6: Optional Domain Invariant Hook (`b2b-demo/suite/hooks.py`)
+
+If you declared `"invariant_hook": "hooks.py:check_invariants"` in Step 3, create `b2b-demo/suite/hooks.py`. The hook runs inside the isolated gate child process (never inside the runner process) after every scenario with `"run_hook": true`.
+
+**Create file:** `b2b-demo/suite/hooks.py`
+
+```python
+"""Optional domain invariant hook loaded inside the gate child process."""
+
+
+def check_invariants(system, ctx):
+    """Return a list of violation strings (empty list means pass)."""
+    # Example: verify an operation or read-only invariant via system.handle(...)
+    return []
+```
+
+For the full `ctx` fields (including `hook_args`), timeout behavior, and safety rules, see [../adapters/python-subprocess-gate.md §4](../adapters/python-subprocess-gate.md#4-optional-hookspy-signature--safety).
+
+---
+
+## Step 7: Optional Treatment Guides, Reference & Self-Tests (Outside `suite/`)
+
+Keep these files **beside** `suite/` (never inside `suite/`):
+
+- **Treatment guide (`b2b-demo/treatments/guide.md`):** Plain UTF-8 Markdown passed via `--context b2b-demo/treatments/guide.md` on the guided arm. Keep it general (engineering rules, never hints about specific tasks or expected outputs).
+- **Reference solution (`b2b-demo/reference/`):** Your own clean implementation of `b2b_retail` to prove your tasks and scenarios are solvable and unambiguous.
+- **Suite tests (`b2b-demo/tests/`):** Conformance and mutation tests that verify every active scenario passes on `reference/` and fails when you inject targeted bugs. See [`codebase-decay-b2b-retail-py/tests/`](https://github.com/hamednourhani/agenttrial-suites/tree/main/codebase-decay-b2b-retail-py/tests) for a working template.
+
+---
+
+## Step 8: Validate & Inspect Before Running Any LLM
+
+Run both commands (free, zero API calls, does not execute `hooks.py`):
+
+```bash
+agenttrial validate b2b-demo/suite
+agenttrial inspect b2b-demo/suite --json
+```
+
+`validate` verifies `suite/v1`, adapter config schemas, `scenario/v1`, natural sort order, 1:1 pairing between `tasks/` and `scenarios/`, unique scenario IDs, `supersedes` targets in earlier tasks, strict path containment, and `hooks.py` syntax.
+
+Once `validate` passes and your reference implementation passes every scenario (with mutation tests catching broken variants), follow [experiments.md](experiments.md) to run a real A/B comparison.
 
 ---
 
 ## Related Pages
 
-- Schema definitions and privacy rules: [../reference/schemas.md](../reference/schemas.md)
-- Gate evaluation semantics and `hooks.py` signature: [../adapters/python-subprocess-gate.md](../adapters/python-subprocess-gate.md)
+- Full schema rules and privacy invariants: [../reference/schemas.md](../reference/schemas.md)
+- Gate evaluation rules and `hooks.py` signature: [../adapters/python-subprocess-gate.md](../adapters/python-subprocess-gate.md)
 - Short checklist for AI assistants: [../agents/authoring-suites.md](../agents/authoring-suites.md)
 - Running your validated suite: [experiments.md](experiments.md)
