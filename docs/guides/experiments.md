@@ -1,124 +1,223 @@
-# Guide: Running Experiments, Resuming & Forking
+# Guide: Running Experiments
 
-This guide shows how to run an experiment with `agenttrial`: first an offline trial, then a real two-arm A/B comparison, and then how to resume after a stall, fork a new arm, and generate reports. It is for anyone operating the runner. If any word below is unfamiliar (arm, run, snapshot, attempt), see the [glossary](../GLOSSARY.md).
+This guide takes you from zero to a real A/B experiment with `agenttrial` - starting with the **minimum required flags**, then walking step by step into slicing, pricing, limits, resuming stalls, replicates, forking, and monitoring.
+
+If any term below is unfamiliar (arm, run, snapshot, iteration, attempt, regression), see the [glossary](../GLOSSARY.md).
+
+> **Real published examples (for humans and AI agents):**
+> - **Suites:** [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites) - includes [`codebase-decay-b2b-retail-py`](https://github.com/hamednourhani/agenttrial-suites/tree/main/codebase-decay-b2b-retail-py) (37 sequential tasks, 68 active black-box scenarios, reference implementation, treatment guide, and mutation tests).
+> - **Published runs & reports:** [agenttrial-runs](https://github.com/hamednourhani/agenttrial-runs) - real outputs produced by `agenttrial` so you can inspect `REPORT.md`, `run-log.jsonl`, `snapshot/`, `treatments/`, and final generated code.
 
 ---
 
-## 1. Run an Offline Trial With the Scripted `stub` Agent
+## Before You Start
 
-Start here if you want to check that everything works before spending money. The scripted `stub` agent needs no API keys and no external suite repository, yet it exercises the full runner loop. These commands validate the bundled example suite, run one arm against it, and then show its status and report:
+1. **Install `agenttrial` from PyPI** (Python 3.11+): `pip install agenttrial` (or `pipx install agenttrial` / `uv tool install agenttrial`).
+2. **Get a Suite Pack:** Clone [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites), or author your own with the [suite authoring guide](suite-authoring.md).
+3. **Check provider support:** Today `agenttrial` ships with the **`direct_api`** adapter for **OpenAI-compatible APIs** (requires `--base-url`, `--model`, and `--api-key-env`) and the offline **`stub`** adapter. Export your provider's API key in your shell first, for example:
+   ```bash
+   export DEEPSEEK_API_KEY="your-key-here"
+   ```
+   `agenttrial` accepts only the **environment variable name** via `--api-key-env` (never the secret itself), so the wrong key is never sent to a third-party host.
+
+---
+
+## 1. Your First Real Experiment (Minimum Essential Flags)
+
+An experiment compares two or more setups (called **arms**) against the exact same frozen snapshot of a suite. Here we run [`codebase-decay-b2b-retail-py`](https://github.com/hamednourhani/agenttrial-suites/tree/main/codebase-decay-b2b-retail-py): an **`unguided`** control arm vs. a **`guided`** arm that receives `treatments/path_a_guide.md`.
+
+### Step 1: Validate the suite (free, no LLM calls)
 
 ```bash
-uv run agenttrial validate examples/minimal-v1
-
-uv run agenttrial run \
-  --suite examples/minimal-v1 \
-  --arm baseline \
-  --agent stub \
-  --stub-script examples/minimal-v1/stub_script.json \
-  --experiment-id demo-offline
-
-uv run agenttrial status demo-offline
-uv run agenttrial report demo-offline
+git clone https://github.com/hamednourhani/agenttrial-suites.git
+agenttrial validate agenttrial-suites/codebase-decay-b2b-retail-py/suite
 ```
 
----
+### Step 2: Run the control arm (creates the experiment)
 
-## 2. Run a Two-Arm A/B Experiment (Control vs `--context`)
-
-An experiment compares treatments, each called an arm. The example below runs a control arm (`unguided`) and then a second arm (`guided`) that adds context files. The first command creates the experiment and freezes a snapshot of the suite. The second command reuses that snapshot. Note that `--api-key-env` is required whenever `--base-url` is provided:
+Passing `--suite` creates the experiment, atomically copies the suite into `snapshot/` (with `provenance.json` written last), and runs the `unguided` arm:
 
 ```bash
-# Arm 1 (CREATE mode): atomically freezes snapshot/ once
 agenttrial run \
-  --suite path/to/my-suite \
+  --suite agenttrial-suites/codebase-decay-b2b-retail-py/suite \
+  --experiment-id b2b-retail-demo \
   --arm unguided \
   --agent direct_api \
-  --base-url https://api.example.com/v1 \
-  --api-key-env MY_PROVIDER_API_KEY \
-  --model your-model-name \
-  --experiment-id context-ab-01
+  --base-url https://api.deepseek.com/v1 \
+  --api-key-env DEEPSEEK_API_KEY \
+  --model deepseek-flash
+```
 
-# Arm 2 (EXTEND mode): omits --suite, reuses frozen snapshot/
+### Step 3: Add a treatment arm (reuses the frozen snapshot)
+
+Omitting `--suite` switches to **extend mode** on the exact same `--experiment-id`. Add one or more `--context` files or folders so only the treatment changes:
+
+```bash
 agenttrial run \
-  --experiment-id context-ab-01 \
+  --experiment-id b2b-retail-demo \
   --arm guided \
   --agent direct_api \
-  --base-url https://api.example.com/v1 \
-  --api-key-env MY_PROVIDER_API_KEY \
-  --model your-model-name \
-  --context ./AGENTS.md \
-  --context ./docs/rules/
+  --base-url https://api.deepseek.com/v1 \
+  --api-key-env DEEPSEEK_API_KEY \
+  --model deepseek-flash \
+  --context agenttrial-suites/codebase-decay-b2b-retail-py/treatments/path_a_guide.md
 ```
 
-A few things to know about these commands:
-- `--context` is **repeatable**. Files enter the system prompt in exact CLI order (folders expand in sorted relative path order, skipping dot-dirs and recording them in `context_skipped`).
-- Phase 1 uses `cold_per_task` sessions (fresh session per `(task_id, attempt)`, continuous across iterations within it).
-- `--tasks task_01..task_10` runs tasks in slices. Use `-v` for verbose stderr progress or check `.logs/<arm>/<run_id>.log` for DEBUG diagnostics.
+- `--context` is **repeatable** and preserves exact CLI order. Folders expand in sorted relative path order and skip dot-directories (recording skipped entries in `context_skipped`).
+- All `--context` files are copied into `treatments/<arm>/context/` when the arm is created; editing the live files later never affects a running or resumed arm.
+
+### Step 4: Generate the report
+
+```bash
+agenttrial report b2b-retail-demo
+agenttrial report b2b-retail-demo --json
+```
+
+`report` prints a side-by-side summary (tokens, cost, passes, regressions, and recorded notes) and atomically writes `./agenttrial_runs/b2b-retail-demo/REPORT.md` (byte-identical on regeneration, no local paths, never overwrites a human-authored `README.md`).
 
 ---
 
-## 3. Resume After a Stall (With Raised Limits)
+## 2. Try It Offline First (`stub` Agent, Zero Cost)
 
-Sometimes an arm stops because the model hit a limit. For example, if `task_12` stalls at the token cap (exit `6`), the arm stops cleanly without running `task_13` on broken code. You can then resume it, optionally with a higher limit. **Omit all treatment flags** on resume (passing any treatment flag exits `2` with `E_TREATMENT_FROZEN`) - `agenttrial` loads the frozen treatment directly from `treatments/guided/treatment.json`. This example resumes the `guided` arm with a raised token cap:
+Before paying for API calls on a new machine or new suite, you can run the entire runner loop locally with no API key using the scripted `stub` agent and the bundled `examples/minimal-v1` suite:
+
+```bash
+agenttrial validate examples/minimal-v1
+
+agenttrial run \
+  --suite examples/minimal-v1 \
+  --experiment-id demo-offline \
+  --arm baseline \
+  --agent stub \
+  --stub-script examples/minimal-v1/stub_script.json
+
+agenttrial status demo-offline
+agenttrial report demo-offline
+```
+
+---
+
+## 3. Going Deeper: Advanced Options
+
+Once the basics work, layer these options in as needed.
+
+### Run a small slice first & choose where results live
+
+Before running all 37 tasks, run a cheap 3-task slice into a dedicated results directory (for example a clone of [agenttrial-runs](https://github.com/hamednourhani/agenttrial-runs)). Add `--require-clean` to fail fast if the suite git repository has uncommitted changes:
 
 ```bash
 agenttrial run \
-  --experiment-id context-ab-01 \
+  --suite agenttrial-suites/codebase-decay-b2b-retail-py/suite \
+  --require-clean \
+  --experiment-id b2b-retail-pilot \
+  --arm unguided \
+  --tasks task_01..task_03 \
+  --runs-root ./agenttrial-runs/experiments \
+  --agent direct_api \
+  --base-url https://api.deepseek.com/v1 \
+  --api-key-env DEEPSEEK_API_KEY \
+  --model deepseek-flash
+```
+
+Results directory precedence: `--runs-root` -> `$AGENTTRIAL_RUNS_ROOT` -> `./agenttrial_runs/`.
+
+### Supply pricing for custom models or hosts
+
+If your `(host, model)` pair is not in the bundled `pricing.json`, costs print as `n/a` (never `$0`). Pass USD per 1M tokens when creating each arm so both arms record identical pricing:
+
+```bash
+agenttrial run \
+  --suite agenttrial-suites/codebase-decay-b2b-retail-py/suite \
+  --experiment-id b2b-retail-priced \
+  --arm unguided \
+  --agent direct_api \
+  --base-url https://api.deepseek.com/v1 \
+  --api-key-env DEEPSEEK_API_KEY \
+  --model deepseek-flash \
+  --price-input-uncached 0.28 \
+  --price-input-cached 0.028 \
+  --price-output 0.42
+```
+
+For reasoning models that reject a `temperature` parameter, pass `--temperature none`.
+
+### Understand & adjust operational safety caps
+
+Defaults are intentionally generous safety nets so multi-file runs do not stall prematurely:
+
+| Flag | Default | What it caps |
+| --- | ---: | --- |
+| `--max-iters` | `10` | Gate retries per task |
+| `--max-task-tokens` | `20000000` | Total input + output tokens per task |
+| `--max-response-tokens` | `16384` | Output tokens per single model reply |
+| `--step-cap` | `150` | Model turns (+ tool calls) per iteration |
+| `--auto-smoke-retries` | `3` | Auto pre-gate boot-fix turns (`0` skips smoke check) |
+| `--request-timeout` | `240.0` | Seconds to wait per HTTP request |
+| `--provider-retries` | `5` | Retries on HTTP `429`/`5xx`/network errors |
+
+**Tighten on demand** for budget-sensitive experiments (for example `--max-iters 3 --max-task-tokens 2000000`). **Important:** operational limits are not remembered between invocations - repeat non-default limit flags on replicates and resumes.
+
+### Resume after a stall (exit `6`) or provider error (exit `7`)
+
+**Omit all treatment flags** on resume (passing `--model`, `--temperature`, `--context`, or `--metrics` exits `2` with `E_TREATMENT_FROZEN`). Optional flags accepted on resume are the 7 operational flags above plus `--tasks` and `--api-key-env`:
+
+```bash
+agenttrial run \
+  --experiment-id b2b-retail-demo \
   --arm guided \
-  --max-task-tokens 16000000
+  --max-task-tokens 32000000 \
+  --step-cap 200
 ```
 
-Optional flags accepted on resume (also usable at start): `--max-iters`, `--max-task-tokens`, `--max-response-tokens` (records a `limits_changed` note when changed), `--auto-smoke-retries`, `--step-cap`, `--request-timeout`, `--provider-retries`, `--tasks`, and `--api-key-env`.
+What happens automatically on resume:
+- **Already-passed tasks are skipped.**
+- **Live `--context` files are never re-read** - frozen copies in `treatments/<arm>/context/` are used.
+- **If a task stalled mid-way**, the workspace resets cleanly to that task's `base_commit` and restarts as `attempt 2` (or higher).
+- **`run-log.jsonl` is strictly append-only:** failed attempts keep their full logs, tokens, and cost in the totals.
+- **Changes are recorded honestly** via `experiment_note` events (`task_resumed`, `limits_changed`, `runner_changed`), surfaced under `## Notes` in `REPORT.md`.
 
-On resume, the following happens automatically:
-- Already-passed tasks (`01..11`) are skipped.
-- Live external `--context` files are **never** re-read.
-- Workspace resets to `task_12`'s clean `base_commit`.
-- `attempt` increments (`1 -> 2`) with fresh iteration/token counters.
-- `experiment_note` events (`task_resumed`, `limits_changed`) are appended to `run-log.jsonl` and shown in `REPORT.md`.
-- Failed attempt tokens and cost remain in totals (reports sum all `iteration_finished` events).
+### Run replicates (`--run-id`)
 
-A provider or network problem is handled differently from a model stall. If an API HTTP 5xx or network drop occurs, the runner exits `7` (`infra_error`), which is resumable without being mislabeled as a model stall.
-
----
-
-## 4. Fork a New Arm Mid-Experiment (`--fork-from`)
-
-Forking branches a new arm from an existing arm's passed-task checkpoint. Use it for a mid-stream treatment swap or to avoid re-paying for the prefix of tasks that already passed. This example forks `guided-alt-model` from the `guided` arm after `task_10`:
+To measure variance across multiple runs of the exact same arm, pass a new `--run-id` and omit all treatment flags (repeating your experiment's operational limit flags):
 
 ```bash
 agenttrial run \
-  --experiment-id context-ab-01 \
+  --experiment-id b2b-retail-demo \
+  --arm guided \
+  --run-id run-02
+```
+
+`report` lists every replicate individually with zero cross-run averaging.
+
+### Branch mid-experiment with `--fork-from`
+
+Forking clones an existing arm's git workspace at a passed task checkpoint (preserving full history) so you can test a treatment swap without re-paying for the prefix of tasks that already passed:
+
+```bash
+agenttrial run \
+  --experiment-id b2b-retail-demo \
   --arm guided-alt-model \
   --fork-from guided:run-01@task_10 \
   --agent direct_api \
-  --base-url https://api.example.com/v1 \
-  --api-key-env MY_PROVIDER_API_KEY \
-  --model alt-model-name \
-  --context ./AGENTS.md
+  --base-url https://api.deepseek.com/v1 \
+  --api-key-env DEEPSEEK_API_KEY \
+  --model deepseek-chat \
+  --context agenttrial-suites/codebase-decay-b2b-retail-py/treatments/path_a_guide.md
 ```
 
-When you run this, `agenttrial` requires the source `(arm, run_id)` lock to be free, clones its git workspace preserving full history, records `forked_from` (with `inherited_task_ids`) in `treatments/guided-alt-model/treatment.json`, runs from `task_11` onward, and prints `Forked from guided at task_10` in `REPORT.md`.
+The source arm's lock must be free. `REPORT.md` marks the forked arm (`Forked from guided at task_10`) and keeps inherited tasks' costs attributed to the source arm.
+
+### Monitor progress & debug failures
+
+- **Live status:** `agenttrial status b2b-retail-demo --json` (shows `running | stale | stalled | infra_error | partial | pending | passed`, tokens, cost so far, and `next_action`).
+- **Verbose console output:** add `-v` (or `-q` for warnings/errors only).
+- **Operator debug log:** `<runs_root>/<experiment_id>/.logs/<arm>/<run_id>.log` (path-scrubbed, gitignored).
+- **Redacted HTTP wire log:** add `--log-http` when diagnosing provider quirks (writes redacted request/response bodies to `.logs/` only).
 
 ---
 
-## 5. Generate Reports & Analyze Results
+## Related Pages
 
-Use `report` to see how each arm did. The first command prints the summary and writes `REPORT.md`; the second gives the same information in a form scripts can read:
-
-```bash
-# Print per-arm/per-task summary and atomically write <experiment_id>/REPORT.md
-agenttrial report context-ab-01
-
-# Machine-readable summary for scripts or AI agents
-agenttrial report context-ab-01 --json
-```
-
-`REPORT.md` is byte-identical on regeneration (no generation timestamp or local paths) and never touches a human-authored `README.md` inside the experiment directory.
-
----
-
-## Related pages
-
-Full CLI flags, `--json` shapes, and exit codes live in [../reference/cli.md](../reference/cli.md), which is the authoritative reference. For interpreting the results, see [../agents/analyzing-runs.md](../agents/analyzing-runs.md).
+- Authoritative CLI flags, `--json` shapes, and exit codes: [../reference/cli.md](../reference/cli.md)
+- Logging, console output, and no-silent-degradation rules: [../reference/observability.md](../reference/observability.md)
+- Reading and interpreting results honestly: [../agents/analyzing-runs.md](../agents/analyzing-runs.md)

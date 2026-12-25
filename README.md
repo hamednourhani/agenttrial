@@ -78,41 +78,40 @@ Results are written to `./agenttrial_runs/quickstart-demo/`.
 
 Quick checklist before running:
 1. Install `agenttrial` (see [Install](#install)).
-2. Point `--suite` at a local Suite Pack (for example a clone of [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites)) or author your own with the [suite authoring guide](docs/guides/suite-authoring.md).
-3. Export your provider's API key in your shell (for example `export MY_PROVIDER_API_KEY=...`). `agenttrial` reads only the env var *name* you pass via `--api-key-env` so the wrong key is never sent to a third-party host.
+2. Clone [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites) (or author your own with the [suite authoring guide](docs/guides/suite-authoring.md)).
+3. Export your provider's API key in your shell (for example `export DEEPSEEK_API_KEY=...`). `agenttrial` reads only the env var *name* you pass via `--api-key-env` so the wrong key is never sent to a third-party host.
 4. Run the control arm, add a treatment arm on the same `--experiment-id`, and generate the report.
 
 **1. Control arm (minimum required flags - creates the experiment and freezes the suite snapshot):**
 
 ```bash
 agenttrial run \
-  --suite path/to/your-suite \
-  --experiment-id my-trial \
+  --suite agenttrial-suites/codebase-decay-b2b-retail-py/suite \
+  --experiment-id b2b-retail-demo \
   --arm unguided \
   --agent direct_api \
-  --base-url https://api.example.com/v1 \
-  --api-key-env MY_PROVIDER_API_KEY \
-  --model your-model-name
+  --base-url https://api.deepseek.com/v1 \
+  --api-key-env DEEPSEEK_API_KEY \
+  --model deepseek-flash
 ```
 
 **2. Treatment arm (omits `--suite` to reuse the frozen snapshot; adds `--context`):**
 
 ```bash
 agenttrial run \
-  --experiment-id my-trial \
+  --experiment-id b2b-retail-demo \
   --arm guided \
   --agent direct_api \
-  --base-url https://api.example.com/v1 \
-  --api-key-env MY_PROVIDER_API_KEY \
-  --model your-model-name \
-  --context ./AGENTS.md \
-  --context ./docs/rules/
+  --base-url https://api.deepseek.com/v1 \
+  --api-key-env DEEPSEEK_API_KEY \
+  --model deepseek-flash \
+  --context agenttrial-suites/codebase-decay-b2b-retail-py/treatments/path_a_guide.md
 ```
 
 **3. Generate the report (prints summary and writes `REPORT.md`):**
 
 ```bash
-agenttrial report my-trial
+agenttrial report b2b-retail-demo
 ```
 
 Example `REPORT.md` output (arms compared side by side with no hidden averages or pre-judged verdicts):
@@ -133,32 +132,32 @@ Add these only when you need them (safe defaults are already configured for mult
 ```bash
 # 1. Run a small slice into a custom results folder first
 agenttrial run \
-  --suite path/to/your-suite \
-  --experiment-id my-trial \
+  --suite agenttrial-suites/codebase-decay-b2b-retail-py/suite \
+  --experiment-id b2b-retail-demo \
   --arm unguided \
   --agent direct_api \
-  --base-url https://api.example.com/v1 \
-  --api-key-env MY_PROVIDER_API_KEY \
-  --model your-model-name \
+  --base-url https://api.deepseek.com/v1 \
+  --api-key-env DEEPSEEK_API_KEY \
+  --model deepseek-flash \
   --tasks task_01..task_03 \
   --runs-root ./runs
 
 # 2. Supply USD-per-1M-token pricing if your (host, model) is not in pricing.json
 agenttrial run \
-  --experiment-id my-trial \
+  --experiment-id b2b-retail-demo \
   --arm guided \
   --agent direct_api \
-  --base-url https://api.example.com/v1 \
-  --api-key-env MY_PROVIDER_API_KEY \
-  --model your-model-name \
-  --context ./AGENTS.md \
+  --base-url https://api.deepseek.com/v1 \
+  --api-key-env DEEPSEEK_API_KEY \
+  --model deepseek-flash \
+  --context agenttrial-suites/codebase-decay-b2b-retail-py/treatments/path_a_guide.md \
   --price-input-uncached 0.28 \
   --price-input-cached 0.028 \
   --price-output 0.42
 
 # 3. Tighten or raise operational safety caps on resume (no treatment flags)
 agenttrial run \
-  --experiment-id my-trial \
+  --experiment-id b2b-retail-demo \
   --arm guided \
   --max-iters 5 \
   --max-task-tokens 5000000 \
