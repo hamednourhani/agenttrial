@@ -614,6 +614,8 @@ def test_delete_source_suite_and_context_then_resume_with_notes_and_frozen_guard
         )
 
     # Resume with updated limits & runner version -> succeeds from snapshot + frozen context.
+    from agenttrial.contracts.defaults import get_package_version
+
     engine2 = ExperimentEngine(_make_registry(STUB_SCRIPT, ws))
     res2 = engine2.run(
         RunConfig(
@@ -626,7 +628,7 @@ def test_delete_source_suite_and_context_then_resume_with_notes_and_frozen_guard
                 auto_smoke_retries=2,
                 step_cap=5,
             ),
-            runner_version="0.2.0",
+            runner_version=f"{get_package_version()}+next",
         )
     )
     assert res2.outcome == RunOutcome.PASSED

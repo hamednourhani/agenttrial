@@ -15,7 +15,7 @@ Each concept has exactly one word.
 | **Arm** | A named treatment configuration inside an experiment (e.g., `unguided`, `guided`, `model-x`). Frozen in `treatments/<arm>/treatment.json`. Supports arbitrary N arms. |
 | **Run** | One independent replicate execution of an arm, identified by `run_id` (default `run-01`). Supports K replicates per arm; reports list replicates separately without averaging. |
 | **Treatment** | The frozen identity of what an arm tests, stored in `treatments/<arm>/treatment.json` (canonical field list: [reference/schemas.md](reference/schemas.md)). Cannot change when resuming an arm. |
-| **Limits** | Operational safety caps (`max_iters`, `max_task_tokens`, `auto_smoke_retries`, `step_cap`). Logged on every `task_started.limits` and changeable on resume (emits `limits_changed`). |
+| **Limits** | Operational safety caps (`max_iters`, `max_task_tokens`, `auto_smoke_retries`, `step_cap`), plus resumable operational overrides (`max_response_tokens`, `request_timeout`, `provider_retries`). Logged on `task_started.limits` and/or `limits_changed` on resume. |
 | **Task** | One ordered blind requirement in a Suite Pack (e.g., `task_01`, `task_02`), executed cumulatively on the workspace left by prior passed tasks. |
 | **Session** | The agent's conversation memory. Under the default `cold_per_task` mode, one fresh session starts per `(task_id, attempt)` and continues across iterations within that attempt. |
 | **Iteration** | One outer repair cycle within a task (`1..max_iters`): one agent turn, optional smoke-fix turns, and one black-box gate evaluation. |

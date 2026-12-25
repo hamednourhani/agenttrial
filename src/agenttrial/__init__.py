@@ -1,3 +1,5 @@
 """agenttrial - controlled, reproducible, longitudinal A/B experiment runner."""
 
-__version__ = "0.1.0"
+from agenttrial.contracts.defaults import get_package_version
+
+__version__ = get_package_version()
