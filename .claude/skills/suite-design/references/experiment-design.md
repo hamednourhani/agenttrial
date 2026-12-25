@@ -1,6 +1,6 @@
 # Experiment Design: variable, arms, replicates, budget, confounds
 
-Read at stage 3. These are planning heuristics, not rules. State them as recommendations and let the user decide.
+Read at step 2 and step 4. These are planning heuristics, not rules. State them as recommendations and let the user decide.
 
 ## 1. One question, one variable
 
@@ -57,7 +57,7 @@ Known confounds to name in the write-up:
 
 ## 6. Budget
 
-- Plan from a **pilot**, not from a guess: run one arm on 3 tasks and read the measured cost per iteration (stage 7).
+- Plan from a **pilot**, not from a guess: run one arm on 3 tasks and read the measured cost per iteration (run-experiment skill, pilot stage).
 - `estimate = arms x replicates x tasks x iterations_per_task x cost_per_iteration`; later tasks usually cost more because the code is larger.
 - If the estimate is above the ceiling, cut in this order: replicates beyond 3, tasks (shorter suite), then arms. Do not cut the control.
 
@@ -66,3 +66,8 @@ Known confounds to name in the write-up:
 - **Baseline:** one replicate per arm. Describe what happened; do not generalize.
 - **Suggestive:** 3 or more replicates per arm with arms clearly separated and the same direction in every replicate.
 - **Never claim:** statistical significance (the tool computes none), or causes beyond the single variable changed.
+
+## 8. Single attempt when feedback would leak answers
+
+When a failed check shows the expected value (as gate feedback does), a second attempt lets a path read the answers and pass. For questions about whether the agent knows something, run each repeat with `--max-iters 1` and repeat the flag on every command (limits are not remembered). Mention the decision in the "Decided for you" list.
+

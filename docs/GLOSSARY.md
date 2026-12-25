@@ -1,10 +1,8 @@
 # Glossary
 
-> **Status:** Normative
-> **Read this when:** Checking exact terminology used across code, schemas, CLI, and docs.
-> **Source of truth:** This file (keep code identifiers aligned with these terms).
+This page defines the terms used across the code, schemas, CLI, and docs, such as suite, arm, run, iteration, and attempt. Check it whenever a word in another page is unclear. It is for everyone.
 
-One word per concept:
+Each concept has exactly one word.
 
 | Term | Exact Definition |
 | --- | --- |
@@ -28,3 +26,5 @@ One word per concept:
 | **Stall** | A non-passing task outcome caused by exhausting a budget or limit (`max_iters`, `token_cap`, `step_cap`, `context_overflow`). Exits `6`; resumable. |
 | **Infra Error** | A provider or transport failure (HTTP 5xx, rate-limit exhaustion, network drop) distinct from a model stall. Exits `7`; resumable. |
 | **Fork** | Creating a new arm by cloning an existing arm's git workspace at a passed task commit via `--fork-from`, recording `forked_from` (with `inherited_task_ids`) in the new arm's `treatment.json`. |
+
+This file is the source of truth for terminology; keep code identifiers aligned with these terms.

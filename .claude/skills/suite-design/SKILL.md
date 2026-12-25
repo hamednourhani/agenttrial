@@ -1,172 +1,122 @@
 ---
 name: suite-design
-description: Design an agenttrial experiment and write its Suite Pack step by step. Use when the user wants to compare AI coding setups (context files, models, prompts, skills) on a domain, split a problem into tasks, choose arms and replicates, write and validate scenarios, run the experiment, or read its report.
+description: Turn an idea into a validated agenttrial experiment with minimal effort from the user. Use when the user wants to compare AI coding setups (context files, guides, facts, models, prompts) on a task or domain, or wants help understanding a domain and breaking it into tasks, scenarios, and runs. Asks only for the goal, the provider and model when not discoverable, and where to store the suite and results; decides everything else, writes and proves the Suite Pack, then hands off to run-experiment and reports what it decided.
 ---
 
-# Suite Design: from a question to a finished experiment
+# Suite Design: from an idea to a validated, proven experiment
 
-You guide a user through designing, building, running, and reporting an `agenttrial` experiment. Work **one stage at a time**, interactively. Keep a running brief in `EXPERIMENT.md` (copy `templates/EXPERIMENT.md` into the user's own suites repository, never into the runner repository).
+You are the user's assistant for **defining** an `agenttrial` experiment. Do the heavy work yourself: understand the domain, break it into tasks and checks, choose sensible settings, write and prove the suite. Ask the user only what is critical (rule 4). Running and analysing is the job of the sibling skill [run-experiment](../run-experiment/SKILL.md), which you continue into at the end.
 
-This skill is plain Markdown and works with any agent. Where a step says `Run:`, run it if you can execute commands; otherwise print the exact command, ask the user to run it, and ask them to paste the output.
+This skill is plain Markdown and works with any assistant. Where a step says `Run:`, run it yourself if you can execute commands. If you cannot, print the exact command, say what it does, and ask the user to run it and paste the output.
 
-**Authoritative rules live elsewhere; read them, do not guess them.** Read these before stage 6 (in a checkout of the runner they are at the paths shown; otherwise fetch them from the runner repository):
+**Authoritative rules live elsewhere; read them, do not guess them.** In a runner checkout they are at the paths shown; otherwise use `agenttrial guide suites`, `agenttrial guide using`, and `agenttrial schemas show <kind>`.
 - Suite rules: [docs/guides/suite-authoring.md](../../../docs/guides/suite-authoring.md)
 - Gate and scenario semantics: [docs/adapters/python-subprocess-gate.md](../../../docs/adapters/python-subprocess-gate.md)
 - Schemas and examples: [docs/reference/schemas.md](../../../docs/reference/schemas.md)
 - Commands, flags, `--json` shapes, exit codes: [docs/reference/cli.md](../../../docs/reference/cli.md)
-- Running, resuming, forking: [docs/guides/experiments.md](../../../docs/guides/experiments.md)
+- Agent adapter, provider, pricing: [docs/adapters/direct-api.md](../../../docs/adapters/direct-api.md)
 
-Supporting playbooks in this skill (read each when its stage starts): `references/experiment-design.md`, `references/task-splitting.md`, `references/scenario-writing.md`, `references/validate-errors.md`, `references/interpreting-results.md`.
+Playbooks in this skill (read each when its stage starts): `references/experiment-design.md`, `references/task-splitting.md` (includes how to crunch source material), `references/scenario-writing.md`, `references/arms-context-and-models.md`, `references/validate-errors.md`. The brief you keep is `templates/EXPERIMENT.md`.
 
 ## Using this skill (for the human)
 
-Start a conversation in **your own suites repository** and say: "Use the suite-design skill. I want to find out whether ...". The assistant will ask a few questions at a time, propose defaults, and ask you to confirm each stage before moving on. It will not write files or spend money without your explicit confirmation.
+Say what you want to find out, for example: "I want to see whether giving the model this document makes it answer better." You may also point to material (a document, a spec, a codebase). You will be asked for the goal, maybe the provider and model, and where to save the suite and the results. Everything else is decided for you, written down, and summarised at the end so you can change it.
 
-## Interaction rules (apply at every stage)
+## Interaction rules (apply at every step)
 
-1. Announce `Stage N of 8: <name>` and its goal. Never run ahead.
-2. Ask at most **three questions per message**. Give a recommended default for each and one sentence on why it matters.
-3. End each stage with a short decision summary and ask: **confirm, change, or go back**. Write confirmed decisions into `EXPERIMENT.md` before moving on.
-4. Before writing or overwriting files, show the file tree and get confirmation.
-5. Before any run that calls a model, show the estimate, the arms, replicates, and tasks, and require an explicit "run".
-6. Ask only for the **name** of the environment variable that holds an API key. Never ask for the value and never write it to a file.
-7. After every command, say in plain language what ran (experiment, arm, run, task), what happened, the cost so far if known, and what comes next.
-8. Never hide problems. Report provider errors, stalls, validation failures, and surprising results as they are, with the likely cause and the options. Do not retry silently, loosen a scenario to make a run pass, or change limits mid-experiment without explaining the consequence (stage 8).
-9. Be honest about scope. If something the user wants is outside what the tool supports today, say so and stop; do not invent a workaround.
+1. **Announce each step in one line:** what you are doing and why it matters.
+2. **Tell, do not ask.** Say in one line what you are about to do, then do it: read-only commands, writing new files in folders the user chose, free offline runs in a scratch folder. **Ask for a yes only before:** spending money, overwriting or deleting existing files, changing a paused or finished run, or committing to git.
+3. **Discover before asking.** What a read-only command or the files can tell you (how the tool runs, which key variables exist by name, existing suites and results folders, material the user pointed to) you find yourself.
+4. **Ask only what is critical.** The only questions: (a) the goal, if not stated; (b) provider and model, only when the environment does not settle it; (c) where to store the suite and the results (always propose full paths, never assume); (d) anything unsupported or so ambiguous that you cannot go on; (e) the spend gate in run-experiment. Decide everything else yourself with the playbooks. One question per message.
+5. **Decide and disclose.** Every decision you make for the user goes into `EXPERIMENT.md` under "Decided for you" with its reason, and into the final feedback message with how to change it.
+6. **Never ask twice.** A decision already given in this conversation or in `EXPERIMENT.md` is carried over.
+7. **Secrets:** only the **name** of the key variable. Never ask for, print, or write the value.
+8. **Never hide problems.** Report validation failures and surprising results as they are. Do not loosen a scenario to make a check pass.
+9. **Scope honesty, only when it applies.** If the user asks for something the tool does not support, say so in one line and offer the nearest supported options.
+10. **Keep it short and plain.** Open each message with what is done, what is happening, what is next, in plain words ("test files", "run A and run B"), not tool jargon (arm, gate, snapshot). Give detail only when asked ("explain", "why", "more"); put detail in `EXPERIMENT.md`.
 
-## Stage 1 of 8: Preflight
+## Step 1: Preflight (silent)
 
-**Goal:** know what this installation supports.
-
+**Why:** plan only with what this installation supports.
 **Do:**
-- Run: `agenttrial schemas --json`
-- Run: `agenttrial adapters --json`
-- If the command is missing, tell the user to install the tool (see the runner README) and stop.
+- Find out how the tool runs: bare `agenttrial --help`, else `uv run agenttrial --help` in a runner checkout (a `pyproject.toml` naming `agenttrial`). Use the first form that works.
+- Run: `agenttrial adapters --json` and `agenttrial schemas --json`.
+- **Say nothing about the results.** Do not list what is supported. Start by asking for the goal (or go on if it was already stated). If a command failed, tell the user what you tried and how to install the tool (clone the runner, then `uv sync`).
 
-**Done when:** both commands succeeded, and the supported schema versions and adapters are recorded in `EXPERIMENT.md`. Plan only with what they report.
+**Done when:** you know how the tool runs and what it supports.
 
-## Stage 2 of 8: What do you want to learn?
+## Step 2: Goal and fit
 
-**Goal:** a falsifiable question with one variable and one primary outcome.
-
-**Ask:**
-1. What is the question, in one sentence?
-2. What do you vary: a context file or guide, a prompt or skill (supplied as context), a model, the agent adapter, or a limit?
-3. Which outcome matters most: cost to extend, first-try pass rate, regressions and recovery, or code structure?
-
+**Why:** one variable and one outcome make a result readable.
 **Do:**
-- Restate the question as a hypothesis with a prediction ("arm B needs fewer tokens than arm A by task 20").
-- Map it to measures using the table below, and name the pitfall that applies.
-- **Check domain fit.** Phase 1 supports a Python system exposed as an in-process object whose `handle(request: dict)` returns a response dict (see the gate spec). If the user's problem is a web UI, a networked service, database-bound, or not Python, say so plainly and stop here.
+- Ask for the goal only if it is missing. Restate it silently as a hypothesis with one variable (a guide, facts, a prompt or skill text, a model, or a limit) and one primary outcome. Default outcome: scenarios passed, plus iterations and tokens.
+- **Check fit.** Phase 1 tests a Python system whose `handle(request)` returns a response dict, built by the agent. If the goal needs another kind of system, an answer graded as free text, or another agent, say so in one line and offer the nearest supported design. For example, a fact question becomes a system that returns one word per question, so exact matching grades it.
+- Map the goal to measures with `references/experiment-design.md`.
 
-| Question | Vary | Primary measures | Watch out for |
-| --- | --- | --- | --- |
-| Does a guide or `AGENTS.md` help? | `--context` | cost, iterations, first-try pass, regressions | Context tokens are part of the cost; report them |
-| Which model is better? | `--model` | pass and stall rate, cost | Same context, temperature, and limits in every arm |
-| Does a prompt or skill help? | `--context` | as above | Change one thing at a time |
-| Do limits change outcomes? | limits | stall rate, cost | A mid-run limit change is a recorded deviation |
-| Does structure drift differ? | any | `python_ast` metrics | Supporting evidence only, never a verdict |
+**Done when:** hypothesis, variable, outcome, and fit are recorded in `EXPERIMENT.md` (kept in the conversation until the location is known).
 
-**Done when:** `EXPERIMENT.md` holds the hypothesis, the single variable, the primary outcome, and the domain-fit verdict.
+## Step 3: Understand and crunch
 
-## Stage 3 of 8: Design the arms
+**Why:** the tests define what "correct" means, and the agent never sees them. This is where you do the heavy work so the user does not have to.
+**Do (no questions unless a critical fact is missing):**
+- If the user pointed to material (documents, specs, code, facts), read it. Extract entities, operations, rules, invariants, and edge cases. Otherwise build the domain from the goal (prefer one that grows by accumulation).
+- Define the `handle(request)` interface: operations, request fields and types, response data, error codes. Draft `standing_brief.md` (public contract only, no hints about tests or architecture).
+- Decide the number and order of tasks with `references/task-splitting.md`. Default: one task for a single-fact or single-capability question; a pilot of 5 to 8 tasks for questions about accumulation, and a longer sequence only when the user asked for one.
+- Write the scenarios (read `references/scenario-writing.md`), including at least one that stays true for every path. Build a coverage table: rule, task, scenario.
+- Explain it in plain language once, briefly: what each task asks, what each check proves, and why this order. Put the full table in `EXPERIMENT.md`.
+- Check for leaks: if gate feedback would reveal expected values, plan a single attempt per run (step 4).
 
-**Goal:** a fair comparison the budget can afford. Read `references/experiment-design.md`.
+**Done when:** interface, brief, task list, scenarios, and coverage table are drafted and recorded.
 
-**Ask:**
-1. What is your budget ceiling (money and time)?
-2. How strong a claim do you want to make (exploration, or something you will publish)?
+## Step 4: Runs and settings
 
+**Why:** runs must differ in one thing only. Read `references/arms-context-and-models.md`.
+**Do (decide, do not ask, except provider and model when ambiguous):**
+- Default: two runs types, a control with nothing extra and one treatment; three repeats of each. Three types only for an ablation. Keep the control.
+- Write any context file the treatment needs (for example a fact sheet or guide) from the user's material, in the order and one concern per file; ask for a path only if the user must supply the content. Store guides outside the suite.
+- Provider and model: infer from the key variable names, earlier experiments, and the user's words. Ask only if more than one fits, or none. Pricing unknown means cost shows `n/a`; do not ask for prices unless the user cares about cost.
+- Limits for all runs, from the experiment design playbook (single attempt when feedback would leak expected values). Default metrics.
+
+**Done when:** settings are recorded in `EXPERIMENT.md`, each with its reason.
+
+## Step 5: Locations (critical, always ask)
+
+**Why:** files and results must live where the user expects.
+**Do:** propose two full paths and ask once, in one message: the **suite folder** (for example `<suites-repo>/<suite-id>/suite`, using a suites repository you found) and the **results folder** (recommended: outside the suites repository; or the default `./agenttrial_runs`; or `AGENTTRIAL_RUNS_ROOT`). The brief and guide files go beside the suite. Propose the experiment id (matches `^[a-z0-9][a-z0-9._-]{0,63}$`) without asking.
+
+**Done when:** the user gave or accepted both paths.
+
+## Step 6: Write, validate, prove (no questions)
+
+**Why:** a validated and proven suite means the first paid run cannot fail on structure, and the checks can both pass and fail.
 **Do:**
-- Recommend **2 arms** (control and treatment, one variable). Use **3** only for an ablation or dose-response, or a two-model comparison. Avoid more than 4.
-- Recommend **replicates** (`--run-id run-01`, `run-02`, ...): one run is a baseline, not a verdict; suggest 3 or more per arm when the budget allows.
-- List every setting that must be identical across arms except the variable.
-- Decide the **limits now, for all arms**, so nobody needs to raise them mid-run.
+1. Say which files you are creating and where (`suite.json`, `standing_brief.md`, `tasks/`, `scenarios/`, optional `hooks.py`; start from `templates/suite/`), then write them, plus the guide files and `EXPERIMENT.md`. Use `agenttrial schemas show suite` and `agenttrial schemas show scenario` for exact shapes.
+2. Loop until clean: Run: `agenttrial validate <suite> --json`. Fix errors using `references/validate-errors.md`. Then Run: `agenttrial inspect <suite> --json`.
+3. **Prove it, free and offline:** write a reference stub script and run it as an arm into a scratch results folder: `agenttrial run --suite <suite> --arm reference --agent stub --stub-script <file> --experiment-id <proof-id> --runs-root <scratch-dir> --max-iters 1`. Every check must pass. Then run a deliberately wrong variant per important rule with `--max-iters 1`; each must fail at the intended check.
 
-**Done when:** `EXPERIMENT.md` lists arms (name and what differs), replicates, shared settings, limits, and the budget ceiling.
+**Done when:** `validate` is valid, the reference passes everything, and each wrong variant fails where intended.
 
-## Stage 4 of 8: Domain and public interface
+## Step 7: Hand off and give feedback
 
-**Goal:** a domain the agent can build and a precise black-box interface.
+**Why:** the user should see what was decided on their behalf, and the run should start without another round of questions.
+**Do:** send one short message: what was built, where the files are, and the list "Decided for you" (at most six lines: task and checks, runs and repeats, provider and model, limits, anything unusual) with how to change any of it. Then continue straight into the **run-experiment** skill; its spend gate is the next and only question.
 
-**Ask:**
-1. What system should the agent build, and what are its main operations?
-2. What are the core entities and the rules between them?
-
-**Do:**
-- Prefer a domain that **grows by accumulation** (several entities, rules between them, state over time), so later tasks stress earlier code.
-- Define the interface as the `handle(request)` envelope: operation names, request fields and types, response `data`, error codes (response shape: see the gate spec).
-- Draft `standing_brief.md` from it: public contract and vocabulary only. Never include architecture advice; it is shared by every arm.
-
-**Done when:** the operation list and error-code list are confirmed and a brief draft exists.
-
-## Stage 5 of 8: Split into tasks
-
-**Goal:** an ordered list of blind, incremental tasks. Read `references/task-splitting.md`.
-
-**Do:**
-- Propose an ordered list (id, title, one-line contract) for the user to edit.
-- Start with a **pilot slice of 5 to 8 tasks**, even if the full plan is longer.
-- Check each task: one observable contract, no hint of any future task.
-
-**Done when:** the user approved the ordered list and each task has one observable contract.
-
-## Stage 6 of 8: Write the suite
-
-**Goal:** a Suite Pack that passes `validate` and is shown to catch real defects. Read `references/scenario-writing.md` and the gate spec first.
-
-**Do:**
-1. Show the planned file tree (`suite.json`, `standing_brief.md`, `tasks/`, `scenarios/`, optional `hooks.py`) and get confirmation. Start from `templates/suite/`.
-2. Write the files, following the schemas in `docs/reference/schemas.md`.
-3. Loop until clean: Run: `agenttrial validate <suite> --json`. Explain each error with `references/validate-errors.md`, fix it, and re-run.
-4. Run: `agenttrial inspect <suite> --json` and show the task order.
-5. **Reference and mutants.** Write a small, test-only reference implementation as a stub script and run it as an arm (`--agent stub --stub-script <file>`). Every task must pass. Then create at least one deliberately wrong variant for each important rule and run it with `--max-iters 1`; each must fail at the intended task.
-
-**Done when:** `validate` reports valid, the reference run passes every task, and every mutant fails where intended.
-
-## Stage 7 of 8: Pilot, estimate, launch
-
-**Goal:** a measured estimate and an approved launch plan.
-
-**Do:**
-- Run a pilot on one arm and a small slice: Run: `agenttrial run --suite <suite> --arm <control> --agent direct_api --base-url <url> --api-key-env <ENV_NAME> --model <model> --experiment-id <id> --tasks task_01..task_03` (use the user's values).
-- Read per-iteration tokens and cost (`agenttrial status <id> --json`, `agenttrial report <id> --json`). Then estimate: `arms x replicates x tasks x iterations_per_task x cost_per_iteration`. Tell the user costs usually grow on later tasks as the code grows (a planning heuristic, not a rule).
-- If cost shows `n/a` (unknown pricing), say so and ask for a price or a ceiling instead of guessing.
-- Show the exact commands for every arm and replicate, plus the estimate, and require an explicit "run".
-
-**Done when:** the user approved the commands and the experiment id, and they are saved in `EXPERIMENT.md`.
-
-## Stage 8 of 8: Run, monitor, report
-
-**Goal:** finished arms and an honest write-up. Read `references/interpreting-results.md`.
-
-**Do:**
-- Run the arms in the agreed order. Narrate each result. Tell the user they can watch progress with `agenttrial status <id>`.
-- Map exit codes to actions:
-  - `6` stall (resumable): explain that raising a limit is a recorded deviation; either use the same raised limit for comparable arms or state the deviation in the write-up.
-  - `7` provider or network error (resumable): wait, then resume with `agenttrial run --experiment-id <id> --arm <arm>`.
-  - `5` conflict or lock held: read the message and explain it.
-  - `3` validation failure: return to stage 6.
-  - `2` usage error: fix the flag and re-run.
-- When arms finish: Run: `agenttrial report <id>` and read the summary.
-- Write the report with the user: question, setup, per-arm and per-replicate results side by side, every recorded note, caveats, and what the experiment does **not** show. Suggest the next experiment as a single changed variable.
-
-**Done when:** every planned arm and replicate has finished or has a stated reason, the report was generated, and a write-up with caveats exists.
+**Done when:** the feedback message was sent and run-experiment has started (or the user said they want to run later, in which case leave the file locations and exact commands).
 
 ## Maintaining this skill
 
-This skill was first written **against the documentation, before the runner was implemented**. It must be re-verified against the real tool before it is relied on. Treat the first full verification as part of Phase 1 Step 9 ([plan](../../../docs/phases/phase1-plan.md)); repeat the checklist whenever a schema, CLI flag, exit code, adapter, or the example suite changes.
+Re-verify whenever a schema, CLI flag, exit code, adapter, or the example suite changes, and before each release. `tests/skills/` enforce the mechanical parts.
 
 **Update checklist (do in order, tick each):**
-1. **Sync the template suite.** Replace `templates/suite/` with a copy of the runner's `examples/minimal-v1/`. Run: `agenttrial validate templates/suite --json` must be valid. The two directories must stay byte-identical (the Step 9 test enforces this).
-2. **Re-verify every command and flag** used in stages 1 to 8 against `agenttrial --help`, each subcommand's `--help`, and `docs/reference/cli.md`. Update the exit-code actions in stage 8.
-3. **Regenerate `references/validate-errors.md`** from the real validator: produce each error with a small negative fixture and copy the real wording; remove rows for errors that no longer exist; add rows for new ones.
-4. **Re-check suite and scenario rules** against `docs/adapters/python-subprocess-gate.md`, `docs/guides/suite-authoring.md`, and the schema files in `schemas/`. Do not copy rules into the skill; keep links.
-5. **Re-check the stub script format** used in stage 6 against `docs/reference/contracts.md` and `examples/minimal-v1/stub_script.json`.
-6. **Re-check domain-fit wording** in stage 2 against `agenttrial adapters --json`. If new languages or gates are supported, add a reference for authoring them and a branch in stages 2 and 4.
-7. **Replace heuristics with measurements** where real runs exist (typical iterations per task, how cost grows on later tasks, suitable pilot size). State the measurement and its conditions without naming private experiments or suites.
-8. **Run the checks:** `tests/skills/` and all end-of-iteration checks in [AGENTS.md](../../../AGENTS.md#enforcement--definition-of-done).
-9. **Run the acceptance walkthrough** from [docs/phases/step-9-suite-design-skill.md](../../../docs/phases/step-9-suite-design-skill.md#9-acceptance-manual-recorded-in-the-pr) on two unrelated toy domains and record the result in the PR.
-10. **Update the verification line below** (date, runner version or commit, who verified).
+1. **Sync the template suite.** Replace `templates/suite/` with a byte copy of `examples/minimal-v1/`; `agenttrial validate templates/suite --json` must be valid.
+2. **Re-verify every command and flag** against `agenttrial --help`, each subcommand's `--help`, and `docs/reference/cli.md`.
+3. **Regenerate `references/validate-errors.md`** from the real validator (one row per code, real wording).
+4. **Re-check supported adapters and provider wording** in steps 1, 2, and 4 against `agenttrial adapters --json` and `docs/adapters/direct-api.md`.
+5. **Re-check suite and scenario rules** by link, not by copying them.
+6. **Re-check the stub script format** (step 6) against `docs/reference/contracts.md` and `examples/minimal-v1/stub_script.json`.
+7. **Replace heuristics with measurements** where real runs exist, without naming private experiments.
+8. **Keep the two skills aligned:** the sections of `templates/EXPERIMENT.md` are what `run-experiment` reads.
+9. **Run** `tests/skills/` and all end-of-iteration checks in [AGENTS.md](../../../AGENTS.md#enforcement--definition-of-done).
+10. **Update the verification line below.**
 
-**Verification status:** verified on `2026-12-24` against `agenttrial` Phase 1 (post-review-4/5 fixes, `main` @ `dc21f6f`) with `tests/skills/test_suite_design_skill.py` and the two-domain acceptance walkthrough (Step 9).
+**Verification status:** rewritten on `2026-12-25` after a live trial (a one-task fact-versus-no-fact experiment, run end to end with a real provider) against `agenttrial` Phase 1 (`main` after PR #14). Mechanical checks are in `tests/skills/`. A second, unrelated-domain walkthrough must be recorded in the PR (Step 9 spec, section 8).

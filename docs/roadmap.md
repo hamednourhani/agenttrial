@@ -1,14 +1,14 @@
 # Roadmap
 
-> **Status:** Informative
-> **Read this when:** Checking whether a capability belongs in Phase 1 or a later phase.
-> **Product direction:** Optimize for reproducible experiments and clean extensibility first; defer hosted platforms, SaaS dashboards, and public leaderboards.
+This page shows what `agenttrial` includes in Phase 1 and what is deferred to later phases. Read it to check whether a capability belongs in the current release or a later one. It is for contributors and users deciding what to expect.
+
+The product direction is to optimize for reproducible experiments and clean extensibility first, and to defer hosted platforms, SaaS dashboards, and public leaderboards. This page is informative, not normative.
 
 ---
 
 ## Core Guardrail: Generalize the Seams, Not Speculative Features
 
-Ship a small, fully understood core paired with real experiments and concrete evidence. Build Phase 2+ adapters only when a real experiment requires them.
+In practice this means: ship a small, fully understood core paired with real experiments and concrete evidence. Build Phase 2+ adapters only when a real experiment requires them.
 
 ```mermaid
 flowchart LR
@@ -23,24 +23,24 @@ flowchart LR
 
 Detailed step-by-step plan: [phases/phase1-plan.md](phases/phase1-plan.md).
 
-Includes:
+Phase 1 includes:
 - Pure core engine, 5 JSON Schemas (`suite`, `scenario`, `provenance`, `treatment`, `run-log`), SchemaRegistry + in-memory upcaster.
 - 5 `Protocol` contracts + explicit in-process `AdapterRegistry`.
 - 6 concrete adapters (`local_git`, `direct_api`, `python_callable`, `python_subprocess`, `baseline_git`, `python_ast`) + built-in `stub` agent.
 - Snapshot-first execution, N arms x K runs, resume with changed limits, `--fork-from`, `--tasks`, repeatable `--context`, `PathScrubber`, `flock` locking.
 - 8 CLI commands (`validate`, `inspect`, `adapters`, `schemas`, `guide`, `run`, `status`, `report`) with deterministic `--json`, exit codes `0-7`, terminal report summary, and atomic `REPORT.md`.
-- Vendor-agnostic `suite-design` skill (`.claude/skills/suite-design/`; verified in Step 9): interactive playbook for designing an experiment, writing and validating a Suite Pack, running it, and reading the report.
+- Two vendor-agnostic skills (verified in Step 9): `suite-design` (`.claude/skills/suite-design/`) to design an experiment and write and validate a Suite Pack, and `run-experiment` (`.claude/skills/run-experiment/`) to run, monitor, resume, report, and analyse it.
 
 ---
 
 ## Phase 2 - External Agents, New Languages, Bundles & Agent Skill *(Deferred)*
 
-Do not build during Phase 1:
+Do not build any of the following during Phase 1:
 - **External CLI agent adapters:** `claude_code` CLI, `codex` CLI, `opencode` CLI (accepting `--model` via CLI and native agent tools/telemetry).
 - **Cohesive Agent Bundles / Profiles:** Group an `Agent` adapter with its native telemetry parser and optional richer metric collector(s) (e.g., `claude`, `codex` bundles) while keeping universal core telemetry and per-component overrides.
 - **Additional language & gate adapters:** `shell_command` smoke check, `http_blackbox` / `cli_subprocess` gates, `ts_ast` / `go_ast` metrics.
 - **Remote git `SuiteResolver`:** Optional `git+https://...@sha#subdir=...` resolver caching fetched suites locally.
-- **Vendor-specific skill packaging and richer skills:** The vendor-agnostic `suite-design` playbook ships in Phase 1 (Step 9). Phase 2 may add vendor wrappers, a results-analysis skill, and an installer command if real usage shows demand.
+- **Vendor-specific skill packaging and richer skills:** The vendor-agnostic `suite-design` and `run-experiment` playbooks ship in Phase 1 (Step 9). Phase 2 may add vendor wrappers and an installer command if real usage shows demand.
 - **Single-page user docs & installable release.**
 
 ---
@@ -60,6 +60,8 @@ Do not build during Phase 1:
 ---
 
 ## Explicit Non-Goals
+
+These are things `agenttrial` does not aim to become:
 - Hosted SaaS runner, multi-tenant database, or authentication layer.
 - Public benchmark leaderboard / community submission portal.
 - General-purpose coding agent or IDE plugin.

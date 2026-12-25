@@ -7,6 +7,8 @@
 - [docs/agents/using-agenttrial.md](docs/agents/using-agenttrial.md) - Operator playbook (`agenttrial guide using`): create, resume, fork, exit codes, troubleshooting
 - [docs/agents/authoring-suites.md](docs/agents/authoring-suites.md) - Suite authoring loop, `handle()` protocol, mutation testing
 - [docs/agents/analyzing-runs.md](docs/agents/analyzing-runs.md) - Reading `run-log.jsonl` and interpreting results honestly
+- [.claude/skills/suite-design/SKILL.md](.claude/skills/suite-design/SKILL.md) - Interactive skill: design an experiment and write a validated Suite Pack
+- [.claude/skills/run-experiment/SKILL.md](.claude/skills/run-experiment/SKILL.md) - Interactive skill: run, monitor, resume, report, and analyse
 - [docs/guides/experiments.md](docs/guides/experiments.md) - Step-by-step experiment recipes
 - [docs/guides/suite-authoring.md](docs/guides/suite-authoring.md) - Treatment-neutral Suite Pack rules
 

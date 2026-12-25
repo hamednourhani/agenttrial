@@ -1,6 +1,6 @@
 # Task Splitting: turning a domain into blind, incremental tasks
 
-Read at stage 5. Everything here is a **starting heuristic**; adjust with the user. The hard rules (blind delivery, one-to-one task and scenario files, natural sort order, no future leakage) are in [docs/guides/suite-authoring.md](../../../../docs/guides/suite-authoring.md).
+Read at step 3. Everything here is a **starting heuristic**; adjust with the user. The hard rules (blind delivery, one-to-one task and scenario files, natural sort order, no future leakage) are in [docs/guides/suite-authoring.md](../../../../docs/guides/suite-authoring.md).
 
 ## 1. What a task is
 
@@ -28,14 +28,14 @@ The late cross-cutting tasks are where structural differences between arms tend 
 
 ## 3. Size
 
-- **Pilot slice:** 5 to 8 tasks. Always do this first (stage 7).
+- **Pilot slice:** 5 to 8 tasks. Always do this first (run-experiment skill, pilot stage).
 - **Full experiment:** commonly 15 to 40 tasks.
 - Each added task costs more than the previous one, because the code is larger.
 - If the budget is tight, shorten the suite rather than the replicates.
 
 ## 4. Calibration
 
-- Write the **reference implementation task by task** (stage 6). If one task needs a very large change to the reference, it is too big: split it.
+- Write the **reference implementation task by task** (step 6). If one task needs a very large change to the reference, it is too big: split it.
 - If the reference passes a task trivially and the scenarios barely exercise anything, it is too small or the scenarios are weak.
 - Aim for tasks a competent agent can finish within the default `--max-iters`; otherwise stalls will measure the limit, not the setup.
 - Avoid tasks whose solution depends on information not stated in the brief or the task.
@@ -64,3 +64,14 @@ task_02   ...
 ```
 
 Mark which tasks are the pilot slice and which are reversals or cross-cutting.
+
+## Crunching source material (do this for the user)
+
+When the user points to documents, a spec, facts, or code, read it and do the extraction yourself:
+1. List **entities**, **operations**, **rules**, **invariants**, and **edge cases** (invalid input, duplicates, limits).
+2. Turn each operation into a `handle(request)` request and response, with exact error codes.
+3. Turn each rule into at least one scenario; keep one scenario per rule so a failure names the rule.
+4. Group rules into tasks: one capability per task, foundations first. A single fact or capability question needs one task.
+5. Keep a **coverage table** (rule, task, scenario) in `EXPERIMENT.md` and a one-line plain explanation per task. Show only a short summary in chat; give the table on request.
+6. For fact questions (does context help the agent know X), use one-word exact-match answers so grading is strict, and invent facts the model cannot have memorized unless the user wants a memory test.
+

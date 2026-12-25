@@ -1,8 +1,10 @@
 # agenttrial
 
-Controlled, reproducible, longitudinal A/B experiment runner for AI coding setups - measure how **context, skills, models, and coding agents** perform as a codebase evolves over sequential blind tasks (`T01 -> T0N`).
+Find out, with evidence, whether a change to your AI coding setup (a context file, a guide, a skill, a model) actually helps.
 
-Most coding benchmarks are single-shot (one prompt, pass or fail). `agenttrial` runs an ordered sequence of requirements on an accumulating codebase, enforcing cumulative black-box acceptance gating, snapshot-first reproducibility, and honest telemetry across arbitrary treatment arms.
+`agenttrial` runs controlled A/B experiments on AI coding agents. Each setup (an **arm**) gets the same ordered list of tasks on a codebase that grows from task to task. After every task, hidden black-box tests decide pass or fail. You get a plain record of what happened: passes, stalls, errors, tokens, and cost. The tool reports facts and leaves the verdict to you.
+
+Most coding benchmarks are one prompt, pass or fail. `agenttrial` is different: it measures how a setup holds up as code accumulates, and every run can be reproduced from a frozen snapshot of the suite.
 
 ```mermaid
 flowchart LR
@@ -14,22 +16,23 @@ flowchart LR
     M --> L["run-log.jsonl & REPORT.md"]
 ```
 
----
+## Getting Started
+
+You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).
 
 ## Offline Quickstart (No API Key Required)
 
-Run the bundled toy suite (`examples/minimal-v1`) immediately with the scripted `stub` agent:
+This runs the bundled toy suite with a scripted `stub` agent, so no model is called and nothing costs money:
 
 ```bash
-# Install for local development
 git clone git@github.com:hamednourhani/agenttrial.git
 cd agenttrial
 uv sync
 
-# 1. Validate the bundled toy fixture
+# 1. Check that the bundled example suite is valid
 uv run agenttrial validate examples/minimal-v1
 
-# 2. Run an offline experiment using the scripted stub agent (zero API calls)
+# 2. Run it offline with the scripted stub agent
 uv run agenttrial run \
   --suite examples/minimal-v1 \
   --arm baseline \
@@ -37,17 +40,30 @@ uv run agenttrial run \
   --stub-script examples/minimal-v1/stub_script.json \
   --experiment-id quickstart-demo
 
-# 3. Inspect status and print + write REPORT.md
+# 3. Look at the status, then print and write REPORT.md
 uv run agenttrial status quickstart-demo
 uv run agenttrial report quickstart-demo
 ```
 
-## Real API Example
+Results are written to `./agenttrial_runs/quickstart-demo/`.
 
-Point `--suite` at any local Suite Pack (for example, a clone of [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites)). `--api-key-env` is required whenever `--base-url` is provided (so the wrong provider key is never sent to a third-party host):
+## Let an AI Assistant Guide You
+
+If you would rather describe what you want and let an assistant do the work, use the two bundled skills (plain Markdown, they work with any assistant that can read them):
+
+- [`suite-design`](.claude/skills/suite-design/SKILL.md) turns an idea, and any documents you point to, into a validated and tested experiment.
+- [`run-experiment`](.claude/skills/run-experiment/SKILL.md) runs it, watches it, and reports the results with caveats.
+
+They ask only for your goal, the provider and model when needed, where to save the suite and the results, and one go-ahead before spending money. Everything else is decided for you and summarized at the end.
+
+To start, open this repository (or copy both folders from `.claude/skills/` into your own suites repository, side by side) in your assistant and say: *"Use the suite-design skill. I want to find out whether ..."*
+
+## Run a Real Experiment
+
+Point `--suite` at any local Suite Pack (for example a clone of [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites)). `--api-key-env` is required whenever `--base-url` is given, so the wrong provider key is never sent to a third-party host.
 
 ```bash
-# Control arm (creates frozen snapshot)
+# Control arm (creates the frozen snapshot)
 agenttrial run \
   --suite path/to/your-suite \
   --arm unguided \
@@ -57,7 +73,7 @@ agenttrial run \
   --model your-model-name \
   --experiment-id my-trial
 
-# Treatment arm with repeatable ordered --context inputs (reuses frozen snapshot)
+# Treatment arm with ordered --context inputs (reuses the frozen snapshot)
 agenttrial run \
   --experiment-id my-trial \
   --arm guided \
@@ -68,51 +84,50 @@ agenttrial run \
   --context ./AGENTS.md \
   --context ./docs/rules/
 
-# Print per-arm/per-task summary to terminal and write REPORT.md
+# Print the per-arm, per-task summary and write REPORT.md
 agenttrial report my-trial
 ```
 
-Experiments are stored under `--runs-root`, then `$AGENTTRIAL_RUNS_ROOT`, defaulting to `./agenttrial_runs/<experiment_id>/`.
+Experiments are stored under `--runs-root`, then `$AGENTTRIAL_RUNS_ROOT`, and by default in `./agenttrial_runs/<experiment_id>/`.
 
----
+## Commands
 
-## CLI Summary
+Logs go to `stderr`. Results and the deterministic `--json` output go to `stdout`. Exit codes are `0` to `7`.
 
-All logs go to `stderr`; results and deterministic `--json` output go to `stdout`. See [docs/reference/cli.md](docs/reference/cli.md) for full flags, `--json` shapes, error codes, and exit codes (`0-7`):
+- `validate <suite_path>`: check `suite.json`, scenarios, containment, and `hooks.py` syntax.
+- `inspect <suite_path>`: print the resolved suite, its ordered tasks, and the adapters it needs.
+- `adapters`: list the registered adapters per contract.
+- `schemas` and `schemas show <kind>`: list or print the bundled JSON Schemas.
+- `guide {using,suites,analysis}`: print the built-in playbooks.
+- `run`: create an experiment (`--suite`), resume or extend it (`--experiment-id`), or fork an arm (`--fork-from`).
+- `status <experiment_id>`: show provenance, live or stale state, progress, and stalls or infrastructure errors.
+- `report <experiment_id>`: print the per-arm, per-task summary (or `--json`) and write `REPORT.md`.
 
-- `validate <suite_path>` - validate `suite.json`, scenarios, containment, and `hooks.py` syntax
-- `inspect <suite_path>` - print resolved `SuiteSpec`, ordered tasks, and required adapters
-- `adapters` - list registered adapters per contract
-- `schemas` / `schemas show <kind>` - list or print bundled JSON Schemas
-- `guide {using,suites,analysis}` - print built-in playbooks for users and AI assistants
-- `run` - create (`--suite`), resume/extend (`--experiment-id`), or fork (`--fork-from`)
-- `status <experiment_id>` - show provenance, live/stale state, progress, and stalls/infra errors
-- `report <experiment_id>` - print per-arm/per-task summary (or `--json`) and write `<experiment_id>/REPORT.md`
+## Learn More
 
----
+Start with the [documentation index](docs/README.md). Direct links:
 
-## I Want To...
+**Use it**
+- [Run experiments, resume stalls, fork arms](docs/guides/experiments.md)
+- [Write a Suite Pack](docs/guides/suite-authoring.md)
+- [Terms used throughout (arm, run, iteration, attempt, regression)](docs/GLOSSARY.md)
+- Playbooks for AI assistants: [using agenttrial](docs/agents/using-agenttrial.md), [authoring suites](docs/agents/authoring-suites.md), [analyzing runs](docs/agents/analyzing-runs.md)
 
-| Goal | Document |
-| --- | --- |
-| Run experiments with an AI assistant | [docs/agents/using-agenttrial.md](docs/agents/using-agenttrial.md) |
-| Author a suite with an AI assistant | [docs/agents/authoring-suites.md](docs/agents/authoring-suites.md) |
-| Analyze `run-log.jsonl` honestly with an AI assistant | [docs/agents/analyzing-runs.md](docs/agents/analyzing-runs.md) |
-| Understand exact terms (arm, run, iteration, attempt, regression) | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
-| Understand pipeline, lifecycle, threat model, and repo layout | [docs/architecture.md](docs/architecture.md) |
-| Run experiments, resume stalls, or fork arms | [docs/guides/experiments.md](docs/guides/experiments.md) |
-| Write a treatment-neutral Suite Pack | [docs/guides/suite-authoring.md](docs/guides/suite-authoring.md) |
-| Inspect CLI flags, `--json` contracts, and exit codes | [docs/reference/cli.md](docs/reference/cli.md) |
-| Inspect logging, console output, `.logs/`, and `status` states | [docs/reference/observability.md](docs/reference/observability.md) |
-| Add or review a `Protocol` contract or adapter | [docs/reference/contracts.md](docs/reference/contracts.md) |
-| Inspect JSON Schemas, examples, and path-privacy rules | [docs/reference/schemas.md](docs/reference/schemas.md) |
-| Review Phase 1 implementation order (Steps 1-8) | [docs/phases/phase1-plan.md](docs/phases/phase1-plan.md) |
-| See deferred Phase 2+ plans and non-goals | [docs/roadmap.md](docs/roadmap.md) |
-| Understand key design trade-offs (ADRs) | [docs/adr/README.md](docs/adr/README.md) |
-| Contribute to `agenttrial` itself | [AGENTS.md](AGENTS.md) |
+**Look things up**
+- [CLI flags, `--json` shapes, and exit codes](docs/reference/cli.md)
+- [Logging, console output, and `status` states](docs/reference/observability.md)
+- [JSON Schemas, examples, and path-privacy rules](docs/reference/schemas.md)
+- [Adapters](docs/adapters/direct-api.md): [local_git](docs/adapters/local-git.md), [python_callable](docs/adapters/python-callable-smoke.md), [python_subprocess](docs/adapters/python-subprocess-gate.md), [metrics](docs/adapters/metrics-collectors.md)
 
----
+**Understand the design**
+- [Architecture: pipeline, lifecycle, threat model, repo layout](docs/architecture.md)
+- [Design decisions (ADRs)](docs/adr/README.md)
+- [Roadmap and non-goals](docs/roadmap.md)
+
+## Contributing
+
+Working on `agenttrial` itself? Read [AGENTS.md](AGENTS.md) first. It covers the toolchain, the rules, and the checks every change must pass (`scripts/check.sh`). The Phase 1 build order is in [docs/phases/phase1-plan.md](docs/phases/phase1-plan.md).
 
 ## License
 
-MIT - see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

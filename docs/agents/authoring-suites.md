@@ -1,12 +1,12 @@
 # Playbook: Authoring Suites (For Suite Authors & Their AI Assistants)
 
-> **Status:** Normative (packaged via `agenttrial guide suites`)
-> **Read this when:** Writing, migrating, or validating a Suite Pack for `agenttrial`.
-> **Full rules:** [../guides/suite-authoring.md](../guides/suite-authoring.md) · [../reference/schemas.md](../reference/schemas.md) · [../adapters/python-subprocess-gate.md](../adapters/python-subprocess-gate.md).
+This playbook is a short procedure for writing, migrating, or validating a Suite Pack for `agenttrial`. It is for suite authors and their AI assistants, and it is also printed by `agenttrial guide suites`.
 
 ---
 
-## 1. Authoring Loop
+## 1. Follow the Authoring Loop
+
+Work through these steps in order:
 
 1. **Author** `suite.json`, optional `standing_brief.md`, paired `tasks/task_NN.md` + `scenarios/task_NN.json`, and optional `hooks.py`.
 2. **Validate:** `agenttrial validate <suite_path>` (fix any schema, pairing, `supersedes`, containment, or syntax errors).
@@ -16,9 +16,9 @@
 
 ---
 
-## 2. The `handle()` Contract in 10 Lines
+## 2. Understand the `handle()` Contract
 
-For `python_callable` + `python_subprocess`:
+The system under test is driven through a single `handle()` method. These points apply to `python_callable` + `python_subprocess`:
 - `target()` (`module:callable`) returns a fresh system object per scenario (shared across steps inside that scenario).
 - Object must expose `handle(request: dict) -> {"ok": bool, "data": Any, "error": {"code": str, "message": str}}`.
 - `ok` is a strict `bool`; failing calls (`ok: false`) include `error` with `code`.
@@ -29,7 +29,9 @@ For `python_callable` + `python_subprocess`:
 
 ---
 
-## 3. Common `validate` Errors & Fixes
+## 3. Fix Common `validate` Errors
+
+If `validate` fails, look for one of these causes:
 
 - **Unpaired task/scenario file:** Ensure every `tasks/<stem>.md` has a matching `scenarios/<stem>.json`.
 - **Invalid `supersedes` target:** Target must exist in a strictly **earlier** task; scenario `name` must not contain `:`.
@@ -43,3 +45,9 @@ For `python_callable` + `python_subprocess`:
 
 - Copy `examples/minimal-v1/` as a starting template (it includes a tiny `AGENTS.md`).
 - Never put real domain suites inside the `agenttrial` runner repo; keep them in a separate suites repo (e.g., `agenttrial-suites`).
+
+---
+
+## Related pages
+
+Full rules: [../guides/suite-authoring.md](../guides/suite-authoring.md), [../reference/schemas.md](../reference/schemas.md), and [../adapters/python-subprocess-gate.md](../adapters/python-subprocess-gate.md).

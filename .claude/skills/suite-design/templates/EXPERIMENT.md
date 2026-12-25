@@ -1,55 +1,93 @@
 # Experiment Brief
 
-> Maintained by the suite-design skill. Copy this file into **your own suites repository** and update it after every confirmed stage. It is the source for the write-up.
+## 0. Decided for you
+Every decision the assistant made without asking, each with its reason and how to change it (at most a few lines; the same list goes in the final feedback message).
+-
 
-## Preflight (stage 1)
+> Kept by the suite-design skill (sections 1 to 9) and continued by the run-experiment skill (sections 10 to 13). Copy this file into **your own suites repository**, beside the suite, and update it as decisions are made, without asking. It is the source for the write-up.
+
+## 1. Preflight
+- How the tool is run (installed command or checkout):
 - Runner version:
 - Supported schema versions:
 - Available adapters:
 
-## Question (stage 2)
+## 2. Question
 - Question (one sentence):
 - Hypothesis and prediction:
 - Variable (the one thing that differs):
 - Primary outcome:
 - Domain-fit verdict (supported or not, and why):
 
-## Arms and settings (stage 3)
-- Budget ceiling (money, time):
-- Claim strength wanted (exploration or publication):
-- Arms (name, what differs):
-  -
-  -
-- Replicates per arm:
-- Identical across arms (model, temperature, endpoint label, max response tokens, tool set):
-- Limits for all arms (max iters, max task tokens, auto smoke retries, step cap):
-
-## Domain and interface (stage 4)
+## 3. Domain, interface, and tests
 - System to build:
 - Operations (name, request fields and types, response data, error codes):
+- Invariants (and whether an invariant hook is used):
+- Scenario kinds that matter most:
 - Brief file: `standing_brief.md`
 
-## Tasks (stage 5)
+## 4. Task sequence
 | id | title | contract (one line) | pilot slice | kind (additive, cross-entity, reversal, cross-cutting, scale) |
 | --- | --- | --- | --- | --- |
 |  |  |  |  |  |
 
-## Suite (stage 6)
+- Total tasks planned / pilot slice:
+
+## 5. Paths (arms) and context
+| path (arm) | what differs | context files in prompt order | replicates (run ids) |
+| --- | --- | --- | --- |
+|  |  |  |  |
+
+- Claim strength wanted (exploration or publication):
+- Fork used (source, task, and why), or none:
+
+## 6. Model, provider, cost, limits
+- Provider and endpoint (base URL):
+- Name of the API key environment variable (never the value):
+- Model:
+- Temperature (or omitted) and max response tokens:
+- Prices, USD per 1M tokens (uncached input / cached input / output) and date read, or `n/a` accepted:
+- Budget ceiling (money, time):
+- Limits for all paths (max iters / max task tokens / auto smoke retries / step cap):
+- Metrics beyond the suite default:
+- Identical across paths (list):
+
+## 7. Locations
 - Suite path:
-- `validate` result:
-- Reference run result:
-- Mutants (rule, expected failing task, actual):
-
-## Launch plan (stage 7)
+- Results root (`--runs-root`):
+- This brief:
+- Path guide files folder:
 - Experiment id:
-- Pilot result (cost per iteration, iterations per task):
-- Estimate (arms x replicates x tasks x iterations x cost per iteration):
-- Approved commands (one per arm and replicate):
+- Suite committed in git (commit id):
 
-## Results and write-up (stage 8)
-- Status per arm and replicate (finished, stalled with reason, resumed):
+## 8. Suite checks
+- `validate` result:
+- `inspect` task order matches section 4:
+
+## 9. Proof
+- Reference run result (every task passes):
+- Wrong variants (rule, expected failing task, actual):
+- Continued into run-experiment (yes, or run later):
+
+## 10. Run plan (run-experiment)
+- Run mode (default: one type of run at a time; or all at once, or in parallel):
+- Who runs the commands (assistant or user):
+- Pilot result (iterations per task, cost per iteration, date):
+- Estimate (paths x replicates x tasks x iterations x cost per iteration) and approval:
+- Approved commands (one per path and replicate, in order):
+
+## 11. Run log (run-experiment)
+- Start and end times, per path and replicate:
+- Issues seen (warnings, stalls, provider errors) and what was decided:
+- Resumes, limit changes, forks (each is a recorded deviation):
+
+## 12. Results (run-experiment)
+- Status per path and replicate (finished, stalled with reason, resumed):
+- Report file path and results folder path:
 - Recorded notes and deviations:
 - Findings (descriptive):
+
+## 13. Write-up
 - Caveats:
 - What this does not show:
 - Next experiment (one changed variable):

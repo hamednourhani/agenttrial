@@ -1,11 +1,12 @@
 # Playbook: Using `agenttrial` (For Operators & Their AI Assistants)
 
-> **Status:** Normative (packaged via `agenttrial guide using`)
-> **Read this when:** Helping a user run, resume, fork, monitor, or troubleshoot experiments with `agenttrial`.
+This playbook explains how to run, resume, fork, monitor, and troubleshoot experiments with `agenttrial`. It is for operators and for AI assistants helping them. It is also printed by `agenttrial guide using`, and it is the authoritative short reference for this topic.
 
 ---
 
 ## 1. Command Map
+
+These are the commands you will use most:
 
 - `agenttrial validate <suite_path>` - check a suite before spending money
 - `agenttrial inspect <suite_path> --json` - list tasks and required adapters
@@ -15,11 +16,13 @@
 - `agenttrial schemas show <kind>` - inspect bundled JSON Schemas without cloning the repo
 - `agenttrial guide {using,suites,analysis}` - print built-in playbooks
 
-All logs go to `stderr`; results and `--json` go to `stdout`.
+All logs go to `stderr`; results and `--json` output go to `stdout`.
 
 ---
 
-## 2. Decision Tree: Create vs Extend vs Resume vs Fork
+## 2. Choose Between Create, Extend, Resume, and Fork
+
+Ask these questions in order to decide which form of `agenttrial run` to use:
 
 1. **Brand-new experiment?** Use `--suite <path> --arm <name> [--experiment-id <id>]`. This freezes `snapshot/` once.
 2. **Adding a new arm to an existing experiment?** Omit `--suite`; pass `--experiment-id <id> --arm <new_arm>` with treatment flags. Reuses frozen `snapshot/`.
@@ -28,7 +31,9 @@ All logs go to `stderr`; results and `--json` go to `stdout`.
 
 ---
 
-## 3. Exit Code -> Action Table
+## 3. Read the Exit Code and Decide What to Do
+
+Every run ends with an exit code. This table says what each one means and what to do next:
 
 | Exit | Meaning | Action |
 | --- | --- | --- |
@@ -43,7 +48,9 @@ All logs go to `stderr`; results and `--json` go to `stdout`.
 
 ---
 
-## 4. Safety & Cost Rules
+## 4. Follow the Safety & Cost Rules
+
+Keep these rules in mind, especially before real API runs:
 
 - **Warn before expensive runs:** Check task count and `--max-task-tokens` before starting a multi-task real API arm. Offer an offline `stub` dry run first.
 - **Never edit** `snapshot/`, `treatments/`, or `run-log.jsonl` by hand.

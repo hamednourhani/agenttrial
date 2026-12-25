@@ -1,14 +1,14 @@
 # Adapter: `python_subprocess` (`Gate`)
 
-> **Status:** Normative
-> **Read this when:** Implementing `src/agenttrial/adapters/python_subprocess.py`, authoring `scenario/v1` files, or writing `hooks.py`.
-> **Source of truth:** Protocol signature in [../reference/contracts.md](../reference/contracts.md); schema example in [../reference/schemas.md §4](../reference/schemas.md#4-scenariov1-python_subprocess-gate-input).
+## Overview
 
----
+`python_subprocess` is the `Gate` adapter. It decides whether a task passes by running every active scenario (all scenarios of the current and earlier tasks, minus superseded ones) against the agent's code in a fresh child Python process. It is black-box: only requests and responses are compared. You care about it when you author `scenario/v1` files, write `hooks.py`, or fill in the `gate` block of `suite.json`.
+
+> **Status:** Normative. Implemented in `src/agenttrial/adapters/python_subprocess.py`. The Protocol signature lives in [../reference/contracts.md](../reference/contracts.md); the schema example is in [../reference/schemas.md §4](../reference/schemas.md#4-scenariov1-python_subprocess-gate-input).
 
 ## 1. Config Block (`suite.json` -> `gate`)
 
-Validated against the adapter's registered JSON Schema:
+The block is validated against the adapter's registered JSON Schema:
 - `type`: `"python_subprocess"`
 - `package_name`: string
 - `target`: `"<module>:<callable>"`
@@ -17,6 +17,8 @@ Validated against the adapter's registered JSON Schema:
 - `invariant_hook`: optional `"hooks.py:<function_name>"` (or `null`)
 
 ## 2. System Under Test Protocol & Subprocess Isolation
+
+The "system under test" is the object your `target` returns. These rules describe how the gate talks to it and keeps it isolated:
 
 1. **`handle()` protocol:** `target()` returns an object exposing `handle(request: dict) -> {"ok": bool, "data": Any, "error": {"code": str, "message": str}}`. `ok` must be a strict `bool`; failing responses (`ok: false`) must carry an `error` dict with `code`.
 2. **Fresh instance per scenario:** `target()` is called **once per scenario**, so scenarios stay independent and order-insensitive. Steps inside one scenario share that single instance.
@@ -27,6 +29,8 @@ Validated against the adapter's registered JSON Schema:
 7. Timeout, crash, or missing/invalid result file maps to `Failure(kind="timeout" | "crash", step_index=None, ...)` without crashing the runner.
 
 ## 3. `scenario/v1` Evaluation Rules
+
+These rules define how scenarios are selected and how responses are compared:
 
 - **Scenario ID:** `"{task_id}:{name}"`. `name` MUST NOT contain `:`.
 - **Cumulative active set:** Load scenarios for all tasks up to and including the current `task_id` (natural sort order), removing IDs listed in any later task's `supersedes` array.
@@ -43,7 +47,7 @@ Validated against the adapter's registered JSON Schema:
 
 ## 4. Optional `hooks.py` Signature & Safety
 
-Phase 1 supports at most **1 hook per suite**, **opt-in per scenario** (`"run_hook": true`):
+A hook is an optional Python function that checks extra invariants after a scenario passes. Phase 1 supports at most **1 hook per suite**, **opt-in per scenario** (`"run_hook": true`):
 
 ```python
 @dataclass(frozen=True)

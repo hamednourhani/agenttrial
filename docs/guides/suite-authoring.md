@@ -1,12 +1,12 @@
 # Guide: Authoring a Treatment-Neutral Suite Pack
 
-> **Status:** Normative
-> **Read this when:** Creating or validating a Suite Pack in a separate repository (e.g., `agenttrial-suites`).
-> **Source of truth:** Schemas live in [../reference/schemas.md](../reference/schemas.md); `python_subprocess` scenario rules live in [../adapters/python-subprocess-gate.md](../adapters/python-subprocess-gate.md).
+This guide explains how to build a Suite Pack: the directory of tasks and black-box tests that an experiment runs against. It covers the file layout, the rules a suite must follow, and how to validate it before spending money. It is for suite authors working in a separate repository (e.g., `agenttrial-suites`). Terms such as task, scenario, and snapshot are defined in the [glossary](../GLOSSARY.md).
 
 ---
 
 ## 1. Layout of a Suite Pack
+
+A Suite Pack is a plain directory. Only `suite.json`, `tasks/`, and `scenarios/` are essential; the rest is optional:
 
 ```text
 my-suite/
@@ -27,6 +27,8 @@ my-suite/
 
 ## 2. Core Authoring Rules
 
+Follow these rules when writing a suite. `validate` (section 4) enforces many of them.
+
 1. **Treatment-neutral:** Keep guides, `--context` files, model choices, agent adapters, and token caps completely out of `suite.json`.
 2. **Adapter-owned config blocks:** `suite.json` has no top-level `runtime` object. Put Python-specific fields (`package_name`, `target`, `expect_method`, `timeout_seconds`, `invariant_hook`) inside `smoke_check` and `gate`, and optional `python_ast` settings inside `metrics[]`.
 3. **1:1 task and scenario pairing:** Every task prompt file stem (`^[A-Za-z0-9_-]+$`) pairs 1:1 with a scenario file of the same stem (`tasks/task_01.md` <-> `scenarios/task_01.json`). Files are ordered by natural sort.
@@ -39,13 +41,15 @@ my-suite/
 
 ---
 
-## 3. Optional `hooks.py` Invariant Hook
+## 3. Add an Optional `hooks.py` Invariant Hook
 
-Declare `"invariant_hook": "hooks.py:audit_invariants"` in the `python_subprocess` gate block and opt in per scenario with `"run_hook": true` (passing any hook-specific options via `"hook_args"`). Phase 1 supports at most 1 hook per suite. Exact signature and error handling: [../adapters/python-subprocess-gate.md §4](../adapters/python-subprocess-gate.md#4-optional-hookspy-signature--safety).
+A hook lets you check a domain invariant on the system under test. To use one, declare `"invariant_hook": "hooks.py:audit_invariants"` in the `python_subprocess` gate block and opt in per scenario with `"run_hook": true` (passing any hook-specific options via `"hook_args"`). Phase 1 supports at most 1 hook per suite. Exact signature and error handling: [../adapters/python-subprocess-gate.md §4](../adapters/python-subprocess-gate.md#4-optional-hookspy-signature--safety).
 
 ---
 
 ## 4. Validate Before Running
+
+Always validate a suite before running it. These commands check the suite and print its tasks and adapters:
 
 ```bash
 agenttrial validate path/to/my-suite
@@ -53,3 +57,9 @@ agenttrial inspect path/to/my-suite --json
 ```
 
 `validate` checks `suite/v1`, adapter config sub-schemas, `scenario/v1`, natural sort order, 1:1 pairing, unique scenario IDs, `supersedes` earlier-task targets, strict path containment, and `hooks.py` syntax without executing it or calling any LLM.
+
+---
+
+## Related pages
+
+Schemas live in [../reference/schemas.md](../reference/schemas.md); `python_subprocess` scenario rules live in [../adapters/python-subprocess-gate.md](../adapters/python-subprocess-gate.md). Those pages are the source of truth. A shorter checklist version of this guide is in [../agents/authoring-suites.md](../agents/authoring-suites.md).

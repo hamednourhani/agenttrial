@@ -1,6 +1,6 @@
 # Interpreting Results Honestly
 
-Read at stage 8, when arms finish. The tool reports facts and applies no verdicts. Your job is to help the user read them accurately and write them up without overclaiming.
+Read at step 5, when the runs finish. The tool reports facts and applies no verdicts. Your job is to help the user read them accurately and write them up without overclaiming.
 
 Sources: `agenttrial report <id>` (also written to `REPORT.md`), `agenttrial report <id> --json`, `agenttrial status <id> --json`, and the event stream `run-log.jsonl` for deeper questions. Field definitions: [docs/reference/schemas.md](../../../../docs/reference/schemas.md) (run-log section) and [docs/reference/cli.md](../../../../docs/reference/cli.md) (report section).
 

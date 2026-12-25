@@ -12,9 +12,31 @@ from agenttrial.cli import build_parser, main
 from agenttrial.core.validator import validate_suite
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SKILL_DIR = REPO_ROOT / ".claude" / "skills" / "suite-design"
+SKILLS_ROOT = REPO_ROOT / ".claude" / "skills"
+SKILL_DIR = SKILLS_ROOT / "suite-design"
 SKILL_MD = SKILL_DIR / "SKILL.md"
 REFERENCES_DIR = SKILL_DIR / "references"
+RUN_SKILL_DIR = SKILLS_ROOT / "run-experiment"
+
+# name -> (directory, expected number of stages, expected reference files)
+SKILLS: dict[str, tuple[Path, int, set[str]]] = {
+    "suite-design": (
+        SKILL_DIR,
+        7,
+        {
+            "arms-context-and-models.md",
+            "experiment-design.md",
+            "scenario-writing.md",
+            "task-splitting.md",
+            "validate-errors.md",
+        },
+    ),
+    "run-experiment": (
+        RUN_SKILL_DIR,
+        5,
+        {"commands.md", "interpreting-results.md", "monitoring-and-triage.md"},
+    ),
+}
 TEMPLATE_SUITE = SKILL_DIR / "templates" / "suite"
 MINIMAL_V1 = REPO_ROOT / "examples" / "minimal-v1"
 VALIDATOR_PY = REPO_ROOT / "src" / "agenttrial" / "core" / "validator.py"
@@ -153,29 +175,31 @@ def _trigger_error_code(code: str, tmp_path: Path) -> set[str]:
 
 
 def test_skill_frontmatter_stages_and_line_budgets() -> None:
-    text = SKILL_MD.read_text(encoding="utf-8")
-    frontmatter = _parse_frontmatter(text)
-    assert set(frontmatter.keys()) == {"name", "description"}
-    assert frontmatter["name"] == "suite-design"
-    assert len(frontmatter["description"]) > 0
+    for name, (skill_dir, stage_count, expected_refs) in SKILLS.items():
+        text = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
+        frontmatter = _parse_frontmatter(text)
+        assert set(frontmatter.keys()) == {"name", "description"}
+        assert frontmatter["name"] == name
+        assert len(frontmatter["description"]) > 0
 
-    lines = text.splitlines()
-    assert len(lines) <= 300, f"SKILL.md exceeds 300 lines ({len(lines)})"
+        lines = text.splitlines()
+        assert len(lines) <= 300, f"{name} SKILL.md exceeds 300 lines ({len(lines)})"
 
-    stage_matches = re.findall(r"^## Stage (\d+) of 8: .+$", text, flags=re.MULTILINE)
-    assert [int(n) for n in stage_matches] == list(range(1, 9))
+        stage_matches = re.findall(r"^## Step (\d+): .+$", text, flags=re.MULTILINE)
+        assert [int(n) for n in stage_matches] == list(range(1, stage_count + 1)), name
+        assert "## Maintaining this skill" in text, name
+        assert "**Verification status:**" in text, name
+        assert "not yet verified" not in text.lower(), name
 
-    assert "not yet verified" not in text.lower()
-
-    ref_files = sorted(REFERENCES_DIR.glob("*.md"))
-    assert len(ref_files) == 5
-    for ref_file in ref_files:
-        ref_lines = ref_file.read_text(encoding="utf-8").splitlines()
-        assert len(ref_lines) <= 150, f"{ref_file.name} exceeds 150 lines ({len(ref_lines)})"
+        ref_files = sorted((skill_dir / "references").glob("*.md"))
+        assert {f.name for f in ref_files} == expected_refs, name
+        for ref_file in ref_files:
+            ref_lines = ref_file.read_text(encoding="utf-8").splitlines()
+            assert len(ref_lines) <= 150, f"{ref_file.name} exceeds 150 lines ({len(ref_lines)})"
 
 
 def test_skill_has_no_vendor_tool_names_or_features() -> None:
-    md_files = sorted(SKILL_DIR.rglob("*.md"))
+    md_files = sorted(SKILLS_ROOT.rglob("*.md"))
     assert md_files
     for md_file in md_files:
         lower = md_file.read_text(encoding="utf-8").lower()
@@ -188,7 +212,7 @@ def test_skill_agenttrial_commands_parse_with_real_cli() -> None:
     parser.exit_on_error = False
 
     checked = 0
-    for md_file in sorted(SKILL_DIR.rglob("*.md")):
+    for md_file in sorted(SKILLS_ROOT.rglob("*.md")):
         text = md_file.read_text(encoding="utf-8")
         raw_commands: list[str] = []
         for match in _INLINE_CMD_RE.finditer(text):
@@ -208,10 +232,10 @@ def test_skill_agenttrial_commands_parse_with_real_cli() -> None:
             if not tokens:
                 continue
             parsed = parser.parse_args(tokens)
-            assert parsed.command is not None
+            assert parsed.command is not None, f"{md_file.name}: {cmd}"
             checked += 1
 
-    assert checked >= 8, f"Expected at least 8 CLI commands in skill docs, found {checked}"
+    assert checked >= 25, f"Expected at least 8 CLI commands in skill docs, found {checked}"
 
 
 def test_template_suite_byte_identical_to_minimal_v1_and_validates() -> None:
@@ -301,3 +325,86 @@ def test_template_suite_reference_and_mutant_workflow_via_stub(tmp_path: Path) -
         ]
     )
     assert mutant_code == 6
+
+
+_INTERACTION_CONTRACT = (
+    "tell, do not ask",
+    "discover before asking",
+    "ask only what is critical",
+    "decide and disclose",
+    "never ask twice",
+    "never hide problems",
+    "never ask for, print",
+    "keep it short and plain",
+)
+
+_REQUIRED_TOPICS: dict[str, tuple[str, ...]] = {
+    "suite-design": (
+        "understand and crunch",
+        "coverage table",
+        "decided for you",
+        "suite folder",
+        "results folder",
+        "always ask",
+        "--max-iters 1",
+        "scratch",
+        "run-experiment",
+        "provider and model",
+        "say nothing about the results",
+    ),
+    "run-experiment": (
+        "the one spend gate",
+        "start?",
+        "not remembered",
+        "one type of run at a time",
+        "stall",
+        "resume",
+        "agenttrial report",
+        "--log-http",
+        "agenttrial guide analysis",
+        "invalid",
+        "results folder",
+    ),
+}
+
+
+def test_skills_follow_the_interaction_contract_and_cover_user_decisions() -> None:
+    for name, (skill_dir, _count, _refs) in SKILLS.items():
+        lower = (skill_dir / "SKILL.md").read_text(encoding="utf-8").lower()
+        for phrase in _INTERACTION_CONTRACT:
+            assert phrase in lower, f"{name}: missing interaction rule {phrase!r}"
+        for topic in _REQUIRED_TOPICS[name]:
+            assert topic in lower, f"{name}: missing required topic {topic!r}"
+
+
+def test_skills_mention_every_cli_command_and_run_flag() -> None:
+    parser = build_parser()
+    sub_action = next(a for a in parser._actions if a.dest == "command")  # noqa: SLF001
+    choices = sub_action.choices
+    assert isinstance(choices, dict)
+
+    corpus = "\n".join(
+        md.read_text(encoding="utf-8") for md in sorted(SKILLS_ROOT.rglob("*.md"))
+    )
+    for command in choices:
+        assert f"agenttrial {command}" in corpus, f"skills never mention `agenttrial {command}`"
+
+    run_parser = choices["run"]
+    flags = {
+        opt
+        for action in run_parser._actions  # noqa: SLF001
+        for opt in action.option_strings
+        if opt.startswith("--") and opt != "--help"
+    }
+    missing = sorted(flag for flag in flags if flag not in corpus)
+    assert not missing, f"skills never mention run flags: {missing}"
+
+
+def test_skills_link_each_other_and_share_one_brief_template() -> None:
+    suite_text = SKILL_MD.read_text(encoding="utf-8")
+    run_text = (RUN_SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+    assert "../run-experiment/SKILL.md" in suite_text
+    assert "../suite-design/SKILL.md" in run_text
+    assert "../suite-design/templates/EXPERIMENT.md" in run_text
+    assert (SKILL_DIR / "templates" / "EXPERIMENT.md").is_file()
+    assert not (RUN_SKILL_DIR / "templates" / "EXPERIMENT.md").exists()

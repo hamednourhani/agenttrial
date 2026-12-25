@@ -1,14 +1,22 @@
 # Reference: Contracts & Adapter Registry
 
+This page describes the contracts between the `agenttrial` core and its adapters: the typed dataclasses they exchange and the `Protocol` interfaces adapters implement. It is written mainly for contributors who edit `src/agenttrial/contracts/`, `AdapterRegistry`, or any adapter boundary. Users choosing adapters will mostly want section 1.
+
 > **Status:** Normative until PR #2 freezes `src/agenttrial/contracts/` as code, then code is the source of truth and this file keeps semantics only.
-> **Read this when:** Editing `src/agenttrial/contracts/`, `AdapterRegistry`, or any adapter boundary.
 > **Source of truth:** This file (pre-PR #2), then `src/agenttrial/contracts/*.py`.
+
+**Contents**
+1. Phase 1 adapter table (which adapter fills which seam)
+2. Typed request / result dataclasses
+3. The five `Protocol` boundaries and factory signatures
+4. The core-owned `FeedbackFormatter`
+5. The scripted `stub` agent and required contract tests
 
 ---
 
 ## 1. Phase 1 Adapter Table (Canonical Home)
 
-Phase 1 ships **one concrete implementation** per seam (plus `python_ast` alongside `baseline_git`, and a scripted `stub` agent for offline runs and engine tests):
+A "seam" is a boundary where core calls an adapter through a contract. This table lists which adapter fills each seam in Phase 1. Phase 1 ships **one concrete implementation** per seam (plus `python_ast` alongside `baseline_git`, and a scripted `stub` agent for offline runs and engine tests):
 
 | Contract | Adapter Name | Purpose | Spec |
 | --- | --- | --- | --- |
@@ -26,9 +34,11 @@ Phase 2+ ideas (external CLI agents, Agent Bundles/Profiles, entry-point plugin 
 
 ## 2. Typed Request / Result Dataclasses
 
-All `contracts/` types are stdlib-only, frozen dataclasses. Core and adapters exchange **only typed dataclasses**, never raw `dict[str, Any]` config blocks.
+This section defines the data that crosses each boundary: what core sends to an adapter and what comes back. All `contracts/` types are stdlib-only, frozen dataclasses. Core and adapters exchange **only typed dataclasses**, never raw `dict[str, Any]` config blocks.
 
 ### Enums & Telemetry
+
+Shared literal types, plus the diff, error and telemetry records used by several contracts.
 
 ```python
 from dataclasses import dataclass, field
@@ -105,6 +115,8 @@ Token normalization rule:
 
 ### Agent
 
+An `Agent` receives one `AgentRequest` per turn and returns an `AgentResult`.
+
 ```python
 @dataclass(frozen=True)
 class AgentRequest:
@@ -134,6 +146,8 @@ Contract rules:
 - **Infra vs stall:** Provider 5xx, rate-limit exhaustion, and network errors set `stop_reason = "infra_error"` and `error = ErrorInfo(...)` (exit `7`). HTTP 400 context-length errors set `stop_reason = "context_overflow"` and `error = ErrorInfo(...)` (exit `6`, resumable stall).
 
 ### Smoke Check & Gate
+
+The smoke check is a quick boot test; the gate is the cumulative black-box test. Each returns a typed result.
 
 ```python
 @dataclass(frozen=True)
@@ -166,6 +180,8 @@ class GateResult:
 
 ### `failure_class` Derivation (Core-Owned)
 
+Adapters report raw failure kinds; core groups them into a coarser `failure_class`.
+
 `core/` derives `failure_class` for `iteration_finished` from `GateResult.failures` (highest precedence first):
 1. `timeout` (any `kind == "timeout"`)
 2. `boot_syntax` (any `kind == "boot_syntax"`)
@@ -176,6 +192,8 @@ class GateResult:
 Zero domain-specific string matching exists inside `core/`.
 
 ### Metrics
+
+A metrics collector returns a `MetricsResult` and never fails the task.
 
 ```python
 @dataclass(frozen=True)
@@ -189,6 +207,8 @@ class MetricsResult:
 ---
 
 ## 3. The Five `Protocol` Boundaries & Factory Signatures
+
+These are the interfaces an adapter must implement, one per contract.
 
 ```python
 class Workspace(Protocol):
@@ -226,7 +246,7 @@ class Metrics(Protocol):
 
 ### `AdapterRegistry` Factory Signatures
 
-Adapters register typed factories explicitly in process (no dynamic plugin loader in Phase 1):
+`AdapterRegistry` builds adapters from config using the factories below. Adapters register typed factories explicitly in process (no dynamic plugin loader in Phase 1):
 
 | Contract | Factory Signature | Config Source |
 | --- | --- | --- |
@@ -242,6 +262,8 @@ Unknown `type` names fail fast with exit `2` (or `3` during `validate`).
 
 ## 4. Core-Owned `FeedbackFormatter`
 
+The formatter turns gate failures into the feedback text sent back to the agent, so feedback looks the same for every arm.
+
 - Single core implementation shared by every `Gate` adapter so feedback is identical across arms.
 - Caps output at **15 failures** per turn, caps each string field (`expected`, `actual`, error text) to a fixed byte limit (512 bytes default), runs all text through `PathScrubber`, and formats deterministically.
 - Returns `(formatted_text, feedback_truncated)` where `feedback_truncated` is `{"shown": int, "total": int} | None`; when truncated, appends a visible line (`"showing N of M failures"`) to the feedback text itself.
@@ -251,7 +273,10 @@ Unknown `type` names fail fast with exit `2` (or `3` during `validate`).
 
 ## 5. Scripted `stub` Agent & Required Contract Tests
 
+This section describes the offline test agent and the contract tests every adapter must pass.
+
 ### Scripted `stub` Agent (Zero Domain Logic in `src/`)
+
 The `stub` agent contains **zero** embedded solutions. It reads an explicit JSON file passed via `--stub-script <path>` (e.g., `examples/minimal-v1/stub_script.json`):
 - Per-task entries: `{"task_id": "task_01", "files": {"app/__init__.py": "..."}, "fail_iterations": 0, "stall": null, "infra_error_at": null}`.
 - Records `stub_script_sha256` in `treatments/<arm>/treatment.json`.
@@ -259,6 +284,9 @@ The `stub` agent contains **zero** embedded solutions. It reads an explicit JSON
 - `model` is `null` for `stub` (`--model` is required iff `--agent direct_api`).
 
 ### Shared Parametrized Contract Tests (`tests/contracts/`)
+
+Each file below runs against both real and stub adapters:
+
 - `test_workspace_contract.py` - prepare, commit, reset, `diff_stats`, clean export, history-preserving `init_from_commit`, pinned git identity.
 - `test_agent_contract.py` - valid `AgentResult`, normalized `cached_tokens <= input_tokens`, `cold_per_task` session reset on `(task_id, attempt)` change, `context_overflow` and `infra_error`.
 - `test_smoke_contract.py` - pass, syntax/runtime/missing-method failures, timeout, env-scrub check.

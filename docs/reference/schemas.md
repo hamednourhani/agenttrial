@@ -1,14 +1,24 @@
 # Reference: Schemas, Upcaster & Path Privacy
 
-> **Status:** Normative (semantics and examples; `schemas/*/v1.schema.json` are the source of truth).
-> **Read this when:** Adding/editing JSON Schemas, upcasters, `EventLogger`, `PathScrubber`, or provenance verification.
-> **Source of truth:** `schemas/*/v1.schema.json`.
+This page describes the JSON files that `agenttrial` reads and writes, how they are versioned, and how local paths are kept out of saved results. It is for suite authors who need the file formats and for contributors editing schemas, upcasters, `EventLogger`, `PathScrubber`, or provenance verification.
+
+Authoritative for: semantics and examples (normative). The files `schemas/*/v1.schema.json` are the source of truth.
+
+Contents:
+- [1. Schema Registry & In-Memory Upcaster](#1-schema-registry--in-memory-upcaster)
+- [2. The Five Schemas](#2-the-five-schemas)
+- [3. `suite/v1`](#3-suitev1-language-agnostic-manifest)
+- [4. `scenario/v1`](#4-scenariov1-python_subprocess-gate-input)
+- [5. `provenance/v1`](#5-provenancev1-snapshotprovenancejson)
+- [6. `treatment/v1`](#6-treatmentv1-treatmentsarmtreatmentjson)
+- [7. `run-log/v1`](#7-run-logv1-run-logjsonl-event-stream)
+- [8. Path Privacy & `PathScrubber` Invariant](#8-path-privacy--pathscrubber-invariant)
 
 ---
 
 ## 1. Schema Registry & In-Memory Upcaster
 
-Every external input and persisted JSON/JSONL artifact carries `"schema_version"` (string `"1"` in v1) and validates against `schemas/<kind>/v<N>.schema.json`:
+Each file format has a versioned JSON Schema, and old versions are converted ("upcast") in memory so the rest of the code only deals with the latest typed form. Every external input and persisted JSON/JSONL artifact carries `"schema_version"` (string `"1"` in v1) and validates against `schemas/<kind>/v<N>.schema.json`:
 
 1. Read raw JSON and inspect `"schema_version"`.
 2. Validate strictly against `schemas/<kind>/v<N>.schema.json`.
@@ -21,6 +31,8 @@ Tagged JSON blocks in docs use `` ```json schema=<kind>/v1 `` so CI automaticall
 
 ## 2. The Five Schemas
 
+There are five schemas in version 1. The table shows where each lives and which component owns it.
+
 | Schema | Path | Owner | Purpose |
 | --- | --- | --- | --- |
 | `suite/v1` | `schemas/suite/v1.schema.json` | Core | Language-agnostic, treatment-neutral Suite Pack manifest |
@@ -32,6 +44,8 @@ Tagged JSON blocks in docs use `` ```json schema=<kind>/v1 `` so CI automaticall
 ---
 
 ## 3. `suite/v1` (Language-Agnostic Manifest)
+
+The suite manifest describes the tasks and checks only, never the setup being tested. Rules:
 
 - **Zero treatment fields:** no `guides`, `context`, `model`, `agent`, or caps.
 - **Zero language fields in core:** no top-level `runtime` object. Each block in `smoke_check`, `gate`, and `metrics[]` requires only `{"type": "<adapter_name>"}` with `additionalProperties: true`, validated by that adapter's registered `config_schema`.
@@ -77,6 +91,7 @@ Tagged JSON blocks in docs use `` ```json schema=<kind>/v1 `` so CI automaticall
 Owned by `python_subprocess`. Full evaluation semantics (`handle()` protocol, fresh instance per scenario, scalar vs container strictness, result-file verdict channel, `hooks.py` signature) are in [../adapters/python-subprocess-gate.md](../adapters/python-subprocess-gate.md).
 
 Schema rules:
+
 - Allowed top-level keys (`additionalProperties: false`): `schema_version` (`"1"`), `task_id`, optional `title`, `scenarios`.
 - Allowed scenario keys (`additionalProperties: false`): `name` (no `:`), `steps`, optional `supersedes`, optional `max_duration_ms`, optional `run_hook` (boolean, default **`false`**, opt-in), optional `hook_args` (object passed via `ctx.hook_args`).
 - Allowed step keys (`additionalProperties: false`): `request`, `expect_ok`, optional `expect_data`, optional `expect_error_code`, optional `expect_strict_int_fields`, optional `repeat` (integer; `{i}` substitutes **0-based** `0..repeat-1`).
@@ -115,6 +130,8 @@ Schema rules:
 ---
 
 ## 5. `provenance/v1` (`snapshot/provenance.json`)
+
+Provenance records where a frozen snapshot came from and which runner version made it.
 
 - **`sha256` (directory hash):** SHA-256 over `sorted(relpath + "\0" + file_sha256)` for the snapshot file set only. Re-verified on every resume/extend/fork; mismatch exits `5`.
 - **Written last** during atomic snapshot creation; missing `provenance.json` exits `4`.
@@ -183,7 +200,8 @@ Single canonical list of **treatment identity** (frozen per arm; cannot change o
 }
 ```
 
-Field notes:
+Notes on individual fields:
+
 - `api_key_env`: env var **name** only (never value), so resume can reuse it.
 - `base_url_sha256`: SHA-256 of the normalized `--base-url` (distinguishes two endpoints under one host without leaking private paths).
 - `context_skipped`: list of `{"label": "...", "reason": "..."}` entries skipped during folder expansion (e.g., dot-dirs).
@@ -197,7 +215,7 @@ Field notes:
 
 ## 7. `run-log/v1` (`run-log.jsonl` Event Stream)
 
-Each line is one JSON object with `"schema_version": "1"` and `"event"` discriminator (`oneOf`):
+The run log is an append-only file with one event per line. Each line is one JSON object with `"schema_version": "1"` and `"event"` discriminator (`oneOf`):
 
 - **`task_started`**: includes `attempt`, `base_commit`, `limits`, `runner_version`, `runner_git_commit`.
 - **`iteration_finished`**: `gate_passed` and `failure_class` are **nullable** (set to `null` when aborted by `infra_error`). Includes `agent_stop_reason`, `provider_retries`, `backoff_ms` (subset of `wall_time_ms`), `smoke_retries`, `smoke_passed_final`, `smoke_kind`, `smoke_summary` (capped, scrubbed), `active_passed`, `active_total`, `failed_ids` (capped), `failures` (same capped scrubbed list fed back to the agent), `feedback_truncated` (`{"shown", "total"}` or `null`), `regression_task_ids`, `diff_stats`, normalized tokens, `reasoning_tokens`, `served_model`, `cost_usd`, `tool_calls`, `wall_time_ms`, `error` (`{"kind", "http_status", "message"}` or `null`), and `extensions` (recommended key: `tool_calls_by_name`).
@@ -224,7 +242,7 @@ Each line is one JSON object with `"schema_version": "1"` and `"event"` discrimi
 
 ## 8. Path Privacy & `PathScrubber` Invariant
 
-This is the single canonical home for the path-privacy rule:
+Saved results must not reveal anything about the machine they were produced on. This section is the single canonical home for the path-privacy rule:
 
 - Workstation absolute paths (home directories, checkout prefixes, temp roots) **MUST NEVER** appear in `snapshot/provenance.json`, `treatments/`, `run-log.jsonl`, or `REPORT.md`.
 - **`PathScrubber` inside `EventLogger`, `FeedbackFormatter`, and every stdlib `logging` handler** scrubs every string value (including Python tracebacks, exception text, and gate `actual` output):
