@@ -1028,3 +1028,289 @@ def test_status_partial_run_json_error_shape_and_report_enhancements(
     assert "**Initial limits:**" in md
     assert "req-model (served: srv-model)" in md
     assert "`task_02..task_03` | `pending (2)`" in md
+
+
+def test_cli_resume_with_max_response_tokens_override(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from agenttrial.adapters import StubAgent
+    from agenttrial.contracts import AgentRequest, AgentResult
+    from agenttrial.core import ExperimentNoteEvent, SchemaRegistry
+
+    runs_root = tmp_path / "runs"
+    exp_id = "resp-cap-resume"
+
+    # Initial run executes task_01 only with default max_response_tokens=8192.
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--suite",
+                str(EXAMPLE_DIR),
+                "--arm",
+                "baseline",
+                "--agent",
+                "stub",
+                "--stub-script",
+                str(STUB_SCRIPT),
+                "--tasks",
+                "task_01..task_01",
+                "--experiment-id",
+                exp_id,
+                "--json",
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    # Invalid --max-response-tokens < 1 exits 2 / E_BAD_USAGE.
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "baseline",
+                "--max-response-tokens",
+                "0",
+                "--json",
+            ]
+        )
+        == 2
+    )
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "E_BAD_USAGE"
+
+    # Spy on StubAgent.run_turn to confirm the resumed turn receives 16384.
+    seen_caps: list[int] = []
+    orig_run_turn = StubAgent.run_turn
+
+    def _spy_run_turn(self: StubAgent, request: AgentRequest) -> AgentResult:
+        seen_caps.append(request.max_response_tokens)
+        return orig_run_turn(self, request)
+
+    monkeypatch.setattr(StubAgent, "run_turn", _spy_run_turn)
+
+    # Resume with --max-response-tokens 16384 and other raised limits succeeds
+    # and records all changes in one limits_changed note on task_02.
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "baseline",
+                "--max-iters",
+                "10",
+                "--max-task-tokens",
+                "16000000",
+                "--max-response-tokens",
+                "16384",
+                "--request-timeout",
+                "240",
+                "--provider-retries",
+                "5",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    res_out = json.loads(capsys.readouterr().out)
+    assert res_out["ok"] is True
+    assert res_out["tasks_passed"] == 2
+    assert seen_caps == [16384]
+
+    # Run log validates strictly against run-log/v1 and contains limits_changed note.
+    schemas = SchemaRegistry()
+    raw_lines = (runs_root / exp_id / "run-log.jsonl").read_text(encoding="utf-8").splitlines()
+    events = [schemas.load("run-log", json.loads(line)) for line in raw_lines if line.strip()]
+    notes = [
+        e
+        for e in events
+        if isinstance(e, ExperimentNoteEvent) and e.note_kind == "limits_changed"
+    ]
+    assert len(notes) == 1
+    assert notes[0].task_id == "task_02"
+    assert notes[0].details == {
+        "max_iters": {"old": 5, "new": 10},
+        "max_task_tokens": {"old": 8000000, "new": 16000000},
+        "max_response_tokens": {"old": 8192, "new": 16384},
+        "request_timeout": {"old": 120.0, "new": 240.0},
+        "provider_retries": {"old": 3, "new": 5},
+    }
+
+    # Report surfaces the limits_changed note.
+    assert main(["report", exp_id, "--runs-root", str(runs_root), "--json"]) == 0
+    report_json = json.loads(capsys.readouterr().out)
+    assert any(
+        n["note_kind"] == "limits_changed" and "max_response_tokens" in n["message"]
+        for n in report_json["notes"]
+    )
+    report_md = (runs_root / exp_id / "REPORT.md").read_text(encoding="utf-8")
+    assert "max_response_tokens" in report_md
+
+    # Frozen treatment flag (--temperature) is still rejected with E_TREATMENT_FROZEN.
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "baseline",
+                "--temperature",
+                "0.5",
+                "--json",
+            ]
+        )
+        == 2
+    )
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "E_TREATMENT_FROZEN"
+
+
+def test_cli_request_timeout_and_provider_retries_flags(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from agenttrial.adapters import DirectApiAgent
+    from agenttrial.cli import _build_default_registry
+    from agenttrial.contracts import TreatmentSpec
+
+    runs_root = tmp_path / "runs"
+    exp_id = "op-flags-exp"
+
+    # Initial run (task_01 only).
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--suite",
+                str(EXAMPLE_DIR),
+                "--arm",
+                "baseline",
+                "--agent",
+                "stub",
+                "--stub-script",
+                str(STUB_SCRIPT),
+                "--tasks",
+                "task_01..task_01",
+                "--experiment-id",
+                exp_id,
+                "--json",
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    # Invalid bounds exit 2 / E_BAD_USAGE.
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "baseline",
+                "--request-timeout",
+                "0",
+                "--json",
+            ]
+        )
+        == 2
+    )
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "E_BAD_USAGE"
+
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "baseline",
+                "--provider-retries",
+                "-1",
+                "--json",
+            ]
+        )
+        == 2
+    )
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "E_BAD_USAGE"
+
+    # Registry wires timeout and retry overrides onto DirectApiAgent.
+    reg = _build_default_registry(
+        base_url="https://api.example.com/v1",
+        request_timeout=240.0,
+        provider_retries=5,
+    )
+    spec = TreatmentSpec(
+        experiment_id=exp_id,
+        arm="baseline",
+        agent="direct_api",
+        provider="openai-compatible",
+        base_url_label="api.example.com",
+        base_url_sha256="0" * 64,
+        api_key_env="TEST_API_KEY",
+        model="example-model",
+        temperature=0.0,
+        max_response_tokens=8192,
+        session_mode="cold_per_task",
+        prompt_template_version="direct_api/v1",
+        prompt_sha256="0" * 64,
+        tool_set_version="direct_api_tools/v1",
+        tool_schema_sha256="0" * 64,
+        stub_script_sha256=None,
+        feedback_formatter_version="core_feedback/v1",
+        context=(),
+        context_skipped=(),
+        pricing=None,
+        metrics_collectors=("baseline_git",),
+        forked_from=None,
+    )
+    agent = reg.create_agent("direct_api", spec, "dummy-key")
+    assert isinstance(agent, DirectApiAgent)
+    assert agent._timeout == 240.0
+    assert agent._max_retries == 5
+
+    # Resume with both operational flags succeeds (not E_TREATMENT_FROZEN).
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "baseline",
+                "--request-timeout",
+                "240",
+                "--provider-retries",
+                "5",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    out = json.loads(capsys.readouterr().out)
+    assert out["ok"] is True
+    assert out["tasks_passed"] == 2

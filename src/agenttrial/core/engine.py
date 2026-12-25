@@ -47,6 +47,7 @@ from agenttrial.core.logging_setup import (
 )
 from agenttrial.core.models import (
     AdapterConfigBlock,
+    ExperimentNoteEvent,
     RunLogEvent,
     SuiteSpec,
     TaskFinishedEvent,
@@ -133,6 +134,9 @@ class RunConfig:
         auto_smoke_retries=3,
         step_cap=60,
     )
+    max_response_tokens_override: int | None = None
+    request_timeout: float = 120.0
+    provider_retries: int = 3
     suite_dir: Path | None = None
     require_clean: bool = False
     tasks_spec: str | None = None
@@ -310,6 +314,58 @@ def _limits_diff(old: TaskLimits, new: TaskLimits) -> dict[str, dict[str, int]]:
         new_val = int(getattr(new, field_name))
         if old_val != new_val:
             diffs[field_name] = {"old": old_val, "new": new_val}
+    return diffs
+
+
+def _extract_prev_op_limits(
+    events: Sequence[RunLogEvent],
+    arm: str,
+    run_id: str,
+    initial_response_tokens: int,
+) -> tuple[int, float, int]:
+    """Return latest recorded ``(max_response_tokens, request_timeout, provider_retries)``."""
+    prev_resp = initial_response_tokens
+    prev_timeout = 120.0
+    prev_retries = 3
+    for event in events:
+        if (
+            event.arm != arm
+            or event.run_id != run_id
+            or not isinstance(event, ExperimentNoteEvent)
+            or event.note_kind != "limits_changed"
+        ):
+            continue
+        resp_diff = event.details.get("max_response_tokens")
+        if isinstance(resp_diff, dict):
+            new_cap = resp_diff.get("new")
+            if isinstance(new_cap, int) and not isinstance(new_cap, bool):
+                prev_resp = new_cap
+        timeout_diff = event.details.get("request_timeout")
+        if isinstance(timeout_diff, dict):
+            new_timeout = timeout_diff.get("new")
+            if isinstance(new_timeout, (int, float)) and not isinstance(new_timeout, bool):
+                prev_timeout = float(new_timeout)
+        retries_diff = event.details.get("provider_retries")
+        if isinstance(retries_diff, dict):
+            new_retries = retries_diff.get("new")
+            if isinstance(new_retries, int) and not isinstance(new_retries, bool):
+                prev_retries = new_retries
+    return prev_resp, prev_timeout, prev_retries
+
+
+def _compute_resume_limits_diff(
+    reference_limits: TaskLimits,
+    new_limits: TaskLimits,
+    prev_op: tuple[int, float, int],
+    new_op: tuple[int, float, int],
+) -> dict[str, dict[str, int | float]]:
+    diffs: dict[str, dict[str, int | float]] = {
+        k: dict(v) for k, v in _limits_diff(reference_limits, new_limits).items()
+    }
+    names = ("max_response_tokens", "request_timeout", "provider_retries")
+    for name, old_val, new_val in zip(names, prev_op, new_op, strict=True):
+        if old_val != new_val:
+            diffs[name] = {"old": old_val, "new": new_val}
     return diffs
 
 
@@ -695,6 +751,13 @@ class ExperimentEngine:
                 shutil.rmtree(created_experiment_dir, ignore_errors=True)
             raise
 
+        if (
+            config.max_response_tokens_override is not None
+            and config.max_response_tokens_override < 1
+        ):
+            msg = "max_response_tokens must be >= 1"
+            raise ValueError(msg)
+
         workspace_path = experiment_dir / ".workspaces" / config.arm / config.run_id
         scrubber = PathScrubber(
             workspace_root=workspace_path,
@@ -778,17 +841,34 @@ class ExperimentEngine:
             )
             context_blocks = load_snapshotted_context_blocks(experiment_dir, treatment)
 
+            effective_max_response_tokens = (
+                config.max_response_tokens_override
+                if config.max_response_tokens_override is not None
+                else treatment.max_response_tokens
+            )
+
             passed_tasks: set[str] = set()
             if treatment.forked_from is not None:
                 passed_tasks.update(treatment.forked_from.inherited_task_ids)
             last_started_by_task: dict[str, TaskStartedEvent] = {}
+            last_started_overall: TaskStartedEvent | None = None
             for event in existing_events:
                 if event.arm != config.arm or event.run_id != config.run_id:
                     continue
                 if isinstance(event, TaskStartedEvent):
                     last_started_by_task[event.task_id] = event
+                    last_started_overall = event
                 elif isinstance(event, TaskFinishedEvent) and event.passed:
                     passed_tasks.add(event.task_id)
+            prev_op_limits = _extract_prev_op_limits(
+                existing_events, config.arm, config.run_id, treatment.max_response_tokens
+            )
+            new_op_limits = (
+                effective_max_response_tokens,
+                config.request_timeout,
+                config.provider_retries,
+            )
+            limits_note_emitted = False
 
             served_model_warned = False
             tasks_passed_count = len(passed_tasks)
@@ -806,6 +886,11 @@ class ExperimentEngine:
                     continue
 
                 prior_start = last_started_by_task.get(task_id)
+                reference_limits = (
+                    prior_start.limits
+                    if prior_start is not None
+                    else (last_started_overall.limits if last_started_overall is not None else None)
+                )
                 if prior_start is not None:
                     attempt = prior_start.attempt + 1
                     base_commit = prior_start.base_commit
@@ -820,7 +905,14 @@ class ExperimentEngine:
                         message=resume_msg,
                         details={"attempt": attempt, "base_commit": base_commit},
                     )
-                    diffs = _limits_diff(prior_start.limits, config.limits)
+                else:
+                    attempt = 1
+                    base_commit = workspace.current_commit(workspace_path)
+
+                if not limits_note_emitted and reference_limits is not None:
+                    diffs = _compute_resume_limits_diff(
+                        reference_limits, config.limits, prev_op_limits, new_op_limits
+                    )
                     if diffs:
                         limits_msg = f"Limits changed on resume for {task_id}: {diffs}"
                         logger.info("%s", limits_msg)
@@ -832,31 +924,30 @@ class ExperimentEngine:
                             message=limits_msg,
                             details=diffs,
                         )
-                    if (
-                        prior_start.runner_version != config.runner_version
-                        or prior_start.runner_git_commit != config.runner_git_commit
-                    ):
-                        runner_msg = (
-                            f"Runner changed on resume: "
-                            f"{prior_start.runner_version} -> {config.runner_version}"
-                        )
-                        logger.info("%s", runner_msg)
-                        self._emit_note(
-                            event_logger,
-                            config,
-                            note_kind="runner_changed",
-                            task_id=task_id,
-                            message=runner_msg,
-                            details={
-                                "old_version": prior_start.runner_version,
-                                "new_version": config.runner_version,
-                                "old_git_commit": prior_start.runner_git_commit,
-                                "new_git_commit": config.runner_git_commit,
-                            },
-                        )
-                else:
-                    attempt = 1
-                    base_commit = workspace.current_commit(workspace_path)
+                        limits_note_emitted = True
+
+                if prior_start is not None and (
+                    prior_start.runner_version != config.runner_version
+                    or prior_start.runner_git_commit != config.runner_git_commit
+                ):
+                    runner_msg = (
+                        f"Runner changed on resume: "
+                        f"{prior_start.runner_version} -> {config.runner_version}"
+                    )
+                    logger.info("%s", runner_msg)
+                    self._emit_note(
+                        event_logger,
+                        config,
+                        note_kind="runner_changed",
+                        task_id=task_id,
+                        message=runner_msg,
+                        details={
+                            "old_version": prior_start.runner_version,
+                            "new_version": config.runner_version,
+                            "old_git_commit": prior_start.runner_git_commit,
+                            "new_git_commit": config.runner_git_commit,
+                        },
+                    )
 
                 set_log_context(task_id=task_id, attempt=attempt, iteration=None)
                 event_logger.append(
@@ -918,7 +1009,7 @@ class ExperimentEngine:
                         prompt=next_prompt,
                         standing_brief=standing_brief,
                         context_blocks=context_blocks,
-                        max_response_tokens=treatment.max_response_tokens,
+                        max_response_tokens=effective_max_response_tokens,
                         remaining_tokens=remaining,
                         step_cap=config.limits.step_cap,
                         session_mode=treatment.session_mode,

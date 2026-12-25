@@ -78,7 +78,7 @@ The shapes below show what each command prints with `--json`. Compact `--json` o
 
 - **`--suite` present -> CREATE mode:** fails with exit `5` if `--experiment-id` already exists. Atomically writes `snapshot/` with `provenance.json` last.
 - **`--suite` absent -> RESUME / EXTEND / FORK mode:** requires `--experiment-id` (exit `4` if missing or snapshot incomplete).
-  - Existing `(arm, run_id)`: loads frozen treatment identity directly from `treatments/<arm>/treatment.json` (**never re-reads live `--context` files**). Supplying **any treatment flag** on resume is **rejected outright with exit `2`** (`E_TREATMENT_FROZEN`: "treatment is frozen; omit these flags"). Only limit flags, `--tasks`, and `--api-key-env` are accepted.
+  - Existing `(arm, run_id)`: loads frozen treatment identity directly from `treatments/<arm>/treatment.json` (**never re-reads live `--context` files**). Supplying **any treatment flag** on resume is **rejected outright with exit `2`** (`E_TREATMENT_FROZEN`: "treatment is frozen; omit these flags"). Optional flags accepted on resume are the operational limits (`--max-iters`, `--max-task-tokens`, `--max-response-tokens`, `--auto-smoke-retries`, `--step-cap`, `--request-timeout`, `--provider-retries`), `--tasks`, and `--api-key-env`.
   - `--fork-from`: clones source arm's workspace at a passed task commit (preserving git history; source lock must be free) and writes `treatments/<new_arm>/treatment.json`.
 
 ### Key Flags
@@ -93,17 +93,19 @@ Treatment flags describe the setup being tested (agent, model, context). They ar
   - `--api-key-env <ENV_VAR>` (**required whenever `--base-url` is given**, no default; env var name stored in `treatment.json` so resume can reuse it)
   - `--model <model>` (required iff `--agent direct_api`; `null` for `stub`)
   - `--temperature <float>` (default `0.0`; pass `none` to omit for models rejecting temperature)
-  - `--max-response-tokens <int>` (default `8192`)
   - `--context <path>` (repeatable; skips dot-dirs and logs them in `context_skipped`, sorted relative paths inside folders, rejects binary/non-UTF-8 with exit `2`)
   - `--metrics <list>` (comma-separated override; `baseline_git` always runs)
   - `--price-input-uncached`, `--price-input-cached`, `--price-output` (optional USD/1M overrides)
 - Logging flags (all output goes to `stderr`; see [observability.md](observability.md)):
   - `-v / --verbose` (DEBUG on console), `-q / --quiet` (warnings/errors only), `--log-level <level>`, `--log-http` (opt-in redacted HTTP body log in `.logs/`)
-- Operational limit flags (logged on `task_started.limits`, changeable on resume):
+- Operational limit flags (logged on `task_started.limits` or `experiment_note(limits_changed)`, changeable on resume):
   - `--max-iters <int>` (default `5`; pass `--max-iters 10` explicitly when matching 10-iteration baselines)
   - `--max-task-tokens <int>` (default `8000000`)
+  - `--max-response-tokens <int>` (default `8192`; initial default stored on `treatment.json`, overrides on resume emit a `limits_changed` note)
   - `--auto-smoke-retries <int>` (default `3`; `0` skips smoke check entirely)
   - `--step-cap <int>` (default `60` model responses + their tool calls per turn)
+  - `--request-timeout <float>` (default `120.0` seconds per HTTP request; optional on start and resume)
+  - `--provider-retries <int>` (default `3` retries on 429/5xx/network errors; optional on start and resume)
 
 ---
 
