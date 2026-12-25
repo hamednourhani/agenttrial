@@ -25,3 +25,4 @@ When Phase 2 external CLI agents introduce native persistent memory or compactio
 
 ## Amendments
 - **2026-12-24 (pre-`v0.1`, review 4 B1/B2):** Added optional `"base_url": string | null` to `treatment/v1` (normalized with query strings, fragments, and userinfo stripped) so resuming a `direct_api` arm preserves non-default schemes, ports, and paths verbatim instead of reconstructing from `base_url_label`. For `stub` arms, the script file is snapshotted at `treatments/<arm>/stub_script.json` at create time so resume/extend works without passing `--stub-script`.
+- **2026-12-25 (`v0.1.0` / `v0.2.0`):** Made `--max-response-tokens`, `--request-timeout`, and `--provider-retries` overridable on resume with unified `limits_changed` logging (`v0.1.0`, zero `v1` schema changes), and raised the default operational safety caps centralized in `contracts/defaults.py` (`v0.2.0`).

@@ -14,8 +14,8 @@ How requests are sent, which credentials are used, and what happens on errors:
 - **No LangChain, no LangGraph**, and no multi-SDK provider matrix.
 - **`--api-key-env` is required whenever `--base-url` is provided** (exit `2` if omitted; prevents accidentally sending `OPENAI_API_KEY` to a third-party host). The env var **name** (never value) is stored in `treatment.json` so resume can reuse it.
 - **No `.env` auto-loading** from the current working directory.
-- **Protocol policy:** native function calling, sequential tool calls (no parallel tool calls in Phase 1), non-streaming responses, `120s` per-request timeout.
-- **Retry/backoff:** up to `3` retries with exponential backoff (1s, 2s, 4s + jitter) on HTTP `429`, HTTP `5xx`, and transient network errors before returning `AgentResult(stop_reason="infra_error")`.
+- **Protocol policy:** native function calling, sequential tool calls (no parallel tool calls in Phase 1), non-streaming responses, `240s` default per-request timeout (`--request-timeout`).
+- **Retry/backoff:** up to `5` default retries (`--provider-retries`) with exponential backoff (1s, 2s, 4s + jitter) on HTTP `429`, HTTP `5xx`, and transient network errors before returning `AgentResult(stop_reason="infra_error")`.
 - **Context overflow:** HTTP `400` context-length-exceeded errors map to `AgentResult(stop_reason="context_overflow")` (exit `6`, resumable stall - not exit `1` or `infra_error`).
 
 ## 2. Reproducibility Knobs & Asset Hashing
@@ -25,7 +25,7 @@ Settings that make a run repeatable, and the checks that stop them drifting sile
 - Treatment identity is stored in `treatments/<arm>/treatment.json` (canonical list: [../reference/schemas.md §6](../reference/schemas.md#6-treatmentv1-treatmentsarmtreatmentjson)).
 - **`temperature`**: default `0.0`; `null` omits the parameter from the request payload (for reasoning models that reject it).
 - **Committed prompt & tool schema assets:** The `direct_api/v1` preamble and tool JSON schemas live as versioned asset files under `src/agenttrial/adapters/assets/`. Their SHA-256 digests (`prompt_sha256`, `tool_schema_sha256`) are recorded in `treatment.json` and pinned by a CI test so silent edits without a version bump fail CI.
-- **`step_cap`** (default `60` model responses plus their tool calls per turn) lives on `task_started.limits`.
+- **`step_cap`** (default `150` model responses plus their tool calls per turn) lives on `task_started.limits`.
 
 ## 3. Normative System Prompt & `--context` Assembly Order
 
@@ -69,6 +69,6 @@ What is measured per turn, and how tokens and cost are reported:
 
 - Normalizes token counts so `input_tokens` **always includes `cached_tokens`** (`cached_tokens <= input_tokens`).
 - Captures `reasoning_tokens` (when reported) and `served_model`.
-- Populates `extensions["direct_api"]["tool_calls_by_name"]`.
+- Populates `extensions["direct_api"]["tool_calls_by_name"]` and `extensions["direct_api"]["truncated_responses"]` (count of responses ending with `finish_reason="length"`).
 - `pricing.json` is keyed by **`(host, model)`** (overridable via `--price-*`) and copied into `treatment.json`. Unknown `(host, model)` pairs produce `cost_usd = None` (reported as `n/a`, never `$0`).
 - Respects `remaining_tokens`: returns `stop_reason = "token_cap"` before starting another API call once budget is exhausted.

@@ -28,6 +28,7 @@ Phase 1 includes:
 - Snapshot-first execution, N arms x K runs, resume with changed limits, `--fork-from`, `--tasks`, repeatable `--context`, `PathScrubber`, `flock` locking.
 - 8 CLI commands (`validate`, `inspect`, `adapters`, `schemas`, `guide`, `run`, `status`, `report`) with deterministic `--json`, exit codes `0-7`, terminal report summary, and atomic `REPORT.md`.
 - Two vendor-agnostic skills: `suite-design` (`.claude/skills/suite-design/`) to design an experiment and write and validate a Suite Pack, and `run-experiment` (`.claude/skills/run-experiment/`) to run, monitor, resume, report, and analyse it.
+- User guides and PyPI installable release (`pip install agenttrial`, `pipx`, `uv tool`).
 
 ---
 
@@ -39,7 +40,6 @@ Do not build any of the following during Phase 1:
 - **Additional language & gate adapters:** `shell_command` smoke check, `http_blackbox` / `cli_subprocess` gates, `ts_ast` / `go_ast` metrics.
 - **Remote git `SuiteResolver`:** Optional `git+https://...@sha#subdir=...` resolver caching fetched suites locally.
 - **Vendor-specific skill packaging and richer skills:** The vendor-agnostic `suite-design` and `run-experiment` playbooks ship in Phase 1. Phase 2 may add vendor wrappers and an installer command if real usage shows demand.
-- **Single-page user docs & installable release.**
 
 ---
 

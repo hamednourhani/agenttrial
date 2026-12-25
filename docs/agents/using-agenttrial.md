@@ -26,7 +26,7 @@ Ask these questions in order to decide which form of `agenttrial run` to use:
 
 1. **Brand-new experiment?** Use `--suite <path> --arm <name> [--experiment-id <id>]`. This freezes `snapshot/` once.
 2. **Adding a new arm to an existing experiment?** Omit `--suite`; pass `--experiment-id <id> --arm <new_arm>` with treatment flags. Reuses frozen `snapshot/`.
-3. **Resuming a stalled/failed `(arm, run_id)`?** Omit `--suite` and **omit all treatment flags**. Pass only `--experiment-id <id> --arm <arm>` plus any changed limit flags (e.g., `--max-task-tokens 16000000`) or `--tasks`.
+3. **Resuming a stalled/failed `(arm, run_id)`?** Omit `--suite` and **omit all treatment flags**. Pass only `--experiment-id <id> --arm <arm>` plus any changed limit flags (e.g., `--max-task-tokens 32000000`) or `--tasks`.
 4. **Branching a new arm from an existing passed task?** Omit `--suite`; pass `--experiment-id <id> --arm <new_arm> --fork-from <src_arm>:<src_run>@<task_id>` plus the new arm's treatment flags.
 
 ---

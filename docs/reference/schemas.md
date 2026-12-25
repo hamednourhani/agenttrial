@@ -151,7 +151,7 @@ Provenance records where a frozen snapshot came from and which runner version ma
   },
   "runner": {
     "name": "agenttrial",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "git_commit": "fedcba9876543210fedcba9876543210fedcba98"
   }
 }
@@ -161,7 +161,7 @@ Provenance records where a frozen snapshot came from and which runner version ma
 
 ## 6. `treatment/v1` (`treatments/<arm>/treatment.json`)
 
-Single canonical list of **treatment identity** (frozen per arm; cannot change on resume). Operational limits (`max_iters`, `max_task_tokens`, `auto_smoke_retries`, `step_cap`) live on `task_started.limits`, not here.
+Single canonical list of **treatment identity** (frozen per arm; cannot change on resume, except `max_response_tokens` which stores the arm's initial default and may be overridden on resume via `limits_changed`). Operational limits (`max_iters`, `max_task_tokens`, `auto_smoke_retries`, `step_cap`) live on `task_started.limits`, not here.
 
 ```json schema=treatment/v1
 {
@@ -176,7 +176,7 @@ Single canonical list of **treatment identity** (frozen per arm; cannot change o
   "api_key_env": "MY_PROVIDER_API_KEY",
   "model": "example-model",
   "temperature": 0.0,
-  "max_response_tokens": 8192,
+  "max_response_tokens": 16384,
   "session_mode": "cold_per_task",
   "prompt_template_version": "direct_api/v1",
   "prompt_sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
@@ -218,12 +218,12 @@ Notes on individual fields:
 The run log is an append-only file with one event per line. Each line is one JSON object with `"schema_version": "1"` and `"event"` discriminator (`oneOf`):
 
 - **`task_started`**: includes `attempt`, `base_commit`, `limits`, `runner_version`, `runner_git_commit`.
-- **`iteration_finished`**: `gate_passed` and `failure_class` are **nullable** (set to `null` when aborted by `infra_error`). Includes `agent_stop_reason`, `provider_retries`, `backoff_ms` (subset of `wall_time_ms`), `smoke_retries`, `smoke_passed_final`, `smoke_kind`, `smoke_summary` (capped, scrubbed), `active_passed`, `active_total`, `failed_ids` (capped), `failures` (same capped scrubbed list fed back to the agent), `feedback_truncated` (`{"shown", "total"}` or `null`), `regression_task_ids`, `diff_stats`, normalized tokens, `reasoning_tokens`, `served_model`, `cost_usd`, `tool_calls`, `wall_time_ms`, `error` (`{"kind", "http_status", "message"}` or `null`), and `extensions` (recommended key: `tool_calls_by_name`).
+- **`iteration_finished`**: `gate_passed` and `failure_class` are **nullable** (set to `null` when aborted by `infra_error`). Includes `agent_stop_reason`, `provider_retries`, `backoff_ms` (subset of `wall_time_ms`), `smoke_retries`, `smoke_passed_final`, `smoke_kind`, `smoke_summary` (capped, scrubbed), `active_passed`, `active_total`, `failed_ids` (capped), `failures` (same capped scrubbed list fed back to the agent), `feedback_truncated` (`{"shown", "total"}` or `null`), `regression_task_ids`, `diff_stats`, normalized tokens, `reasoning_tokens`, `served_model`, `cost_usd`, `tool_calls`, `wall_time_ms`, `error` (`{"kind", "http_status", "message"}` or `null`), and `extensions` (for `direct_api`: `tool_calls_by_name`, `truncated_responses`).
 - **`task_finished`**: `stop_reason` enum `passed | max_iters | token_cap | step_cap | context_overflow | infra_error`, `error` (`{"kind", "http_status", "message"}` or `null`), totals, and per-task `metrics`.
 - **`experiment_note`**: `note_kind` enum `limits_changed | task_resumed | runner_changed | arm_forked | runner_error | free`.
 
 ```json schema=run-log/v1
-{"schema_version":"1","event":"task_started","experiment_id":"my-trial","arm":"guided","run_id":"run-01","task_id":"task_01","attempt":1,"timestamp":"2026-12-24T12:00:01Z","base_commit":"0000000000000000000000000000000000000000","runner_version":"0.1.0","runner_git_commit":"fedcba9876543210fedcba9876543210fedcba98","limits":{"max_iters":5,"max_task_tokens":8000000,"auto_smoke_retries":3,"step_cap":60}}
+{"schema_version":"1","event":"task_started","experiment_id":"my-trial","arm":"guided","run_id":"run-01","task_id":"task_01","attempt":1,"timestamp":"2026-12-24T12:00:01Z","base_commit":"0000000000000000000000000000000000000000","runner_version":"0.2.0","runner_git_commit":"fedcba9876543210fedcba9876543210fedcba98","limits":{"max_iters":10,"max_task_tokens":20000000,"auto_smoke_retries":3,"step_cap":150}}
 ```
 
 ```json schema=run-log/v1
@@ -235,7 +235,7 @@ The run log is an append-only file with one event per line. Each line is one JSO
 ```
 
 ```json schema=run-log/v1
-{"schema_version":"1","event":"experiment_note","experiment_id":"my-trial","arm":"guided","run_id":"run-01","task_id":"task_12","timestamp":"2026-12-24T12:15:00Z","note_kind":"limits_changed","message":"Raised max_task_tokens from 8000000 to 16000000 on resume.","details":{"max_task_tokens":{"old":8000000,"new":16000000}}}
+{"schema_version":"1","event":"experiment_note","experiment_id":"my-trial","arm":"guided","run_id":"run-01","task_id":"task_12","timestamp":"2026-12-24T12:15:00Z","note_kind":"limits_changed","message":"Raised max_task_tokens from 20000000 to 32000000 on resume.","details":{"max_task_tokens":{"old":20000000,"new":32000000}}}
 ```
 
 ---

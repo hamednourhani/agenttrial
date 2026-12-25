@@ -2,7 +2,7 @@
 
 This page explains how an `agenttrial` run works: the pipeline each task goes through, how an experiment is created and frozen, how resume and fork behave, how locking works, what the threat model covers, and how the repository is laid out. It is written for curious users and new contributors, and it can be read top to bottom. For definitions of terms such as arm, run, iteration and attempt, see [GLOSSARY.md](GLOSSARY.md).
 
-> **Note:** This page is normative (pre-implementation baseline) and is the source of truth for the repo layout tree (section 6), the experiment directory layout (section 5), and the orchestration lifecycle (sections 3 and 5). Core principles live in [AGENTS.md](../AGENTS.md).
+> **Note:** This page is normative and is the source of truth for the repo layout tree (section 6), the experiment directory layout (section 5), and the orchestration lifecycle (sections 3 and 5). Core principles live in [AGENTS.md](../AGENTS.md).
 
 ## Contents
 
@@ -140,7 +140,7 @@ Creating an experiment copies the suite once; later commands only verify that co
 ### Treatment Identity vs Operational Limits
 Settings fall into two groups: those that define an arm (fixed for its life) and those that only bound effort (adjustable on resume). See [ADR-0005](adr/0005-session-limits-resume-and-fork-semantics.md) and [reference/schemas.md §6](reference/schemas.md#6-treatmentv1-treatmentsarmtreatmentjson) for the canonical treatment-identity field list.
 - **Treatment identity** is frozen in `treatments/<arm>/treatment.json` and cannot change on resume.
-- **Operational limits** (`max_iters`, `max_task_tokens`, `auto_smoke_retries`, `step_cap`) are logged on every `task_started.limits` and may change on resume (automatically emits `experiment_note(note_kind="limits_changed")`).
+- **Operational limits** (`max_iters`, `max_task_tokens`, `auto_smoke_retries`, `step_cap`) are logged on every `task_started.limits` and may change on resume; `--max-response-tokens`, `--request-timeout`, and `--provider-retries` may also be overridden on resume. Any change emits `experiment_note(note_kind="limits_changed")`.
 
 ### Resume & Attempt State Machine
 The steps below describe how a run proceeds and how it picks up after an interruption or a stall.
@@ -181,6 +181,8 @@ The tree below is the single canonical home for the `agenttrial` repository layo
 agenttrial/
 ├── AGENTS.md                   # Contributor rules & enforcement (CLAUDE.md -> AGENTS.md)
 ├── README.md                   # Pitch, offline quickstart, navigation table
+├── CHANGELOG.md                # Release history
+├── CONTRIBUTING.md             # Contribution guide and development rules
 ├── llms.txt                    # Index for web-reading AI agents
 ├── LICENSE                     # MIT
 ├── pyproject.toml              # uv / ruff / import-linter / [project.scripts] -> agenttrial
@@ -198,7 +200,7 @@ agenttrial/
 │   ├── cli.py                  # Thin CLI shell (flags, ID validation, --json, exit codes)
 │   ├── core/                   # Engine loop, canonical models, SchemaRegistry, AdapterRegistry,
 │   │                           # SuiteResolver, Snapshotter, EventLogger, PathScrubber, FeedbackFormatter
-│   ├── contracts/              # 5 Protocol interfaces + frozen Request/Result/Failure dataclasses
+│   ├── contracts/              # 5 Protocol interfaces, frozen dataclasses, and defaults.py
 │   ├── adapters/               # Phase 1 adapters + scripted stub agent + prompt/tool schema assets
 │   └── report/                 # Deterministic CLI + REPORT.md generator
 ├── tests/
