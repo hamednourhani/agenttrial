@@ -74,7 +74,7 @@ Results are written to `./agenttrial_runs/quickstart-demo/`.
 
 ## Run a Real Experiment
 
-> **Supported adapters today:** `agenttrial` currently ships with the **`direct_api`** agent adapter for **OpenAI-compatible APIs** (so you need a provider **`--base-url`**, **`--model`**, and an API key in an env var named by **`--api-key-env`**), plus the offline **`stub`** adapter above. Suites currently use Python black-box gates (`python_subprocess`) and smoke checks (`python_callable`).
+> **Supported adapters today:** `agenttrial` currently ships with the **`direct_api`** agent adapter for **OpenAI-compatible APIs** (so you need a provider **`--base-url`**, **`--model`**, and an API key in an env var named by **`--api-key-env`**), plus the offline **`stub`** adapter above. Suites currently use Python black-box gates (`python_subprocess`) and smoke checks (`python_callable`). Additional agent adapters (such as CLI coding agents), non-Python gates, and container isolation are planned for upcoming releases - see the [roadmap](docs/roadmap.md).
 
 Quick checklist before running:
 1. Install `agenttrial` (see [Install](#install)).

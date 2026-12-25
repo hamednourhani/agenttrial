@@ -14,7 +14,7 @@ If any term below is unfamiliar (arm, run, snapshot, iteration, attempt, regress
 
 1. **Install `agenttrial` from PyPI** (Python 3.11+): `pip install agenttrial` (or `pipx install agenttrial` / `uv tool install agenttrial`).
 2. **Get a Suite Pack:** Clone [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites), or author your own with the [suite authoring guide](suite-authoring.md).
-3. **Check provider support:** Today `agenttrial` ships with the **`direct_api`** adapter for **OpenAI-compatible APIs** (requires `--base-url`, `--model`, and `--api-key-env`) and the offline **`stub`** adapter. Export your provider's API key in your shell first, for example:
+3. **Check provider support:** Today `agenttrial` ships with the **`direct_api`** adapter for **OpenAI-compatible APIs** (requires `--base-url`, `--model`, and `--api-key-env`) and the offline **`stub`** adapter. Additional agent adapters (such as CLI coding agents), non-Python gates, and container isolation are planned for upcoming releases - see the [roadmap](../roadmap.md). Export your provider's API key in your shell first, for example:
    ```bash
    export DEEPSEEK_API_KEY="your-key-here"
    ```
