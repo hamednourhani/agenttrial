@@ -1,10 +1,18 @@
 # agenttrial
 
-Find out, with evidence, whether a change to your AI coding setup (a context file, a guide, a skill, a model) actually helps.
+[![CI](https://github.com/hamednourhani/agenttrial/actions/workflows/ci.yml/badge.svg)](https://github.com/hamednourhani/agenttrial/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/agenttrial)](https://pypi.org/project/agenttrial/)
+[![Python](https://img.shields.io/pypi/pyversions/agenttrial)](https://pypi.org/project/agenttrial/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-`agenttrial` runs controlled A/B experiments on AI coding agents. Each setup (an **arm**) gets the same ordered list of tasks on a codebase that grows from task to task. After every task, hidden black-box tests decide pass or fail. You get a plain record of what happened: passes, stalls, errors, tokens, and cost. The tool reports facts and leaves the verdict to you.
+**Find out, with evidence, whether a change to your AI coding setup actually helps.**
 
-Most coding benchmarks are one prompt, pass or fail. `agenttrial` is different: it measures how a setup holds up as code accumulates, and every run can be reproduced from a frozen snapshot of the suite.
+`agenttrial` is a controlled A/B experiment runner for AI coding agents. Unlike one-shot benchmarks that test a single prompt, `agenttrial` runs an ordered sequence of tasks on a codebase that grows over time - so you see how a guide, context file, skill, or model holds up as complexity accumulates:
+
+- **Fair comparisons:** Every setup (**arm**) gets the exact same frozen snapshot of tasks and hidden black-box checks.
+- **Blind, isolated execution:** Each task runs in its own git workspace; future tasks and test files are never visible to the agent.
+- **Honest accounting:** Every pass, regression, stall, retry, token count, and dollar cost is appended to `run-log.jsonl` and summarized in a deterministic `REPORT.md` - the tool reports facts and leaves the verdict to you.
+- **Built for real runs:** Resume stalled or interrupted runs with raised limits, fork an arm from any passed task, and keep local paths and secrets out of saved outputs.
 
 > **Background & motivation:** `agenttrial` grew out of a codebase-decay experiment described in [The game didn't change, new players joined](https://hamednourhani.de/daily/2026/12/20-the-game-didnt-change-new-players-joined/) (the thesis) and [Building the testbed for codebase decay](https://hamednourhani.de/daily/2026/12/23-building-the-testbed-for-codebase-decay/) (the original harness design). Those posts explain the reasoning behind blind sequential tasks, isolated runs, and black-box gating - while `agenttrial` generalizes that design beyond codebase decay so you can test any AI coding question or domain with your own suites.
 
@@ -20,17 +28,18 @@ flowchart LR
 
 ## Getting Started
 
-You need Python 3.11 or newer. Install the `agenttrial` CLI directly from GitHub with any standard Python installer:
+You need Python 3.11 or newer. Install `agenttrial` from PyPI:
 
 ```bash
-# Recommended: isolated CLI install with uv
-uv tool install git+https://github.com/hamednourhani/agenttrial.git
+# With pip (inside a virtualenv)
+pip install agenttrial
 
-# Or with pipx
-pipx install git+https://github.com/hamednourhani/agenttrial.git
+# Or with pipx (isolated CLI)
+pipx install agenttrial
 
-# Or into a virtualenv with pip
-pip install git+https://github.com/hamednourhani/agenttrial.git
+# Or with uv (isolated CLI, or zero-install one-off with uvx)
+uv tool install agenttrial
+uvx agenttrial --help
 ```
 
 Once installed, run `agenttrial` from any directory by passing `--suite` and `--runs-root`.
@@ -110,6 +119,15 @@ agenttrial run \
 agenttrial report my-trial
 ```
 
+Example `REPORT.md` output (arms compared side by side with no hidden averages or pre-judged verdicts):
+
+| Arm / Run | Agent | Model | Passed | Inherited | Tokens (in/cached/out) | Cost | Wall (ms) | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `unguided/run-01` | `direct_api` | `example-model` | 10/10 | 0 | 1,152,397/1,014,656/65,445 | $0.0945 | 327754 | - |
+| `guided/run-01` | `direct_api` | `example-model` | 10/10 | 0 | 1,984,120/1,790,464/82,310 | $0.1412 | 412890 | - |
+
+See published real-world runs and reports in [agenttrial-runs](https://github.com/hamednourhani/agenttrial-runs).
+
 Experiments are stored under `--runs-root`, then `$AGENTTRIAL_RUNS_ROOT`, and by default in `./agenttrial_runs/<experiment_id>/`.
 
 For full usage details, see the [CLI reference (all commands, flags, limits, and exit codes)](docs/reference/cli.md) and the [running experiments guide (resuming, replicates, and forking)](docs/guides/experiments.md).
@@ -150,7 +168,7 @@ Start with the [documentation index](docs/README.md). Direct links:
 
 ## Contributing
 
-Working on `agenttrial` itself? Read [AGENTS.md](AGENTS.md) first. It covers the toolchain, the rules, and the checks every change must pass (`scripts/check.sh`).
+Working on `agenttrial` itself? Start with [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). They cover local setup, architecture rules, tests, and the check suite (`scripts/check.sh`). See [CHANGELOG.md](CHANGELOG.md) for notable changes.
 
 ## License
 

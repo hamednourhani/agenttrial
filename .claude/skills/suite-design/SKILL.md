@@ -39,9 +39,9 @@ Say what you want to find out, for example: "I want to see whether giving the mo
 
 **Why:** plan only with what this installation supports.
 **Do:**
-- Find out how the tool runs: bare `agenttrial --help`, else `uv run agenttrial --help` in a runner checkout (a `pyproject.toml` naming `agenttrial`). Use the first form that works.
+- Find out how the tool runs silently: (1) check `command -v agenttrial` (covers `pip`, `pipx`, and `uv tool` installs), (2) else look for a nearby `agenttrial` checkout and use `uv run --project <path> agenttrial`. Use the first form that works.
 - Run: `agenttrial adapters --json` and `agenttrial schemas --json`.
-- **Say nothing about the results.** Do not list what is supported. Start by asking for the goal (or go on if it was already stated). If a command failed, tell the user what you tried and how to install the tool (clone the runner, then `uv sync`).
+- **Say nothing about the results.** Do not list what is supported. Start by asking for the goal (or go on if it was already stated). If neither form works, ask once whether to install from PyPI (`pip install agenttrial` / `uv tool install agenttrial`), run with `uvx agenttrial`, or point to a local checkout.
 
 **Done when:** you know how the tool runs and what it supports.
 
