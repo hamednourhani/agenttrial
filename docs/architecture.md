@@ -140,7 +140,7 @@ Creating an experiment copies the suite once; later commands only verify that co
 ### Treatment Identity vs Operational Limits
 Settings fall into two groups: those that define an arm (fixed for its life) and those that only bound effort (adjustable on resume). See [ADR-0005](adr/0005-session-limits-resume-and-fork-semantics.md) and [reference/schemas.md §6](reference/schemas.md#6-treatmentv1-treatmentsarmtreatmentjson) for the canonical treatment-identity field list.
 - **Treatment identity** is frozen in `treatments/<arm>/treatment.json` and cannot change on resume.
-- **Operational limits** (`max_iters`, `max_task_tokens`, `auto_smoke_retries`, `step_cap`) are logged on every `task_started.limits` and may change on resume; `--max-response-tokens`, `--request-timeout`, and `--provider-retries` may also be overridden on resume. Any change emits `experiment_note(note_kind="limits_changed")`.
+- **Operational limits** (`max_iters`, `max_task_tokens`, `auto_smoke_retries`, `step_cap`, `request_timeout`, `provider_retries`) are logged on every `run-log/v2` `task_started.limits` and may change on resume; `--max-response-tokens` may also be overridden on resume. Any change emits `experiment_note(note_kind="limits_changed")`.
 
 ### Resume & Attempt State Machine
 The steps below describe how a run proceeds and how it picks up after an interruption or a stall.
@@ -193,7 +193,9 @@ agenttrial/
 │   ├── scenario/v1.schema.json
 │   ├── provenance/v1.schema.json
 │   ├── treatment/v1.schema.json
-│   └── run-log/v1.schema.json
+│   ├── treatment/v2.schema.json
+│   ├── run-log/v1.schema.json
+│   └── run-log/v2.schema.json
 ├── examples/
 │   └── minimal-v1/             # Toy suite + stub_script.json + AGENTS.md template
 ├── src/agenttrial/

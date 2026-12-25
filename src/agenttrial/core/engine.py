@@ -61,7 +61,11 @@ from agenttrial.core.models import (
     TaskStartedEvent,
 )
 from agenttrial.core.registry import AdapterRegistry
-from agenttrial.core.schemas import SchemaRegistry
+from agenttrial.core.schemas import (
+    CURRENT_RUN_LOG_SCHEMA_VERSION,
+    SchemaRegistry,
+    SchemaValidationError,
+)
 from agenttrial.core.scrubber import PathScrubber
 from agenttrial.core.snapshot import Snapshotter, SuiteResolver
 from agenttrial.core.treatment import (
@@ -125,6 +129,7 @@ class TreatmentInput:
     context_paths: tuple[Path, ...] = ()
     pricing: PricingSnapshot | None = None
     metrics_collectors: tuple[str, ...] | None = None
+    description: str | None = None
 
 
 @dataclass(frozen=True)
@@ -324,16 +329,22 @@ def _extract_prev_op_limits(
     arm: str,
     run_id: str,
     initial_response_tokens: int,
-) -> tuple[int, float, int]:
+) -> tuple[int, float | None, int | None]:
     """Return latest recorded ``(max_response_tokens, request_timeout, provider_retries)``."""
     prev_resp = initial_response_tokens
-    prev_timeout = DEFAULT_REQUEST_TIMEOUT_SECONDS
-    prev_retries = DEFAULT_PROVIDER_RETRIES
+    prev_timeout: float | None = None
+    prev_retries: int | None = None
     for event in events:
+        if event.arm != arm or event.run_id != run_id:
+            continue
+        if isinstance(event, TaskStartedEvent):
+            if event.request_timeout is not None:
+                prev_timeout = event.request_timeout
+            if event.provider_retries is not None:
+                prev_retries = event.provider_retries
+            continue
         if (
-            event.arm != arm
-            or event.run_id != run_id
-            or not isinstance(event, ExperimentNoteEvent)
+            not isinstance(event, ExperimentNoteEvent)
             or event.note_kind != "limits_changed"
         ):
             continue
@@ -358,7 +369,7 @@ def _extract_prev_op_limits(
 def _compute_resume_limits_diff(
     reference_limits: TaskLimits,
     new_limits: TaskLimits,
-    prev_op: tuple[int, float, int],
+    prev_op: tuple[int, float | None, int | None],
     new_op: tuple[int, float, int],
 ) -> dict[str, dict[str, int | float]]:
     diffs: dict[str, dict[str, int | float]] = {
@@ -366,7 +377,7 @@ def _compute_resume_limits_diff(
     }
     names = ("max_response_tokens", "request_timeout", "provider_retries")
     for name, old_val, new_val in zip(names, prev_op, new_op, strict=True):
-        if old_val != new_val:
+        if old_val is not None and old_val != new_val:
             diffs[name] = {"old": old_val, "new": new_val}
     return diffs
 
@@ -453,7 +464,7 @@ class ExperimentEngine:
         details: dict[str, Any] | None = None,
     ) -> None:
         payload: dict[str, Any] = {
-            "schema_version": "1",
+            "schema_version": CURRENT_RUN_LOG_SCHEMA_VERSION,
             "event": "experiment_note",
             "experiment_id": config.experiment_id,
             "arm": config.arm,
@@ -473,6 +484,7 @@ class ExperimentEngine:
         config: RunConfig,
         suite: SuiteSpec,
         fork_origin: ForkOrigin | None,
+        scrubber: PathScrubber,
     ) -> TreatmentSpec:
         inp = config.treatment_input
         if inp is None:
@@ -490,6 +502,11 @@ class ExperimentEngine:
         )
         if "baseline_git" not in collectors:
             collectors = ("baseline_git", *collectors)
+        description: str | None = None
+        if inp.description is not None:
+            cleaned_desc = inp.description.strip()
+            if cleaned_desc:
+                description = scrubber.scrub(cleaned_desc)
         spec = TreatmentSpec(
             experiment_id=config.experiment_id,
             arm=config.arm,
@@ -514,6 +531,7 @@ class ExperimentEngine:
             metrics_collectors=collectors,
             forked_from=fork_origin,
             base_url=inp.base_url,
+            description=description,
         )
         if inp.agent == "stub" and inp.stub_script_path is not None:
             copy_stub_script_snapshot(inp.stub_script_path, experiment_dir, config.arm)
@@ -642,6 +660,7 @@ class ExperimentEngine:
         workspace: Workspace,
         workspace_path: Path,
         event_logger: EventLogger,
+        scrubber: PathScrubber,
         logger: logging.Logger,
     ) -> TreatmentSpec:
         treatment_path, _ = treatment_paths(experiment_dir, config.arm)
@@ -675,7 +694,9 @@ class ExperimentEngine:
                 inherited_task_ids=inherited,
             )
             workspace.init_from_commit(src_ws, commit, workspace_path)
-            treatment = self._build_new_treatment(experiment_dir, config, suite, fork_origin)
+            treatment = self._build_new_treatment(
+                experiment_dir, config, suite, fork_origin, scrubber
+            )
             msg = f"Forked arm {config.arm} from {src_arm}/{src_run_id} at {chosen_task}"
             logger.info("%s", msg)
             self._emit_note(
@@ -694,7 +715,9 @@ class ExperimentEngine:
             return treatment
 
         if is_new_arm:
-            treatment = self._build_new_treatment(experiment_dir, config, suite, None)
+            treatment = self._build_new_treatment(
+                experiment_dir, config, suite, None, scrubber
+            )
             workspace.prepare(workspace_path)
             return treatment
 
@@ -740,6 +763,7 @@ class ExperimentEngine:
         else:
             experiment_dir = config.runs_root / config.experiment_id
             self._snapshotter.verify_snapshot(experiment_dir)
+            self._schemas.check_experiment_treatments(experiment_dir)
             if config.treatment_input is not None:
                 validate_context_inputs(config.treatment_input.context_paths)
 
@@ -812,6 +836,7 @@ class ExperimentEngine:
                 workspace,
                 workspace_path,
                 event_logger,
+                scrubber,
                 logger,
             )
 
@@ -954,7 +979,7 @@ class ExperimentEngine:
                 set_log_context(task_id=task_id, attempt=attempt, iteration=None)
                 event_logger.append(
                     {
-                        "schema_version": "1",
+                        "schema_version": CURRENT_RUN_LOG_SCHEMA_VERSION,
                         "event": "task_started",
                         "experiment_id": config.experiment_id,
                         "arm": config.arm,
@@ -970,6 +995,8 @@ class ExperimentEngine:
                             "max_task_tokens": config.limits.max_task_tokens,
                             "auto_smoke_retries": config.limits.auto_smoke_retries,
                             "step_cap": config.limits.step_cap,
+                            "request_timeout": config.request_timeout,
+                            "provider_retries": config.provider_retries,
                         },
                     }
                 )
@@ -1088,7 +1115,7 @@ class ExperimentEngine:
                         iter_wall_ms += telemetry.wall_time_ms
                         event_logger.append(
                             {
-                                "schema_version": "1",
+                                "schema_version": CURRENT_RUN_LOG_SCHEMA_VERSION,
                                 "event": "iteration_finished",
                                 "experiment_id": config.experiment_id,
                                 "arm": config.arm,
@@ -1185,7 +1212,7 @@ class ExperimentEngine:
                         iter_wall_ms += telemetry.wall_time_ms
                         event_logger.append(
                             {
-                                "schema_version": "1",
+                                "schema_version": CURRENT_RUN_LOG_SCHEMA_VERSION,
                                 "event": "iteration_finished",
                                 "experiment_id": config.experiment_id,
                                 "arm": config.arm,
@@ -1292,7 +1319,7 @@ class ExperimentEngine:
                     )
                     event_logger.append(
                         {
-                            "schema_version": "1",
+                            "schema_version": CURRENT_RUN_LOG_SCHEMA_VERSION,
                             "event": "iteration_finished",
                             "experiment_id": config.experiment_id,
                             "arm": config.arm,
@@ -1411,7 +1438,7 @@ class ExperimentEngine:
 
                 event_logger.append(
                     {
-                        "schema_version": "1",
+                        "schema_version": CURRENT_RUN_LOG_SCHEMA_VERSION,
                         "event": "task_finished",
                         "experiment_id": config.experiment_id,
                         "arm": config.arm,
@@ -1474,6 +1501,7 @@ class ExperimentEngine:
             TaskRangeError,
             LockHeldError,
             InvalidContextError,
+            SchemaValidationError,
         ) as exc:
             logger.error("%s", exc)  # noqa: TRY400 - expected user error, no traceback
             raise

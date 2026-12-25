@@ -257,3 +257,4 @@ class TreatmentSpec:
     metrics_collectors: tuple[str, ...]
     forked_from: ForkOrigin | None
     base_url: str | None = None
+    description: str | None = None

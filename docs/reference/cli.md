@@ -36,7 +36,7 @@ Every command ends with one of these exit codes. Codes `6` and `7` are resumable
 | `0` | Success |
 | `1` | Unexpected internal error |
 | `2` | Invalid CLI usage, invalid ID, treatment flag supplied on resume, missing `--api-key-env` with `--base-url`, missing `--model` with `direct_api`, missing `--stub-script` with `stub`, or binary/non-UTF-8 `--context` file |
-| `3` | Suite or schema validation failure (`suite.json`, `scenario/v1`, path containment, `supersedes`, `hooks.py` syntax) |
+| `3` | Suite or schema validation failure (`suite.json`, `scenario/v1`, path containment, `supersedes`, `hooks.py` syntax, or a file requiring a newer `agenttrial` schema version) |
 | `4` | Missing required artifact, incomplete snapshot (missing `provenance.json`), or unknown experiment/arm/task |
 | `5` | Conflict or integrity mismatch (ID already exists on create, snapshot `sha256` mismatch, treatment mismatch on resume, or lock held) |
 | `6` | Model stall (`max_iters`, `token_cap`, `step_cap`, or `context_overflow`; resumable) |
@@ -63,8 +63,8 @@ The shapes below show what each command prints with `--json`. Compact `--json` o
 - `validate`: `{"valid": true, "suite_id": "...", "task_count": 2, "errors": []}`
 - `inspect`: `{"suite_id": "...", "tasks": ["task_01", "task_02"], "adapters": {"smoke_check": "python_callable", "gate": "python_subprocess", "metrics": ["baseline_git"]}}`
 - `adapters`: `{"workspace": ["local_git"], "agent": ["direct_api", "stub"], "smoke_check": ["python_callable"], "gate": ["python_subprocess"], "metrics": ["baseline_git", "python_ast"]}`
-- `schemas`: `{"suite": ["1"], "scenario": ["1"], "provenance": ["1"], "treatment": ["1"], "run-log": ["1"]}`
-- `status`: `{"experiment_id": "...", "suite_sha256": "...", "arms": [{"arm": "...", "run_id": "...", "state": "running", "passed": 10, "inherited": 0, "pending": 0, "next_task": null, "input_tokens": 12000, "output_tokens": 800, "cost_usd": 0.0123, "stop_reason": null, "next_action": "wait"}]}` (`state`: `running | stale | stalled | infra_error | partial | pending | passed`; `next_action` includes `--runs-root` when explicitly supplied)
+- `schemas`: `{"suite": ["1"], "scenario": ["1"], "provenance": ["1"], "treatment": ["1", "2"], "run-log": ["1", "2"]}`
+- `status`: `{"experiment_id": "...", "suite_sha256": "...", "arms": [{"arm": "...", "run_id": "...", "description": null, "state": "running", "passed": 10, "inherited": 0, "pending": 0, "next_task": null, "input_tokens": 12000, "output_tokens": 800, "cost_usd": 0.0123, "stop_reason": null, "next_action": "wait"}]}` (`state`: `running | stale | stalled | infra_error | partial | pending | passed`; `next_action` includes `--runs-root` when explicitly supplied)
 - `report`: `{"experiment_id": "...", "arms": [...], "tasks": [...], "notes": [...]}` (matches `REPORT.md` data)
 - `run`: `{"ok": true, "experiment_id": "...", "arm": "...", "run_id": "...", "outcome": "passed", "tasks_passed": 2, "exit_code": 0}` (on exit `6`/`7`, includes `"error": {"code": "E_STALLED" | "E_INFRA_ERROR", "message": "...", "hint": "..."}` alongside the outcome fields)
 - **Invalid suite exception (`validate --json`, exit `3`):** returns `{"valid": false, "suite_id": ..., "task_count": ..., "errors": [{"code": "...", "path": "...", "message": "..."}]}` so callers can inspect every structured issue.
@@ -87,6 +87,7 @@ Treatment flags describe the setup being tested (agent, model, context). They ar
 
 - `--runs-root <path>`, `--suite <path>`, `--require-clean`, `--experiment-id <id>`, `--arm <name>`, `--run-id <id>` (default `run-01`), `--tasks <range>` (e.g., `task_01..task_10`), `--fork-from <arm>[:<run_id>][@<task_id>]`.
 - Treatment flags (required only when creating a **new** arm; locked thereafter):
+  - `--arm-description <text>` (optional short human description of the arm, frozen in `treatment.json`, path-scrubbed, and shown in `REPORT.md`, `report --json`, and `status --json`)
   - `--agent {direct_api,stub}`
   - `--stub-script <path>` (required iff `--agent stub`)
   - `--base-url <url>` (for `direct_api`)
@@ -114,7 +115,7 @@ Treatment flags describe the setup being tested (agent, model, context). They ar
 `report` reads the run log and prints a summary, and also writes `REPORT.md`. Details of what it computes (MTTR is defined below):
 
 - Sums tokens and cost across **all `iteration_finished` events** (so mid-attempt crashes never silently drop completed iterations' cost). Task pass/fail status uses the latest `task_finished`.
-- **MTTR definition** (computed per regression episode): iterations, tokens, cost (`n/a` if any iteration cost is `null`), and wall time elapsed from the first iteration containing a regression (`scenario.task_id != current_task_id`) to the first subsequent iteration with zero regressions.
+- **MTTR definition** (computed per regression episode): iterations, tokens, cost (`n/a` if any iteration cost is `null`), and wall time elapsed from the first iteration containing a regression (`scenario.task_id != current_task_id`) to the first subsequent iteration with zero regressions. Episode start and end include attempt numbers (`<task_id> a<attempt> i<iteration>` in `REPORT.md`, plus `start_attempt`/`end_attempt` in `--json`).
 - Lists K replicates individually with zero cross-run averaging and zero pre-judged labels.
 - For forked arms, prints `Forked from <arm> at <task>` and lists the new arm's own tasks honestly.
 - **Terminal output readability:** groups tasks under each arm, formats tokens as comma-separated `in/cached/out`, shows non-empty regressions per task, and collapses contiguous `pending` tasks into a single summary line (for example, `... (35 pending: task_03..task_37)`).

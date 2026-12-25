@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
+### Added
+- `schemas/run-log/v2.schema.json` and built-in in-memory `v1 -> v2` upcaster: `task_started.limits` now records `request_timeout` and `provider_retries` (nullable for historical `v1` events), eliminating false `limits_changed` diffs on resume while keeping mixed `v1` + `v2` `run-log.jsonl` streams fully compatible ([ADR-0007](docs/adr/0007-run-log-v2-treatment-v2-and-forward-schema-guard.md)).
+- `schemas/treatment/v2.schema.json`, built-in `v1 -> v2` upcaster, additive `TreatmentSpec.description`, and frozen `--arm-description` CLI flag on `agenttrial run` (path-scrubbed and surfaced in `REPORT.md`, `report --json`, and `status --json`).
+- Forward-schema startup guard (`UnsupportedSchemaVersionError`): `run`, `status`, and `report` fail fast (exit `3`, `E_VALIDATION_FAILED`) with an explicit upgrade hint whenever any experiment file (including sibling `treatments/*/treatment.json`) declares a newer `schema_version` than supported, without mutating `run-log.jsonl`.
+- Dedicated backward/forward schema compatibility test suite (`tests/schemas/test_schema_forward_backward.py`) and end-to-end mixed `v1`/`v2`/simulated-`v3` CLI integration tests.
+
+### Changed
+- `REPORT.md` `## Regression Episodes (MTTR)` now always includes attempt numbers (`<task_id> a<attempt> i<iteration>`, for example `task_18 a1 i1` -> `task_18 a2 i1`), and `report --json` exposes `start_attempt` and `end_attempt`.
+- Added `?cacheSeconds=3600` to the README PyPI version badge for faster release refresh.
+
 ## [0.2.0] - 2026-12-25
 
 ### Changed

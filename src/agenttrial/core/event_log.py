@@ -13,7 +13,7 @@ from agenttrial.core.scrubber import PathScrubber
 
 
 class EventLogger:
-    """Append scrubbed, validated ``run-log/v1`` JSON lines under an exclusive ``flock``."""
+    """Append scrubbed, validated ``run-log`` JSON lines under an exclusive ``flock``."""
 
     def __init__(
         self,

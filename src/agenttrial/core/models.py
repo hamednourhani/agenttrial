@@ -148,7 +148,7 @@ class MetricsEntry:
 
 @dataclass(frozen=True)
 class TaskStartedEvent:
-    """``run-log/v1`` event emitted at the start of each task attempt."""
+    """``run-log/v2`` event emitted at the start of each task attempt."""
 
     schema_version: str
     event: Literal["task_started"]
@@ -162,6 +162,8 @@ class TaskStartedEvent:
     runner_version: str
     runner_git_commit: str | None
     limits: TaskLimits
+    request_timeout: float | None = None
+    provider_retries: int | None = None
 
 
 @dataclass(frozen=True)
