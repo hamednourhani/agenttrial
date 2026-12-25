@@ -168,6 +168,8 @@ def _build_default_registry(
     *,
     stub_script_path: Path | None = None,
     base_url: str = _DEFAULT_BASE_URL,
+    request_timeout: float = 120.0,
+    provider_retries: int = 3,
 ) -> AdapterRegistry:
     registry = AdapterRegistry()
     registry.register_workspace("local_git", LocalGitWorkspace)
@@ -179,7 +181,13 @@ def _build_default_registry(
         return StubAgent(stub_script_path)
 
     def _make_direct_api(treatment: TreatmentSpec, api_key: str | None) -> DirectApiAgent:
-        return DirectApiAgent(treatment, api_key, base_url=base_url)
+        return DirectApiAgent(
+            treatment,
+            api_key,
+            base_url=base_url,
+            timeout_seconds=request_timeout,
+            max_retries=provider_retries,
+        )
 
     registry.register_agent("stub", _make_stub)
     registry.register_agent("direct_api", _make_direct_api)
@@ -272,6 +280,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--max-task-tokens", type=int, default=8_000_000)
     p_run.add_argument("--auto-smoke-retries", type=int, default=3)
     p_run.add_argument("--step-cap", type=int, default=60)
+    p_run.add_argument("--request-timeout", type=float, default=120.0)
+    p_run.add_argument("--provider-retries", type=int, default=3)
     p_run.add_argument("--json", action="store_true", dest="as_json")
 
     return parser
@@ -741,6 +751,20 @@ def _cmd_run(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
             "--max-response-tokens must be >= 1.",
             as_json=as_json,
         )
+    if float(args.request_timeout) <= 0:
+        return _emit_error(
+            2,
+            "E_BAD_USAGE",
+            "--request-timeout must be > 0.",
+            as_json=as_json,
+        )
+    if int(args.provider_retries) < 0:
+        return _emit_error(
+            2,
+            "E_BAD_USAGE",
+            "--provider-retries must be >= 0.",
+            as_json=as_json,
+        )
 
     runs_root = _resolve_runs_root(args.runs_root)
     rr_flag = _runs_root_flag(args.runs_root)
@@ -819,7 +843,12 @@ def _cmd_run(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
         f"runs_root={runs_root}\n"
     )
 
-    registry = _build_default_registry(stub_script_path=stub_script_path, base_url=base_url)
+    registry = _build_default_registry(
+        stub_script_path=stub_script_path,
+        base_url=base_url,
+        request_timeout=float(args.request_timeout),
+        provider_retries=int(args.provider_retries),
+    )
     engine = ExperimentEngine(registry, schema_registry=schemas)
     limits = TaskLimits(
         max_iters=int(args.max_iters),

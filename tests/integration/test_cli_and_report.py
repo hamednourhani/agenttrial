@@ -1163,3 +1163,139 @@ def test_cli_resume_with_max_response_tokens_override(
         == 2
     )
     assert json.loads(capsys.readouterr().out)["error"]["code"] == "E_TREATMENT_FROZEN"
+
+
+def test_cli_request_timeout_and_provider_retries_flags(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from agenttrial.adapters import DirectApiAgent
+    from agenttrial.cli import _build_default_registry
+    from agenttrial.contracts import TreatmentSpec
+
+    runs_root = tmp_path / "runs"
+    exp_id = "op-flags-exp"
+
+    # Initial run (task_01 only).
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--suite",
+                str(EXAMPLE_DIR),
+                "--arm",
+                "baseline",
+                "--agent",
+                "stub",
+                "--stub-script",
+                str(STUB_SCRIPT),
+                "--tasks",
+                "task_01..task_01",
+                "--experiment-id",
+                exp_id,
+                "--json",
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    # Invalid bounds exit 2 / E_BAD_USAGE.
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "baseline",
+                "--request-timeout",
+                "0",
+                "--json",
+            ]
+        )
+        == 2
+    )
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "E_BAD_USAGE"
+
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "baseline",
+                "--provider-retries",
+                "-1",
+                "--json",
+            ]
+        )
+        == 2
+    )
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "E_BAD_USAGE"
+
+    # Registry wires timeout and retry overrides onto DirectApiAgent.
+    reg = _build_default_registry(
+        base_url="https://api.example.com/v1",
+        request_timeout=240.0,
+        provider_retries=5,
+    )
+    spec = TreatmentSpec(
+        experiment_id=exp_id,
+        arm="baseline",
+        agent="direct_api",
+        provider="openai-compatible",
+        base_url_label="api.example.com",
+        base_url_sha256="0" * 64,
+        api_key_env="TEST_API_KEY",
+        model="example-model",
+        temperature=0.0,
+        max_response_tokens=8192,
+        session_mode="cold_per_task",
+        prompt_template_version="direct_api/v1",
+        prompt_sha256="0" * 64,
+        tool_set_version="direct_api_tools/v1",
+        tool_schema_sha256="0" * 64,
+        stub_script_sha256=None,
+        feedback_formatter_version="core_feedback/v1",
+        context=(),
+        context_skipped=(),
+        pricing=None,
+        metrics_collectors=("baseline_git",),
+        forked_from=None,
+    )
+    agent = reg.create_agent("direct_api", spec, "dummy-key")
+    assert isinstance(agent, DirectApiAgent)
+    assert agent._timeout == 240.0
+    assert agent._max_retries == 5
+
+    # Resume with both operational flags succeeds (not E_TREATMENT_FROZEN).
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "baseline",
+                "--request-timeout",
+                "240",
+                "--provider-retries",
+                "5",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    out = json.loads(capsys.readouterr().out)
+    assert out["ok"] is True
+    assert out["tasks_passed"] == 2

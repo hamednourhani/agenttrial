@@ -65,7 +65,7 @@ agenttrial run --experiment-id <experiment-id> --arm <arm> --runs-root <runs-roo
 Raise a limit (a recorded `limits_changed` deviation; ask the user first):
 
 ```bash
-agenttrial run --experiment-id <experiment-id> --arm <arm> --max-task-tokens 16000000 --max-response-tokens 16384 --runs-root <runs-root>
+agenttrial run --experiment-id <experiment-id> --arm <arm> --max-task-tokens 16000000 --max-response-tokens 16384 --request-timeout 240 --provider-retries 5 --runs-root <runs-root>
 ```
 
 Passed tasks are skipped. A stopped task restarts from its clean base commit as the next attempt; earlier attempts keep their cost in the totals.

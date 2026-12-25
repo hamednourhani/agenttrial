@@ -104,6 +104,8 @@ Treatment flags describe the setup being tested (agent, model, context). They ar
   - `--max-response-tokens <int>` (default `8192`; initial default stored on `treatment.json`, overrides on resume emit a `limits_changed` note)
   - `--auto-smoke-retries <int>` (default `3`; `0` skips smoke check entirely)
   - `--step-cap <int>` (default `60` model responses + their tool calls per turn)
+  - `--request-timeout <float>` (default `120.0` seconds per HTTP request; optional on start and resume)
+  - `--provider-retries <int>` (default `3` retries on 429/5xx/network errors; optional on start and resume)
 
 ---
 
