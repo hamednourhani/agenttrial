@@ -45,7 +45,7 @@ Read at steps 3 and 4. The authoritative lists are in [docs/reference/cli.md](..
 
 ## 5. Exit `7`: not the model's fault
 
-Report the provider error and how many retries were used. Offer to wait and resume the same command without treatment flags. If it repeats, suggest checking the key, the base URL, quotas, and the provider status page. Count retries and backoff time when comparing wall time between paths.
+Report the provider error and how many retries were used. Offer to wait and resume the same command without treatment flags (optionally raising `--request-timeout` or `--provider-retries` if the server is slow or rate-limiting). If it repeats, suggest checking the key, the base URL, quotas, and the provider status page. Count retries and backoff time when comparing wall time between paths.
 
 ## 6. Warnings and what they mean for the results
 
@@ -57,6 +57,7 @@ Report the provider error and how many retries were used. Offer to wait and resu
 | `--context` entries skipped | **Yes** | Dot-directories were skipped; show which and ask if intended |
 | Source suite git tree is dirty | **Yes** (provenance) | The suite had uncommitted changes; recorded as `git_dirty: true` |
 | Gate feedback truncated | Slightly | The agent saw only the first failures |
+| Model response truncated (`finish_reason=length`) | **Yes** | Recorded in `extensions.direct_api.truncated_responses`; if repeated, offer raising `--max-response-tokens` on resume |
 | Metrics collector unavailable | Supporting only | Structure numbers missing for that task |
 | Gate or smoke timeout or crash | **Yes** | Show the summary; may indicate a suite or agent code problem; ask before continuing |
 | Runner or limits changed on resume | **Yes** | Recorded as notes; list them in the report |
