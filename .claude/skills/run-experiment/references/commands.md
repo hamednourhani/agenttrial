@@ -26,7 +26,7 @@ Passing `--suite` creates the experiment and snapshots the suite once. It exits 
 agenttrial run --suite <suite> --experiment-id <experiment-id> --arm <control> --agent direct_api --base-url <base-url> --api-key-env <KEY_ENV_NAME> --model <model> --runs-root <runs-root>
 ```
 
-Optional flags, ask before adding: `--tasks task_01..task_03` (run a slice), `--require-clean` (fail if the suite git tree is dirty), `--price-input-uncached`, `--price-input-cached`, `--price-output` (USD per 1M tokens, same on every path), `--temperature none` (models that reject it), `--max-response-tokens`, `--metrics`, and the limits `--max-iters`, `--max-task-tokens`, `--auto-smoke-retries`, `--step-cap`.
+Optional flags, ask before adding: `--tasks task_01..task_03` (run a slice), `--require-clean` (fail if the suite git tree is dirty), `--price-input-uncached`, `--price-input-cached`, `--price-output` (USD per 1M tokens, same on every path), `--temperature none` (models that reject it), `--metrics`, and the operational limits `--max-iters`, `--max-task-tokens`, `--max-response-tokens`, `--auto-smoke-retries`, `--step-cap`, `--request-timeout`, `--provider-retries`.
 
 Offline dry run with the scripted agent (no key, no cost):
 
@@ -56,7 +56,7 @@ agenttrial run --experiment-id <experiment-id> --arm <arm> --run-id run-02 --max
 
 ## 5. Resume, continue, and change limits
 
-Resume a stalled, errored, or interrupted run, or run the tasks not yet done. **Omit all treatment flags**; passing one exits `2` (`E_TREATMENT_FROZEN`). Only limit flags, `--tasks`, and `--api-key-env` are accepted.
+Resume a stalled, errored, or interrupted run, or run the tasks not yet done. **Omit all treatment flags**; passing one exits `2` (`E_TREATMENT_FROZEN`). Optional flags accepted on resume are the operational limits (`--max-iters`, `--max-task-tokens`, `--max-response-tokens`, `--auto-smoke-retries`, `--step-cap`, `--request-timeout`, `--provider-retries`), `--tasks`, and `--api-key-env`. Any change vs. the previous task is recorded in one `limits_changed` note.
 
 ```bash
 agenttrial run --experiment-id <experiment-id> --arm <arm> --runs-root <runs-root>

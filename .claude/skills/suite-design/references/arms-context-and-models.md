@@ -9,8 +9,8 @@ Read at step 4. This page covers what each path (arm) can differ in, how to prep
 | Context files | `--context <file-or-folder>` (repeatable) | guides, rules, architecture notes, prompt or skill text | `treatments/<arm>/treatment.json` plus a copy of each file |
 | Model | `--model <name>` | model A vs model B | `treatment.json` |
 | Temperature | `--temperature <float>` or `none` | sampling effect, or reasoning models that reject the parameter | `treatment.json` |
-| Response size | `--max-response-tokens <n>` | rarely a variable; keep identical | `treatment.json` |
-| Limits | `--max-iters`, `--max-task-tokens`, `--auto-smoke-retries`, `--step-cap` | budget questions only | `task_started.limits` (changeable on resume, recorded) |
+| Response size | `--max-response-tokens <n>` | rarely a variable; keep identical | `treatment.json` initial default (overridable on resume, recorded in `limits_changed`) |
+| Limits | `--max-iters`, `--max-task-tokens`, `--auto-smoke-retries`, `--step-cap`, `--request-timeout`, `--provider-retries` | budget or network resilience only | `task_started.limits` / `limits_changed` (changeable on resume, recorded) |
 | Metrics | `--metrics <list>` | extra supporting measures; `baseline_git` always runs | `treatment.json` |
 
 The suite itself never changes between paths. Anything about a path (guide, model, caps) stays outside `suite.json`.
