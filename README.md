@@ -7,7 +7,7 @@
 
 **Find out, with evidence, whether a change to your AI coding setup actually helps.**
 
-`agenttrial` is a controlled A/B experiment runner for AI coding agents. Unlike one-shot benchmarks that test a single prompt, `agenttrial` runs an ordered sequence of tasks on a codebase that grows over time - so you see how a guide, context file, skill, or model holds up as complexity accumulates:
+`agenttrial` is a controlled A/B experiment runner for AI coding agents. It runs an ordered sequence of tasks on a codebase that grows over time, so you can see how a guide, context file, skill, or model holds up as complexity accumulates:
 
 - **Fair comparisons:** Every setup (**arm**) gets the exact same frozen snapshot of tasks and hidden black-box checks.
 - **Blind, isolated execution:** Each task runs in its own git workspace; future tasks and test files are never visible to the agent.
