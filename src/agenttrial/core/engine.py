@@ -7,6 +7,7 @@ forking, metrics isolation, and no-silent-degradation logging/telemetry.
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import re
 import shutil
@@ -1052,11 +1053,16 @@ class ExperimentEngine:
                     ) -> None:
                         while not _stop.wait(config.heartbeat_seconds):
                             elapsed = int(time.monotonic() - _start)
-                            logger.info("agent turn %ds elapsed", elapsed)
+                            logger.debug("agent turn %ds elapsed", elapsed)
 
                     hb_thread: threading.Thread | None = None
                     if config.heartbeat_seconds > 0:
-                        hb_thread = threading.Thread(target=_heartbeat, daemon=True)
+                        hb_ctx = contextvars.copy_context()
+                        hb_thread = threading.Thread(
+                            target=hb_ctx.run,
+                            args=(_heartbeat,),
+                            daemon=True,
+                        )
                         hb_thread.start()
                     try:
                         agent_res = agent.run_turn(req)

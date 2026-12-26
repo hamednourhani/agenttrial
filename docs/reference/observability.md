@@ -13,8 +13,8 @@ Output goes to four separate channels, each with a different audience. The decis
 | Channel | Audience | Contents | Stability |
 | --- | --- | --- | --- |
 | `run-log.jsonl` | Analysts, `report`, agents | Typed facts affecting result interpretation | Contract (`run-log/v1, v2`) |
-| **Console (`stderr`)** | Operator watching now | Live progress, warnings, errors, 30s heartbeat | Human text |
-| **Operator log (`.logs/<arm>/<run_id>.log`)** | Debugging later | Always-DEBUG diagnostics (gitignored, deletable) | Diagnostic only |
+| **Console (`stderr`)** | Operator watching now | Live progress, warnings, errors (`-v` adds DEBUG + 30s heartbeat) | Human text |
+| **Operator log (`.logs/<arm>/<run_id>.log`)** | Debugging later | Always-DEBUG diagnostics including 30s heartbeat (gitignored, deletable) | Diagnostic only |
 | **Run state (`.locks/<arm>/<run_id>.state.json`)** | `agenttrial status` | Current stage/PID/heartbeat (no paths) | Internal |
 
 **Decision rule:** *If it changes how a result should be read, it goes in `run-log.jsonl` (and also on the console). If an operator needs it now or only to debug the runner, it goes to the console and operator log. Nothing may exist only in the operator log if it affects interpretation.*
@@ -28,9 +28,28 @@ The console is what an operator sees live. Its rules:
 - **`stdout` is for results and `--json` only.** All logs, progress lines, and warnings go to `stderr`.
 - Flags: `-v/--verbose` (DEBUG on console), `-q/--quiet` (warnings/errors only), `--log-level`. Honor `NO_COLOR`; auto-disable color on non-TTY.
 - Context prefix on every line: `HH:MM:SS <LEVEL> <experiment_id> <arm>/<run_id> <task_id> a<attempt> i<iter> ...` (populated via `contextvars`, so adapters need no extra args).
-- **30s heartbeat** during long agent turns: `agent turn 90s, 14 tool calls, 210k tokens, retries 1`.
+- **30s heartbeat** during long agent turns: logs `agent turn <N>s elapsed` at **`DEBUG`** level (captured in `.logs/<arm>/<run_id>.log` and shown on console with `-v/--verbose`, inheriting the full `<experiment_id> <arm>/<run_id> <task_id> a<attempt> i<iter>` context prefix via `contextvars.copy_context()`).
 
-Example console output (a resumed run that hits a retry, a smoke failure, a gate pass, and finally an infrastructure error):
+Example normal run console output (default `INFO` level):
+
+```text
+agenttrial run: experiment_id=my-trial arm=guided run_id=run-01 runs_root=./runs
+21:14:50 INFO  my-trial guided/run-01 start: 3 tasks, 0 passed, next task_01
+21:16:28 INFO  my-trial guided/run-01 task_01 a1 i1 gate PASS 13/13 (1 iter, $0.0239, 97.6s)
+21:18:06 INFO  my-trial guided/run-01 task_02 a1 i1 gate PASS 17/17 (1 iter, $0.0232, 97.6s)
+21:19:25 INFO  my-trial guided/run-01 task_03 a1 i1 gate PASS 20/20 (1 iter, $0.0191, 78.5s)
+agenttrial done: exit_code=0 next='agenttrial report my-trial --runs-root ./runs'
+my-trial guided/run-01: passed (tasks_passed=3)
+```
+
+With `-v/--verbose` (or in `.logs/<arm>/<run_id>.log`), the 30s heartbeat appears with the full run context:
+
+```text
+21:15:20 DEBUG my-trial guided/run-01 task_01 a1 i1 agent turn 30s elapsed
+21:15:50 DEBUG my-trial guided/run-01 task_01 a1 i1 agent turn 60s elapsed
+```
+
+Example console output with retries, a smoke failure, a gate pass, and finally an infrastructure error:
 
 ```text
 12:00:00 INFO  my-trial guided/run-01 start: 37 tasks, 11 passed, resuming task_12 a2 (limits_changed: max_task_tokens 8000000 -> 16000000)
