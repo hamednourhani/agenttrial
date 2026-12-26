@@ -10,6 +10,7 @@ import io
 import json
 import shutil
 import subprocess
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -747,3 +748,41 @@ def test_fork_from_inherits_prefix_and_runs_remaining_tasks(tmp_path: Path) -> N
         e for e in events if isinstance(e, ExperimentNoteEvent) and e.note_kind == "arm_forked"
     ]
     assert len(notes) == 1
+
+
+def test_heartbeat_logs_debug_with_full_context(tmp_path: Path) -> None:
+    class _SlowStubAgent:
+        def __init__(self, script_path: Path) -> None:
+            self._inner = StubAgent(script_path)
+
+        def run_turn(self, request: Any) -> Any:
+            time.sleep(0.09)
+            return self._inner.run_turn(request)
+
+    runs_root = tmp_path / "runs"
+    reg = _make_registry(STUB_SCRIPT)
+    reg.register_agent("stub", lambda _treatment, _key: _SlowStubAgent(STUB_SCRIPT))
+    console = io.StringIO()
+    engine = ExperimentEngine(reg)
+    res = engine.run(
+        RunConfig(
+            runs_root=runs_root,
+            experiment_id="hb-exp",
+            arm="a",
+            suite_dir=EXAMPLE_DIR,
+            tasks_spec="task_01",
+            treatment_input=TreatmentInput(agent="stub"),
+            heartbeat_seconds=0.02,
+            console_stream=console,
+        )
+    )
+    assert res.outcome == RunOutcome.PASSED
+    assert "agent turn " not in console.getvalue()
+
+    op_log = (runs_root / "hb-exp" / ".logs" / "a" / "run-01.log").read_text(encoding="utf-8")
+    hb_lines = [line for line in op_log.splitlines() if "agent turn " in line and "elapsed" in line]
+    assert hb_lines, f"Expected DEBUG heartbeat in operator log, got:\n{op_log}"
+    for line in hb_lines:
+        assert " DEBUG " in line
+        assert "hb-exp a/run-01 task_01 a1 i1" in line
+        assert "- -/-" not in line
