@@ -228,6 +228,7 @@ class ForkOrigin:
     task_id: str
     commit: str
     inherited_task_ids: tuple[str, ...]
+    experiment_id: str | None = None
 
 
 @dataclass(frozen=True)

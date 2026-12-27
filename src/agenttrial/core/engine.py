@@ -56,6 +56,7 @@ from agenttrial.core.logging_setup import (
 from agenttrial.core.models import (
     AdapterConfigBlock,
     ExperimentNoteEvent,
+    ProvenanceSpec,
     RunLogEvent,
     SuiteSpec,
     TaskFinishedEvent,
@@ -82,7 +83,8 @@ from agenttrial.core.treatment import (
 from agenttrial.core.validator import natural_sort_key
 
 _FORK_SPEC_RE = re.compile(
-    r"^(?P<arm>[a-z0-9][a-z0-9._-]{0,63})"
+    r"^(?:(?P<exp>[a-z0-9][a-z0-9._-]{0,63})/)?"
+    r"(?P<arm>[a-z0-9][a-z0-9._-]{0,63})"
     r"(?::(?P<run_id>[a-z0-9][a-z0-9._-]{0,63}))?"
     r"(?:@(?P<task_id>[A-Za-z0-9_-]+))?$"
 )
@@ -217,12 +219,13 @@ def _select_task_ids(all_task_ids: tuple[str, ...], tasks_spec: str | None) -> t
     return (tasks_spec,)
 
 
-def _parse_fork_spec(spec: str) -> tuple[str, str, str | None]:
+def _parse_fork_spec(spec: str) -> tuple[str | None, str, str, str | None]:
     match = _FORK_SPEC_RE.match(spec)
     if match is None:
         msg = f"Invalid --fork-from specification: {spec!r}"
         raise ForkError(msg)
     return (
+        match.group("exp"),
         match.group("arm"),
         match.group("run_id") or "run-01",
         match.group("task_id"),
@@ -659,6 +662,7 @@ class ExperimentEngine:
         experiment_dir: Path,
         config: RunConfig,
         suite: SuiteSpec,
+        target_provenance: ProvenanceSpec,
         all_task_ids: tuple[str, ...],
         existing_events: Sequence[RunLogEvent],
         workspace: Workspace,
@@ -674,15 +678,48 @@ class ExperimentEngine:
             if not is_new_arm:
                 msg = f"Cannot use --fork-from with existing arm {config.arm!r}"
                 raise ForkError(msg)
-            src_arm, src_run_id, src_task = _parse_fork_spec(config.fork_from)
-            src_lock_path, _ = lock_paths(experiment_dir, src_arm, src_run_id)
+            src_exp, src_arm, src_run_id, src_task = _parse_fork_spec(config.fork_from)
+            if src_exp == config.experiment_id:
+                src_exp = None
+            if src_exp is not None:
+                src_exp_dir = config.runs_root / src_exp
+                if not src_exp_dir.is_dir():
+                    msg = f"Source experiment {src_exp!r} does not exist under runs root"
+                    raise ForkError(msg)
+                src_prov = self._snapshotter.verify_snapshot(src_exp_dir)
+                if src_prov.suite.sha256 != target_provenance.suite.sha256:
+                    msg = (
+                        f"Cannot fork across incompatible suite snapshots: "
+                        f"{src_exp} ({src_prov.suite.sha256[:12]}...) != "
+                        f"{config.experiment_id} ({target_provenance.suite.sha256[:12]}...)"
+                    )
+                    raise ForkError(msg)
+                self._schemas.check_experiment_treatments(src_exp_dir)
+                src_events = EventLogger(
+                    src_exp_dir / "run-log.jsonl",
+                    scrubber,
+                    self._schemas,
+                ).read_events()
+                src_label = f"{src_exp}/{src_arm}"
+            else:
+                src_exp_dir = experiment_dir
+                src_events = existing_events
+                src_label = src_arm
+
+            src_lock_path, _ = lock_paths(src_exp_dir, src_arm, src_run_id)
             if is_lock_held(src_lock_path):
-                msg = f"Cannot fork: source lock held for {src_arm}/{src_run_id}"
+                msg = f"Cannot fork: source lock held for {src_label}/{src_run_id}"
                 logger.error("%s", msg)
                 raise LockHeldError(msg)
-            src_ws = experiment_dir / ".workspaces" / src_arm / src_run_id
+            src_ws = src_exp_dir / ".workspaces" / src_arm / src_run_id
+            if not src_ws.is_dir() or not any(src_ws.iterdir()):
+                msg = (
+                    f"Source workspace for {src_label}/{src_run_id} does not exist "
+                    f"(restore its git bundle into .workspaces/{src_arm}/{src_run_id} first)"
+                )
+                raise ForkError(msg)
             chosen_task, commit, inherited = _find_fork_source_commit(
-                existing_events,
+                src_events,
                 src_arm,
                 src_run_id,
                 src_task,
@@ -696,25 +733,29 @@ class ExperimentEngine:
                 task_id=chosen_task,
                 commit=commit,
                 inherited_task_ids=inherited,
+                experiment_id=src_exp,
             )
             workspace.init_from_commit(src_ws, commit, workspace_path)
             treatment = self._build_new_treatment(
                 experiment_dir, config, suite, fork_origin, scrubber
             )
-            msg = f"Forked arm {config.arm} from {src_arm}/{src_run_id} at {chosen_task}"
+            msg = f"Forked arm {config.arm} from {src_label}/{src_run_id} at {chosen_task}"
             logger.info("%s", msg)
+            note_details: dict[str, Any] = {
+                "source_arm": src_arm,
+                "source_run_id": src_run_id,
+                "commit": commit,
+                "inherited_task_ids": list(inherited),
+            }
+            if src_exp is not None:
+                note_details["source_experiment_id"] = src_exp
             self._emit_note(
                 event_logger,
                 config,
                 note_kind="arm_forked",
                 task_id=chosen_task,
                 message=msg,
-                details={
-                    "source_arm": src_arm,
-                    "source_run_id": src_run_id,
-                    "commit": commit,
-                    "inherited_task_ids": list(inherited),
-                },
+                details=note_details,
             )
             return treatment
 
@@ -740,6 +781,12 @@ class ExperimentEngine:
         """Create, resume, extend, or fork an experiment arm and return ``RunSummary``."""
         dirty_suite_warning = False
         created_experiment_dir: Path | None = None
+        parsed_fork_exp: str | None = None
+        if config.fork_from is not None:
+            parsed_fork_exp, _, _, _ = _parse_fork_spec(config.fork_from)
+            if parsed_fork_exp == config.experiment_id:
+                parsed_fork_exp = None
+
         if config.suite_dir is not None:
             resolved = self._resolver.resolve(
                 config.suite_dir,
@@ -754,8 +801,35 @@ class ExperimentEngine:
             )
             created_experiment_dir = experiment_dir
             try:
-                self._snapshotter.create_snapshot(
+                target_provenance = self._snapshotter.create_snapshot(
                     resolved,
+                    experiment_dir,
+                    config.experiment_id,
+                    runner_version=config.runner_version,
+                    runner_git_commit=config.runner_git_commit,
+                )
+            except BaseException:
+                shutil.rmtree(experiment_dir, ignore_errors=True)
+                raise
+        elif (
+            not (config.runs_root / config.experiment_id).exists()
+            and parsed_fork_exp is not None
+        ):
+            if config.treatment_input is not None:
+                validate_context_inputs(config.treatment_input.context_paths)
+            src_exp_dir = config.runs_root / parsed_fork_exp
+            if not src_exp_dir.is_dir():
+                msg = f"Source experiment {parsed_fork_exp!r} does not exist under runs root"
+                raise ForkError(msg)
+            self._schemas.check_experiment_treatments(src_exp_dir)
+            experiment_dir = self._snapshotter.create_experiment_dir(
+                config.runs_root,
+                config.experiment_id,
+            )
+            created_experiment_dir = experiment_dir
+            try:
+                target_provenance = self._snapshotter.clone_snapshot(
+                    src_exp_dir,
                     experiment_dir,
                     config.experiment_id,
                     runner_version=config.runner_version,
@@ -766,7 +840,7 @@ class ExperimentEngine:
                 raise
         else:
             experiment_dir = config.runs_root / config.experiment_id
-            self._snapshotter.verify_snapshot(experiment_dir)
+            target_provenance = self._snapshotter.verify_snapshot(experiment_dir)
             self._schemas.check_experiment_treatments(experiment_dir)
             if config.treatment_input is not None:
                 validate_context_inputs(config.treatment_input.context_paths)
@@ -826,6 +900,7 @@ class ExperimentEngine:
         event_logger = EventLogger(experiment_dir / "run-log.jsonl", scrubber, self._schemas)
         formatter = FeedbackFormatter(scrubber)
 
+        arm_prepared = False
         try:
             if config.log_http:
                 logger.info(
@@ -842,6 +917,7 @@ class ExperimentEngine:
                 experiment_dir,
                 config,
                 suite,
+                target_provenance,
                 all_task_ids,
                 existing_events,
                 workspace,
@@ -850,6 +926,7 @@ class ExperimentEngine:
                 scrubber,
                 logger,
             )
+            arm_prepared = True
 
             if treatment.context_skipped:
                 skipped_labels = ", ".join(s.label for s in treatment.context_skipped)
@@ -1535,3 +1612,5 @@ class ExperimentEngine:
             run_lock.release()
             clear_log_context()
             log_handle.close()
+            if created_experiment_dir is not None and not arm_prepared:
+                shutil.rmtree(created_experiment_dir, ignore_errors=True)

@@ -812,7 +812,13 @@ def _cmd_run(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
     runs_root = _resolve_runs_root(args.runs_root)
     rr_flag = _runs_root_flag(args.runs_root)
     experiment_dir = runs_root / experiment_id
-    is_create = args.suite is not None
+    is_suite_create = args.suite is not None
+    is_cross_fork_create = (
+        not is_suite_create
+        and not experiment_dir.is_dir()
+        and bool(args.fork_from and "/" in str(args.fork_from))
+    )
+    is_create = is_suite_create or is_cross_fork_create
     if not is_create and not experiment_dir.is_dir():
         return _emit_error(
             4,
@@ -921,7 +927,7 @@ def _cmd_run(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
         ),
         request_timeout=float(args.request_timeout),
         provider_retries=int(args.provider_retries),
-        suite_dir=Path(args.suite) if is_create else None,
+        suite_dir=Path(args.suite) if is_suite_create else None,
         require_clean=bool(args.require_clean),
         tasks_spec=args.tasks,
         fork_from=args.fork_from,

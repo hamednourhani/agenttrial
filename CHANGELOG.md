@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
+### Added
+- Cross-experiment `--fork-from [<source_exp>/]<arm>[:<run_id>][@<task_id>]` support on `agenttrial run` (backward-compatible with same-experiment syntax). Creating a new experiment via a cross-experiment fork clones the verified source `snapshot/` automatically without needing `--suite`, verifies matching `suite_sha256` and free source lock, requires the source `.workspaces/<arm>/<run_id>/.git` checkout (hinting to restore its git bundle when absent), and rolls back cleanly on setup errors.
+- `schemas/treatment/v4.schema.json` (leaving frozen `v1`, `v2`, and `v3` untouched) adding nullable `forked_from.experiment_id`, with an in-memory `v3 -> v4` upcaster defaulting `experiment_id` to `null` ([ADR-0009](docs/adr/0009-treatment-v4-cross-experiment-fork.md)).
+- Additive optional `ForkOrigin.experiment_id: str | None = None` field and contract/schema/integration/CLI tests.
+- `report --json` exposes `forked_from.experiment_id`; `REPORT.md` and plain-text reports render `Forked from <source_exp>/<arm> at <task>` for cross-experiment forks while keeping same-experiment output unchanged. Target experiments remain fully readable standalone even if the source experiment directory is moved or deleted.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added

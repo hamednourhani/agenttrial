@@ -209,11 +209,52 @@ Notes on individual fields:
 - `temperature`: `number | null` (`null` omits the parameter for reasoning models that reject it).
 - `session_mode`: `"cold_per_task"` in Phase 1 (kept in schema for forward compatibility).
 - `pricing`: frozen `{"version", "host", "model", "input_uncached_per_1m", "input_cached_per_1m", "output_per_1m"}` when known, or `null` when unknown.
-- `forked_from`: `null` or `{"arm", "run_id", "task_id", "commit", "inherited_task_ids"}`.
+- `forked_from`: `null` or `{"arm", "run_id", "task_id", "commit", "inherited_task_ids"}` (`treatment/v1`-`v3`), or `{"experiment_id", "arm", "run_id", "task_id", "commit", "inherited_task_ids"}` (`treatment/v4`, where `experiment_id` is `string | null`).
 - `description` (`treatment/v2`): optional `string | null` frozen arm description set via `--arm-description` (path-scrubbed before persisting; `v1` treatments upcast in memory to `null`).
 - `reasoning_effort` (`treatment/v3`): optional non-empty `string | null` set via `--reasoning-effort` (`v1` and `v2` treatments upcast in memory to `null`).
+- `forked_from.experiment_id` (`treatment/v4`): optional `string | null` recording the source experiment for cross-experiment `--fork-from` (`v1`-`v3` treatments upcast in memory to `null` when `forked_from` is non-`null`).
 
-Example `treatment/v3` record (written by `agenttrial` `v0.4.0+`):
+Example `treatment/v4` record (written by `agenttrial` `v0.5.0+`):
+
+```json schema=treatment/v4
+{
+  "schema_version": "4",
+  "experiment_id": "my-followup",
+  "arm": "pro-low",
+  "description": "Cross-experiment fork test",
+  "agent": "direct_api",
+  "provider": "openai-compatible",
+  "base_url": "https://api.example.com/v1",
+  "base_url_label": "api.example.com",
+  "base_url_sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+  "api_key_env": "MY_PROVIDER_API_KEY",
+  "model": "example-model",
+  "temperature": 0.0,
+  "reasoning_effort": "low",
+  "max_response_tokens": 16384,
+  "session_mode": "cold_per_task",
+  "prompt_template_version": "direct_api/v1",
+  "prompt_sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "tool_set_version": "direct_api_tools/v1",
+  "tool_schema_sha256": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
+  "stub_script_sha256": null,
+  "feedback_formatter_version": "core_feedback/v1",
+  "context": [],
+  "context_skipped": [],
+  "pricing": null,
+  "metrics_collectors": ["baseline_git", "python_ast"],
+  "forked_from": {
+    "experiment_id": "my-baseline",
+    "arm": "unguided",
+    "run_id": "run-01",
+    "task_id": "task_17",
+    "commit": "0123456789abcdef0123456789abcdef01234567",
+    "inherited_task_ids": ["task_01"]
+  }
+}
+```
+
+Example `treatment/v3` record (written by `agenttrial` `v0.4.0`):
 
 ```json schema=treatment/v3
 {
