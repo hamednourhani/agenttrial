@@ -20,6 +20,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `CODEOWNERS` existed both at the root and in `.github/`. GitHub uses only `.github/CODEOWNERS`, so the root file's protected paths were never applied; they are now merged into `.github/CODEOWNERS` and the root file is removed.
+- `docs/reference/contracts.md` header still described the pre-freeze state, and it claimed core and adapters never exchange raw config although `SmokeCheck`, `Gate`, and `Metrics` take `config: Any`.
+- `.github/PULL_REQUEST_TEMPLATE.md` asked for a "Phase 1 step".
 - `docs/architecture.md` section 6 layout tree (schema versions, ADR range, all `core/` modules, test folders, contributor tooling, `docs/design/`) and `llms.txt` ADR range were out of date.
 
 ## [0.5.0] - 2026-12-27
