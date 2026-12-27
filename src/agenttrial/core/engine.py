@@ -232,6 +232,10 @@ def _parse_fork_spec(spec: str) -> tuple[str | None, str, str, str | None]:
     )
 
 
+_EXTENSION_MAP_MAX_KEYS = 1000
+_EXTENSION_OTHER_KEY = "<other>"
+
+
 def _is_count(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
@@ -239,10 +243,13 @@ def _is_count(value: object) -> bool:
 def _merge_extension_counters(
     base: Mapping[str, Any], extra: Mapping[str, Any]
 ) -> dict[str, Any]:
-    """Merge one adapter's extension dict: sum integer counts and ``{key: count}`` maps.
+    """Merge one adapter's extension dict: sum integer counts and ``{str: count}`` maps.
 
-    Any other value present in both keeps the base value (first turn wins), matching
-    the previous behavior; keys only present in ``extra`` are added.
+    Adapter ``extensions`` entries storing raw ``int`` or ``{str: int}`` values are
+    treated as additive counters across turns (non-additive metadata should not use
+    raw ints). Merged count maps are capped at ``_EXTENSION_MAP_MAX_KEYS`` normal keys,
+    with overflow folded into ``_EXTENSION_OTHER_KEY``. Any other value present in
+    both keeps the base value (first turn wins); keys only present in ``extra`` are added.
     """
     merged = dict(base)
     for key, extra_val in extra.items():
@@ -253,10 +260,24 @@ def _merge_extension_counters(
         if _is_count(base_val) and _is_count(extra_val):
             merged[key] = base_val + extra_val
         elif isinstance(base_val, dict) and isinstance(extra_val, dict):
-            if all(_is_count(c) for c in (*base_val.values(), *extra_val.values())):
+            if all(
+                isinstance(k, str) and _is_count(c)
+                for k, c in (*base_val.items(), *extra_val.items())
+            ):
                 counts = dict(base_val)
+                regular_keys = sum(1 for k in counts if k != _EXTENSION_OTHER_KEY)
                 for name, count in extra_val.items():
-                    counts[name] = counts.get(name, 0) + count
+                    if name in counts:
+                        counts[name] = counts[name] + count
+                    elif name == _EXTENSION_OTHER_KEY:
+                        counts[name] = count
+                    elif regular_keys >= _EXTENSION_MAP_MAX_KEYS:
+                        counts[_EXTENSION_OTHER_KEY] = (
+                            counts.get(_EXTENSION_OTHER_KEY, 0) + count
+                        )
+                    else:
+                        counts[name] = count
+                        regular_keys += 1
                 merged[key] = counts
     return merged
 

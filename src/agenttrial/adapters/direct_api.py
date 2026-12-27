@@ -218,7 +218,7 @@ def normalize_tool_path(raw: object) -> str | None:
     if "\x00" in raw:
         return OUTSIDE_PATH_KEY
     posix = raw.replace("\\", "/")
-    if posix.startswith("/") or re.match(r"^[A-Za-z]:/", posix):
+    if posix.startswith("/") or re.match(r"^[A-Za-z]:", posix):
         return OUTSIDE_PATH_KEY
     norm = posixpath.normpath(posix)
     if norm == ".." or norm.startswith("../"):
@@ -230,6 +230,13 @@ def _bump(counter: dict[str, int], key: str) -> None:
     if key not in counter and len(counter) >= FILE_STATS_MAX_PATHS:
         key = OTHER_PATH_KEY
     counter[key] = counter.get(key, 0) + 1
+
+
+def _path_exists_safely(workspace_path: Path, rel_posix: str) -> bool:
+    try:
+        return (workspace_path / rel_posix).exists()
+    except OSError:
+        return False
 
 
 def record_tool_file_stats(
@@ -260,9 +267,10 @@ def record_tool_file_stats(
     if (
         not ok
         and path_key is not None
+        and path_key != OUTSIDE_PATH_KEY
         and isinstance(error, str)
         and error.startswith(_MISSING_PREFIXES)
-        and (path_key == OUTSIDE_PATH_KEY or not (workspace_path / path_key).exists())
+        and not _path_exists_safely(workspace_path, path_key)
     ):
         _bump(stats["missing_paths"], path_key)
 

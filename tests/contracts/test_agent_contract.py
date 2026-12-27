@@ -945,6 +945,7 @@ def test_normalize_tool_path_and_counter_cap(tmp_path: Path) -> None:
     assert normalize_tool_path("a\\b.py") == "a/b.py"
     assert normalize_tool_path("/abs/x.py") == OUTSIDE_PATH_KEY
     assert normalize_tool_path("C:/x.py") == OUTSIDE_PATH_KEY
+    assert normalize_tool_path("C:x.py") == OUTSIDE_PATH_KEY
     assert normalize_tool_path("../x.py") == OUTSIDE_PATH_KEY
     assert normalize_tool_path("a\x00b") == OUTSIDE_PATH_KEY
     assert normalize_tool_path("") is None
@@ -965,6 +966,33 @@ def test_normalize_tool_path_and_counter_cap(tmp_path: Path) -> None:
     # Non-dict arguments only count as a failed call.
     record_tool_file_stats(stats, "read_file", None, {"ok": False, "error": "bad"}, tmp_path)
     assert stats["failed_tool_calls_by_name"] == {"read_file": 1}
+    # Outside-workspace paths never enter missing_paths even with a missing prefix.
+    record_tool_file_stats(
+        stats,
+        "read_file",
+        {"path": "../outside.py"},
+        {"ok": False, "error": "file not found: ../outside.py"},
+        tmp_path,
+    )
+    assert stats["failed_tool_calls_by_name"] == {"read_file": 2}
+    assert OUTSIDE_PATH_KEY not in stats["missing_paths"]
+    # Overlong path triggering OSError (ENAMETOOLONG) in exists() is handled safely.
+    long_stats: dict[str, dict[str, int]] = {
+        "files_read": {},
+        "files_edited": {},
+        "missing_paths": {},
+        "failed_tool_calls_by_name": {},
+    }
+    long_path = "a" * 500 + ".py"
+    record_tool_file_stats(
+        long_stats,
+        "read_file",
+        {"path": long_path},
+        {"ok": False, "error": "file not found: long"},
+        tmp_path,
+    )
+    assert long_stats["missing_paths"] == {long_path: 1}
+    assert long_stats["failed_tool_calls_by_name"] == {"read_file": 1}
 
 
 def test_merge_telemetry_sums_file_stat_maps() -> None:
@@ -989,6 +1017,8 @@ def test_merge_telemetry_sums_file_stat_maps() -> None:
             "missing_paths": {"old.py": 1},
             "truncated_responses": 0,
             "label": "first",
+            "meta": {"a": "x"},
+            "int_keys": {1: 2},
         }
     )
     extra = _tel(
@@ -998,6 +1028,8 @@ def test_merge_telemetry_sums_file_stat_maps() -> None:
             "files_edited": {"b.py": 1},
             "truncated_responses": 1,
             "label": "second",
+            "meta": {"b": "y"},
+            "int_keys": {1: 3},
         }
     )
     merged = _merge_telemetry(base, extra).extensions["direct_api"]
@@ -1006,3 +1038,35 @@ def test_merge_telemetry_sums_file_stat_maps() -> None:
     assert merged["files_edited"] == {"b.py": 1}
     assert merged["truncated_responses"] == 1
     assert merged["label"] == "first"
+    assert merged["meta"] == {"a": "x"}
+    assert merged["int_keys"] == {1: 2}
+
+
+def test_merge_telemetry_enforces_map_key_cap() -> None:
+    from agenttrial.adapters.direct_api import FILE_STATS_MAX_PATHS, OTHER_PATH_KEY
+
+    def _tel(files_read: dict[str, int]) -> ExecutionTelemetry:
+        return ExecutionTelemetry(
+            input_tokens=1,
+            cached_tokens=0,
+            output_tokens=1,
+            reasoning_tokens=None,
+            served_model="m",
+            cost_usd=None,
+            tool_calls=1,
+            wall_time_ms=1,
+            provider_retries=0,
+            backoff_ms=0,
+            extensions={"direct_api": {"files_read": files_read}},
+        )
+
+    base = _tel({f"f{i}.py": 1 for i in range(600)})
+    extra = _tel({f"g{i}.py": 1 for i in range(600)})
+    merged = _merge_telemetry(base, extra)
+    merged_reads = merged.extensions["direct_api"]["files_read"]
+    assert len(merged_reads) == FILE_STATS_MAX_PATHS + 1
+    assert merged_reads[OTHER_PATH_KEY] == 200
+    extra2 = _tel({"g599.py": 2, "h0.py": 3, OTHER_PATH_KEY: 4})
+    merged2_reads = _merge_telemetry(merged, extra2).extensions["direct_api"]["files_read"]
+    assert len(merged2_reads) == FILE_STATS_MAX_PATHS + 1
+    assert merged2_reads[OTHER_PATH_KEY] == 209
