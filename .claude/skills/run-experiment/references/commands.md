@@ -76,6 +76,12 @@ Passed tasks are skipped. A stopped task restarts from its clean base commit as 
 agenttrial run --experiment-id <experiment-id> --arm <new-arm> --fork-from <source-arm>:run-01@task_10 --agent direct_api --base-url <base-url> --api-key-env <KEY_ENV_NAME> --model <model> --runs-root <runs-root>
 ```
 
+Or fork across experiments into a new experiment folder (omitting `--suite` clones the verified source snapshot automatically; restore the source git bundle into `.workspaces/` first if missing):
+
+```bash
+agenttrial run --experiment-id <new-experiment-id> --arm <new-arm> --fork-from <source-experiment-id>/<source-arm>:run-01@task_10 --agent direct_api --base-url <base-url> --api-key-env <KEY_ENV_NAME> --model <model> --runs-root <runs-root>
+```
+
 The source run must not be running. The new path inherits tasks up to the named one without their cost. It answers a different question than a from-scratch path; say so in the write-up.
 
 ## 7. Observability flags

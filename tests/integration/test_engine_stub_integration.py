@@ -45,6 +45,7 @@ from agenttrial.core import (
     derive_failure_class,
     load_treatment,
 )
+from agenttrial.core.engine import ForkError
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 EXAMPLE_DIR = REPO_ROOT / "examples" / "minimal-v1"
@@ -748,6 +749,104 @@ def test_fork_from_inherits_prefix_and_runs_remaining_tasks(tmp_path: Path) -> N
         e for e in events if isinstance(e, ExperimentNoteEvent) and e.note_kind == "arm_forked"
     ]
     assert len(notes) == 1
+
+
+def test_cross_experiment_fork_clones_snapshot_and_stays_standalone(tmp_path: Path) -> None:
+    runs_root = tmp_path / "runs"
+    engine = ExperimentEngine(_make_registry(STUB_SCRIPT))
+    res_src = engine.run(
+        RunConfig(
+            runs_root=runs_root,
+            experiment_id="base-exp",
+            arm="ctrl",
+            suite_dir=EXAMPLE_DIR,
+            tasks_spec="task_01",
+            treatment_input=TreatmentInput(agent="stub"),
+        )
+    )
+    assert res_src.outcome == RunOutcome.PASSED
+
+    # Cross-experiment fork creates follow-exp without --suite by cloning source snapshot.
+    res_fork = engine.run(
+        RunConfig(
+            runs_root=runs_root,
+            experiment_id="follow-exp",
+            arm="branch-a",
+            fork_from="base-exp/ctrl:run-01@task_01",
+            treatment_input=TreatmentInput(agent="stub"),
+        )
+    )
+    assert res_fork.outcome == RunOutcome.PASSED
+    assert res_fork.tasks_passed == 2
+
+    # Second cross-experiment arm into existing follow-exp verifies matching suite SHA.
+    res_fork_b = engine.run(
+        RunConfig(
+            runs_root=runs_root,
+            experiment_id="follow-exp",
+            arm="branch-b",
+            fork_from="base-exp/ctrl:run-01@task_01",
+            treatment_input=TreatmentInput(agent="stub"),
+        )
+    )
+    assert res_fork_b.outcome == RunOutcome.PASSED
+
+    src_prov = json.loads(
+        (runs_root / "base-exp" / "snapshot" / "provenance.json").read_text(encoding="utf-8")
+    )
+    dst_prov = json.loads(
+        (runs_root / "follow-exp" / "snapshot" / "provenance.json").read_text(encoding="utf-8")
+    )
+    assert dst_prov["experiment_id"] == "follow-exp"
+    assert dst_prov["suite"]["sha256"] == src_prov["suite"]["sha256"]
+
+    treatment_raw = json.loads(
+        (runs_root / "follow-exp" / "treatments" / "branch-a" / "treatment.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert treatment_raw["schema_version"] == "4"
+    assert treatment_raw["forked_from"]["experiment_id"] == "base-exp"
+    assert treatment_raw["forked_from"]["arm"] == "ctrl"
+    assert treatment_raw["forked_from"]["inherited_task_ids"] == ["task_01"]
+
+    events = _read_events(runs_root, "follow-exp")
+    branch_finished = [
+        e for e in events if isinstance(e, TaskFinishedEvent) and e.arm == "branch-a"
+    ]
+    assert [e.task_id for e in branch_finished] == ["task_02"]
+    notes = [
+        e for e in events if isinstance(e, ExperimentNoteEvent) and e.note_kind == "arm_forked"
+    ]
+    assert notes[0].details["source_experiment_id"] == "base-exp"
+    assert "base-exp/ctrl" in notes[0].message
+
+    # Missing source experiment rolls back newly created target dir cleanly.
+    with pytest.raises(ForkError, match="does not exist"):
+        engine.run(
+            RunConfig(
+                runs_root=runs_root,
+                experiment_id="bad-exp",
+                arm="a",
+                fork_from="missing-exp/ctrl:run-01@task_01",
+                treatment_input=TreatmentInput(agent="stub"),
+            )
+        )
+    assert not (runs_root / "bad-exp").exists()
+
+    # Missing source workspace fails cleanly and rolls back target dir.
+    shutil.rmtree(runs_root / "base-exp" / ".workspaces")
+    with pytest.raises(ForkError, match="restore its git bundle"):
+        engine.run(
+            RunConfig(
+                runs_root=runs_root,
+                experiment_id="no-ws-exp",
+                arm="a",
+                fork_from="base-exp/ctrl:run-01@task_01",
+                treatment_input=TreatmentInput(agent="stub"),
+            )
+        )
+    assert not (runs_root / "no-ws-exp").exists()
 
 
 def test_heartbeat_logs_debug_with_full_context(tmp_path: Path) -> None:

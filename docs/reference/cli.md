@@ -85,7 +85,7 @@ The shapes below show what each command prints with `--json`. Compact `--json` o
 
 Treatment flags describe the setup being tested (agent, model, context). They are set when an arm is created and then frozen. Operational limit flags only cap how much work a run may do, so they can be changed on resume.
 
-- `--runs-root <path>`, `--suite <path>`, `--require-clean`, `--experiment-id <id>`, `--arm <name>`, `--run-id <id>` (default `run-01`), `--tasks <range>` (e.g., `task_01..task_10`), `--fork-from <arm>[:<run_id>][@<task_id>]`.
+- `--runs-root <path>`, `--suite <path>`, `--require-clean`, `--experiment-id <id>`, `--arm <name>`, `--run-id <id>` (default `run-01`), `--tasks <range>` (e.g., `task_01..task_10`), `--fork-from [<source_exp>/]<arm>[:<run_id>][@<task_id>]`.
 - Treatment flags (required only when creating a **new** arm; locked thereafter):
   - `--arm-description <text>` (optional short human description of the arm, frozen in `treatment.json`, path-scrubbed, and shown in `REPORT.md`, `report --json`, and `status --json`)
   - `--agent {direct_api,stub}`

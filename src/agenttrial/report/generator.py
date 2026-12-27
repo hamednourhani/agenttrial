@@ -277,6 +277,7 @@ def build_report_data(
             None
             if treatment is None or treatment.forked_from is None
             else {
+                "experiment_id": treatment.forked_from.experiment_id,
                 "arm": treatment.forked_from.arm,
                 "run_id": treatment.forked_from.run_id,
                 "task_id": treatment.forked_from.task_id,
@@ -373,7 +374,12 @@ def render_report_markdown(data: dict[str, Any]) -> str:
             )
         if arm["forked_from"] is not None:
             src = arm["forked_from"]
-            note_parts.append(f"Forked from {src['arm']} at {src['task_id']}")
+            src_label = (
+                f"{src['experiment_id']}/{src['arm']}"
+                if src.get("experiment_id")
+                else src["arm"]
+            )
+            note_parts.append(f"Forked from {src_label} at {src['task_id']}")
         arm_note = "; ".join(note_parts) if note_parts else "-"
         model_str = arm["model"] if arm["model"] is not None else "n/a"
         served = arm.get("served_models") or []
@@ -482,7 +488,12 @@ def render_report_text(data: dict[str, Any]) -> str:
         fork_suffix = ""
         if arm["forked_from"] is not None:
             src = arm["forked_from"]
-            fork_suffix = f" [Forked from {src['arm']} at {src['task_id']}]"
+            src_label = (
+                f"{src['experiment_id']}/{src['arm']}"
+                if src.get("experiment_id")
+                else src["arm"]
+            )
+            fork_suffix = f" [Forked from {src_label} at {src['task_id']}]"
         desc_suffix = f" - {arm['description']}" if arm.get("description") else ""
         lines.append(
             f"  {arm['arm']}/{arm['run_id']}: "

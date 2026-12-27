@@ -181,7 +181,7 @@ def snapshot_context_inputs(
 
 
 def treatment_to_dict(spec: TreatmentSpec) -> dict[str, Any]:
-    """Serialize a ``TreatmentSpec`` dataclass to a ``treatment/v3`` JSON object."""
+    """Serialize a ``TreatmentSpec`` dataclass to a ``treatment/v4`` JSON object."""
     return {
         "schema_version": CURRENT_TREATMENT_SCHEMA_VERSION,
         "experiment_id": spec.experiment_id,
@@ -240,6 +240,7 @@ def treatment_to_dict(spec: TreatmentSpec) -> dict[str, Any]:
                 "task_id": spec.forked_from.task_id,
                 "commit": spec.forked_from.commit,
                 "inherited_task_ids": list(spec.forked_from.inherited_task_ids),
+                "experiment_id": spec.forked_from.experiment_id,
             }
         ),
     }

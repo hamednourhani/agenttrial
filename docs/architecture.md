@@ -157,11 +157,12 @@ The steps below describe how a run proceeds and how it picks up after an interru
 4. **Reporting rule:** A task's pass/fail status is its **latest** `task_finished` event; total tokens and cost sum **all `iteration_finished` events**.
 
 ### Forking an Arm (`--fork-from`, Phase 1)
-A fork starts a new arm from the state of an existing arm. It is a simple model for mid-stream treatment swaps and reusing paid prefixes:
-- `--fork-from <arm>[:<run_id>][@<task_id>]` requires the source `(arm, run_id)` lock to be free.
+A fork starts a new arm from the state of an existing arm, either in the same experiment or across experiments. It is a simple model for mid-stream treatment swaps and reusing paid prefixes without mixing unrelated studies into a baseline experiment:
+- `--fork-from [<source_exp>/]<arm>[:<run_id>][@<task_id>]` requires the source `(arm, run_id)` lock to be free and the source `.workspaces/<arm>/<run_id>/.git` directory to exist.
+- For cross-experiment forks (`source_exp != experiment_id`), verifies matching `suite_sha256` and clones the verified source `snapshot/` automatically when creating a brand-new target experiment without `--suite`.
 - Clones the source workspace at the target passed-task commit **preserving full git history** (`git clone --no-hardlinks` equivalent).
-- Writes `forked_from` (`arm`, `run_id`, `task_id`, `commit`, `inherited_task_ids`) into `treatments/<new_arm>/treatment.json` and emits `experiment_note(note_kind="arm_forked")`.
-- Runs strictly from the next task onward using the new arm's treatment and limits. `report` simply notes `Forked from <arm> at <task>` and reports the new arm's own tasks honestly (no complex cost-blending math).
+- Writes `forked_from` (`experiment_id`, `arm`, `run_id`, `task_id`, `commit`, `inherited_task_ids`) into `treatments/<new_arm>/treatment.json` and emits `experiment_note(note_kind="arm_forked")`.
+- Runs strictly from the next task onward using the new arm's treatment and limits. `report` notes `Forked from <source_exp>/<arm> at <task>` (or `Forked from <arm> at <task>` for same-experiment forks) and reports the new arm's own tasks honestly; target experiments remain readable standalone after the source experiment is moved or deleted.
 
 ### Concurrency & Locking
 These rules keep concurrent processes from corrupting an experiment.

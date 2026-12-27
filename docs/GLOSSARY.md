@@ -25,6 +25,6 @@ Each concept has exactly one word.
 | **Gate Feedback** | The deterministic, capped, path-scrubbed summary of gate failures produced by core's `FeedbackFormatter` and passed back to the agent for the next iteration. |
 | **Stall** | A non-passing task outcome caused by exhausting a budget or limit (`max_iters`, `token_cap`, `step_cap`, `context_overflow`). Exits `6`; resumable. |
 | **Infra Error** | A provider or transport failure (HTTP 5xx, rate-limit exhaustion, network drop) distinct from a model stall. Exits `7`; resumable. |
-| **Fork** | Creating a new arm by cloning an existing arm's git workspace at a passed task commit via `--fork-from`, recording `forked_from` (with `inherited_task_ids`) in the new arm's `treatment.json`. |
+| **Fork** | Creating a new arm (in the same experiment or a new experiment) by cloning an existing arm's git workspace at a passed task commit via `--fork-from`, recording `forked_from` (with optional `experiment_id` and `inherited_task_ids`) in the new arm's `treatment.json`. |
 
 This file is the source of truth for terminology; keep code identifiers aligned with these terms.

@@ -242,6 +242,83 @@ class Snapshotter:
 
         return provenance
 
+    def clone_snapshot(
+        self,
+        source_experiment_dir: Path,
+        experiment_dir: Path,
+        experiment_id: str,
+        *,
+        runner_version: str,
+        runner_git_commit: str | None,
+    ) -> ProvenanceSpec:
+        """Clone a verified ``snapshot/`` from another experiment with preserved suite metadata."""
+        source_prov = self.verify_snapshot(source_experiment_dir)
+        source_snapshot_dir = source_experiment_dir / "snapshot"
+        snapshot_dir = experiment_dir / "snapshot"
+        tmp_dir = Path(tempfile.mkdtemp(dir=experiment_dir, prefix=".snapshot."))
+        try:
+            for item in sorted(source_snapshot_dir.iterdir()):
+                if item.name == "provenance.json":
+                    continue
+                dest = tmp_dir / item.name
+                if item.is_dir():
+                    shutil.copytree(item, dest)
+                else:
+                    shutil.copy2(item, dest)
+                    os.chmod(dest, 0o644)
+            sha256 = compute_directory_sha256(tmp_dir)
+            if sha256 != source_prov.suite.sha256:
+                shutil.rmtree(tmp_dir)
+            else:
+                os.chmod(tmp_dir, 0o755)
+                os.rename(tmp_dir, snapshot_dir)
+        except BaseException:
+            if tmp_dir.exists():
+                shutil.rmtree(tmp_dir)
+            raise
+
+        if sha256 != source_prov.suite.sha256:
+            msg = (
+                f"Cloned snapshot SHA-256 mismatch for {experiment_id}: "
+                f"expected {source_prov.suite.sha256}, got {sha256}"
+            )
+            raise SnapshotIntegrityError(msg)
+
+        provenance_payload = {
+            "schema_version": "1",
+            "experiment_id": experiment_id,
+            "created_at": datetime.now(tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "suite": {
+                "suite_id": source_prov.suite.suite_id,
+                "suite_schema_version": source_prov.suite.suite_schema_version,
+                "git_commit": source_prov.suite.git_commit,
+                "git_dirty": source_prov.suite.git_dirty,
+                "sha256": sha256,
+            },
+            "runner": {
+                "name": "agenttrial",
+                "version": runner_version,
+                "git_commit": runner_git_commit,
+            },
+        }
+        provenance: ProvenanceSpec = self._registry.load("provenance", provenance_payload)
+
+        prov_path = snapshot_dir / "provenance.json"
+        fd, tmp_prov = tempfile.mkstemp(dir=snapshot_dir, prefix=".provenance.", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(json.dumps(provenance_payload, indent=2) + "\n")
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.chmod(tmp_prov, 0o644)
+            os.replace(tmp_prov, prov_path)
+        except OSError:
+            if os.path.exists(tmp_prov):
+                os.unlink(tmp_prov)
+            raise
+
+        return provenance
+
     def verify_snapshot(self, experiment_dir: Path) -> ProvenanceSpec:
         """Verify ``snapshot/`` completeness and SHA-256 integrity against ``provenance.json``."""
         snapshot_dir = experiment_dir / "snapshot"

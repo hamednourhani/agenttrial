@@ -171,6 +171,45 @@ def test_treatment_v2_preserves_description_and_upcasts_to_v3() -> None:
         registry.load("treatment", bad)
 
 
+def test_treatment_v3_upcasts_fork_origin_experiment_id_to_none() -> None:
+    registry = SchemaRegistry()
+    v3_payload = copy.deepcopy(_sample_v1_treatment())
+    v3_payload["schema_version"] = "3"
+    v3_payload["description"] = "Forked v3 arm"
+    v3_payload["reasoning_effort"] = "low"
+    v3_payload["forked_from"] = {
+        "arm": "ctrl",
+        "run_id": "run-01",
+        "task_id": "task_01",
+        "commit": "0" * 40,
+        "inherited_task_ids": ["task_01"],
+    }
+    spec = registry.load("treatment", v3_payload)
+    assert isinstance(spec, TreatmentSpec)
+    assert spec.forked_from is not None
+    assert spec.forked_from.experiment_id is None
+
+
+def test_treatment_v4_validates_cross_experiment_fork_origin() -> None:
+    registry = SchemaRegistry()
+    v4_payload = copy.deepcopy(_sample_v1_treatment())
+    v4_payload["schema_version"] = "4"
+    v4_payload["description"] = "Cross-exp fork"
+    v4_payload["reasoning_effort"] = "low"
+    v4_payload["forked_from"] = {
+        "experiment_id": "base-exp",
+        "arm": "ctrl",
+        "run_id": "run-01",
+        "task_id": "task_01",
+        "commit": "a" * 40,
+        "inherited_task_ids": ["task_01"],
+    }
+    spec = registry.load("treatment", v4_payload)
+    assert isinstance(spec, TreatmentSpec)
+    assert spec.forked_from is not None
+    assert spec.forked_from.experiment_id == "base-exp"
+
+
 @pytest.mark.parametrize("effort", ["low", None])
 def test_treatment_v3_validates_reasoning_effort(effort: str | None) -> None:
     registry = SchemaRegistry()
@@ -232,7 +271,7 @@ def test_run_log_v2_task_started_validates_http_limits() -> None:
         ("suite", "2", "1"),
         ("scenario", "2", "1"),
         ("provenance", "2", "1"),
-        ("treatment", "4", "3"),
+        ("treatment", "5", "4"),
         ("run-log", "3", "2"),
     ],
 )
@@ -273,7 +312,7 @@ def test_check_experiment_treatments_detects_future_sibling_arm(tmp_path: Path) 
     )
     future_t = copy.deepcopy(_sample_v1_treatment())
     future_t["arm"] = "arm-future"
-    future_t["schema_version"] = "4"
+    future_t["schema_version"] = "5"
     (v3_dir / "treatment.json").write_text(
         json.dumps(future_t, indent=2),
         encoding="utf-8",
@@ -281,7 +320,7 @@ def test_check_experiment_treatments_detects_future_sibling_arm(tmp_path: Path) 
     with pytest.raises(UnsupportedSchemaVersionError) as exc_info:
         registry.check_experiment_treatments(exp_dir)
     assert exc_info.value.upgrade_required is True
-    assert exc_info.value.latest_supported == "3"
+    assert exc_info.value.latest_supported == "4"
 
 
 def test_suite_file_with_future_version_rejected_by_registry() -> None:

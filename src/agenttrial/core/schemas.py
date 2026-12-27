@@ -63,7 +63,7 @@ _DEFAULT_SCHEMAS_DIR = (
 )
 
 
-CURRENT_TREATMENT_SCHEMA_VERSION = "3"
+CURRENT_TREATMENT_SCHEMA_VERSION = "4"
 CURRENT_RUN_LOG_SCHEMA_VERSION = "2"
 
 
@@ -201,6 +201,7 @@ def _parse_treatment(data: dict[str, Any]) -> TreatmentSpec:
             task_id=fork_raw["task_id"],
             commit=fork_raw["commit"],
             inherited_task_ids=tuple(fork_raw["inherited_task_ids"]),
+            experiment_id=fork_raw.get("experiment_id"),
         )
     )
     return TreatmentSpec(
@@ -401,6 +402,17 @@ def _upcast_treatment_v2_to_v3(data: dict[str, Any]) -> dict[str, Any]:
     return upgraded
 
 
+def _upcast_treatment_v3_to_v4(data: dict[str, Any]) -> dict[str, Any]:
+    upgraded = copy.deepcopy(data)
+    upgraded["schema_version"] = "4"
+    fork_raw = upgraded.get("forked_from")
+    if isinstance(fork_raw, dict):
+        fork_copy = dict(fork_raw)
+        fork_copy.setdefault("experiment_id", None)
+        upgraded["forked_from"] = fork_copy
+    return upgraded
+
+
 def _upcast_run_log_v1_to_v2(data: dict[str, Any]) -> dict[str, Any]:
     upgraded = copy.deepcopy(data)
     upgraded["schema_version"] = "2"
@@ -415,6 +427,7 @@ def _upcast_run_log_v1_to_v2(data: dict[str, Any]) -> dict[str, Any]:
 DEFAULT_UPCASTERS: tuple[tuple[str, str, str, UpcasterFn], ...] = (
     ("treatment", "1", "2", _upcast_treatment_v1_to_v2),
     ("treatment", "2", "3", _upcast_treatment_v2_to_v3),
+    ("treatment", "3", "4", _upcast_treatment_v3_to_v4),
     ("run-log", "1", "2", _upcast_run_log_v1_to_v2),
 )
 

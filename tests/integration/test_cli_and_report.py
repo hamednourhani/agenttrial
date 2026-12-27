@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -65,7 +66,7 @@ def test_offline_quickstart_end_to_end_and_byte_identical_report(
         "run-log": ["1", "2"],
         "scenario": ["1"],
         "suite": ["1"],
-        "treatment": ["1", "2", "3"],
+        "treatment": ["1", "2", "3", "4"],
     }
 
     assert main(["schemas", "show", "suite"]) == 0
@@ -1562,7 +1563,7 @@ def test_arm_description_scrubbing_freeze_and_reporting(
             encoding="utf-8"
         )
     )
-    assert treatment_raw["schema_version"] == "3"
+    assert treatment_raw["schema_version"] == "4"
     assert treatment_raw["reasoning_effort"] is None
     assert str(tmp_path) not in treatment_raw["description"]
     assert "Guided | checklist" in treatment_raw["description"]
@@ -1709,7 +1710,7 @@ def test_mixed_v1_and_v2_experiment_backward_and_forward_compatibility(
     )
     assert json.loads(t1_path.read_text(encoding="utf-8"))["schema_version"] == "1"
     t2_path = exp_dir / "treatments" / "arm-v2" / "treatment.json"
-    assert json.loads(t2_path.read_text(encoding="utf-8"))["schema_version"] == "3"
+    assert json.loads(t2_path.read_text(encoding="utf-8"))["schema_version"] == "4"
 
     # Status and report work seamlessly on mixed v1+v2 experiment.
     assert main(["status", exp_id, "--runs-root", str(runs_root), "--json"]) == 0
@@ -1731,7 +1732,7 @@ def test_mixed_v1_and_v2_experiment_backward_and_forward_compatibility(
     future_dir.mkdir(parents=True)
     future_t = json.loads(t2_path.read_text(encoding="utf-8"))
     future_t["arm"] = "arm-future"
-    future_t["schema_version"] = "4"
+    future_t["schema_version"] = "5"
     (future_dir / "treatment.json").write_text(json.dumps(future_t), encoding="utf-8")
 
     log_before = log_path.read_text(encoding="utf-8")
@@ -1863,7 +1864,7 @@ def test_reasoning_effort_cli_persists_freezes_and_reports(
             encoding="utf-8"
         )
     )
-    assert treatment_raw["schema_version"] == "3"
+    assert treatment_raw["schema_version"] == "4"
     assert treatment_raw["reasoning_effort"] == "low"
 
     # Passing --reasoning-effort on resume is rejected as E_TREATMENT_FROZEN.
@@ -1892,3 +1893,100 @@ def test_reasoning_effort_cli_persists_freezes_and_reports(
     assert rep["arms"][0]["reasoning_effort"] == "low"
     md = (runs_root / exp_id / "REPORT.md").read_text(encoding="utf-8")
     assert "reasoning_effort=low" in md
+
+
+def test_cli_cross_experiment_fork_and_standalone_report(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    runs_root = tmp_path / "runs"
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--suite",
+                str(EXAMPLE_DIR),
+                "--experiment-id",
+                "src-exp",
+                "--arm",
+                "base",
+                "--agent",
+                "stub",
+                "--stub-script",
+                str(STUB_SCRIPT),
+                "--tasks",
+                "task_01",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    # Cross-experiment fork via CLI creates dst-exp without --suite.
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                "dst-exp",
+                "--arm",
+                "child",
+                "--fork-from",
+                "src-exp/base:run-01@task_01",
+                "--agent",
+                "stub",
+                "--stub-script",
+                str(STUB_SCRIPT),
+                "--json",
+            ]
+        )
+        == 0
+    )
+    out = json.loads(capsys.readouterr().out)
+    assert out["ok"] is True
+    assert out["tasks_passed"] == 2
+
+    # Remove source experiment completely; dst-exp must remain readable by report & status.
+    shutil.rmtree(runs_root / "src-exp")
+
+    assert main(["status", "dst-exp", "--runs-root", str(runs_root), "--json"]) == 0
+    status_data = json.loads(capsys.readouterr().out)
+    assert status_data["arms"][0]["passed"] == 1
+    assert status_data["arms"][0]["inherited"] == 1
+
+    assert main(["report", "dst-exp", "--runs-root", str(runs_root), "--json"]) == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["arms"][0]["forked_from"]["experiment_id"] == "src-exp"
+    assert rep["arms"][0]["forked_from"]["arm"] == "base"
+    md = (runs_root / "dst-exp" / "REPORT.md").read_text(encoding="utf-8")
+    assert "Forked from src-exp/base at task_01" in md
+
+    # Missing source experiment exits 4 (E_NOT_FOUND) and does not leave a partial dir.
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                "missing-dst",
+                "--arm",
+                "child",
+                "--fork-from",
+                "nope-exp/base:run-01@task_01",
+                "--agent",
+                "stub",
+                "--stub-script",
+                str(STUB_SCRIPT),
+                "--json",
+            ]
+        )
+        == 4
+    )
+    err = json.loads(capsys.readouterr().out)
+    assert err["error"]["code"] == "E_NOT_FOUND"
+    assert not (runs_root / "missing-dst").exists()

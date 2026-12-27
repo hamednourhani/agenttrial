@@ -342,6 +342,11 @@
         "name": "inherited_task_ids",
         "type": "tuple[str, ...]",
         "has_default": false
+      },
+      {
+        "name": "experiment_id",
+        "type": "str | None",
+        "has_default": true
       }
     ]
   },
