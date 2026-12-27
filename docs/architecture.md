@@ -224,6 +224,7 @@ agenttrial/
 │   ├── schemas/                # Schema hashes & upcasts, registry, docs links/anchors/examples/CLI parse
 │   ├── integration/            # 100%-stub engine, resume, fork, fault & CLI tests
 │   ├── architecture/           # Fitness checks: invariant/ADR-to-check mapping, term and size ratchets (baseline.json), doc facts
+│   ├── wiring/                 # Real executable and loopback direct_api end-to-end (exit codes, --json purity, locks, HTTP)
 │   ├── scripts/                # Contributor tooling tests (gatekeeper hook)
 │   ├── skills/                 # Bundled skill invariants
 │   └── allowed_deps.txt        # Runtime dependency allow-list
