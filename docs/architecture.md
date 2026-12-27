@@ -158,6 +158,8 @@ The steps below describe how a run proceeds and how it picks up after an interru
    - Increment `attempt += 1` with fresh iteration and token counters.
 4. **Reporting rule:** A task's pass/fail status is its **latest** `task_finished` event; total tokens and cost sum **all `iteration_finished` events**.
 
+`tests/acceptance/test_resume_and_recovery.py` pins the workspace reset, the attempt increment, the `task_resumed` note, and the crashed-attempt cost accounting after a simulated kill.
+
 ### Forking an Arm (`--fork-from`, Phase 1)
 A fork starts a new arm from the state of an existing arm, either in the same experiment or across experiments. It is a simple model for mid-stream treatment swaps and reusing paid prefixes without mixing unrelated studies into a baseline experiment:
 - `--fork-from [<source_exp>/]<arm>[:<run_id>][@<task_id>]` requires the source `(arm, run_id)` lock to be free and the source `.workspaces/<arm>/<run_id>/.git` directory to exist.
@@ -165,6 +167,8 @@ A fork starts a new arm from the state of an existing arm, either in the same ex
 - Clones the source workspace at the target passed-task commit **preserving full git history** (`git clone --no-hardlinks` equivalent).
 - Writes `forked_from` (`experiment_id`, `arm`, `run_id`, `task_id`, `commit`, `inherited_task_ids`) into `treatments/<new_arm>/treatment.json` and emits `experiment_note(note_kind="arm_forked")`.
 - Runs strictly from the next task onward using the new arm's treatment and limits. `report` notes `Forked from <source_exp>/<arm> at <task>` (or `Forked from <arm> at <task>` for same-experiment forks) and reports the new arm's own tasks honestly; target experiments remain readable standalone after the source experiment is moved or deleted.
+
+`tests/acceptance/test_snapshot_integrity_and_forks.py` pins the snapshot checks (tampered, incomplete, and before a fork) and that a failed cross-experiment fork (unknown source, different suite, locked source, task not passed) leaves no experiment behind.
 
 ### Concurrency & Locking
 These rules keep concurrent processes from corrupting an experiment.
