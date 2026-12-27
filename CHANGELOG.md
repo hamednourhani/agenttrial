@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- `direct_api` file telemetry: drive-relative paths such as `C:x.py` are now masked as outside the workspace, outside-workspace paths never enter `missing_paths`, and an `OSError` from `exists()` (for example an over-long filename) no longer escapes.
+- Merging adapter extension count maps across turns now enforces the 1000-key cap (overflow is folded into `<other>`) and only sums maps whose keys are all strings.
+
 ## [0.6.0] - 2026-12-27
 
 ### Changed
