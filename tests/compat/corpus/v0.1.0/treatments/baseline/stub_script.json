@@ -1,0 +1,23 @@
+{
+  "schema_version": "1",
+  "tasks": [
+    {
+      "task_id": "task_01",
+      "files": {
+        "app/__init__.py": "from __future__ import annotations\n\nfrom typing import Any\n\n\ndef _ok(data: dict[str, Any]) -> dict[str, Any]:\n    return {\"ok\": True, \"data\": data}\n\n\ndef _err(code: str, message: str) -> dict[str, Any]:\n    return {\"ok\": False, \"error\": {\"code\": code, \"message\": message}}\n\n\nclass System:\n    def __init__(self) -> None:\n        self._items: dict[str, int] = {}\n\n    def handle(self, request: dict[str, Any]) -> dict[str, Any]:\n        op = request.get(\"op\")\n        if op == \"ping\":\n            return _ok({\"status\": \"ok\"})\n        if op == \"legacy_ping\":\n            return _ok({\"pong\": True})\n        if op == \"create_item\":\n            item_id = str(request[\"id\"])\n            self._items[item_id] = 0\n            return _ok({\"id\": item_id, \"qty\": 0})\n        if op == \"get_item\":\n            item_id = str(request[\"id\"])\n            if item_id not in self._items:\n                return _err(\"NOT_FOUND\", f\"unknown item: {item_id}\")\n            return _ok({\"id\": item_id, \"qty\": self._items[item_id]})\n        return _err(\"UNKNOWN_OP\", f\"unknown op: {op}\")\n\n\ndef create_system() -> System:\n    return System()\n"
+      },
+      "fail_iterations": 0,
+      "stall": null,
+      "infra_error_at": null
+    },
+    {
+      "task_id": "task_02",
+      "files": {
+        "app/__init__.py": "from __future__ import annotations\n\nfrom typing import Any\n\n\ndef _ok(data: dict[str, Any]) -> dict[str, Any]:\n    return {\"ok\": True, \"data\": data}\n\n\ndef _err(code: str, message: str) -> dict[str, Any]:\n    return {\"ok\": False, \"error\": {\"code\": code, \"message\": message}}\n\n\nclass System:\n    def __init__(self) -> None:\n        self._items: dict[str, int] = {}\n\n    def handle(self, request: dict[str, Any]) -> dict[str, Any]:\n        op = request.get(\"op\")\n        if op == \"ping\":\n            return _ok({\"status\": \"ok\"})\n        if op == \"create_item\":\n            item_id = str(request[\"id\"])\n            if item_id in self._items:\n                return _err(\"DUPLICATE_ID\", f\"duplicate item: {item_id}\")\n            self._items[item_id] = 0\n            return _ok({\"id\": item_id, \"qty\": 0})\n        if op == \"get_item\":\n            item_id = str(request[\"id\"])\n            if item_id not in self._items:\n                return _err(\"NOT_FOUND\", f\"unknown item: {item_id}\")\n            return _ok({\"id\": item_id, \"qty\": self._items[item_id]})\n        if op == \"adjust_qty\":\n            item_id = str(request[\"id\"])\n            if item_id not in self._items:\n                return _err(\"NOT_FOUND\", f\"unknown item: {item_id}\")\n            new_qty = self._items[item_id] + int(request[\"delta\"])\n            if new_qty < 0:\n                return _err(\"NEGATIVE_QTY\", f\"negative qty for {item_id}\")\n            self._items[item_id] = new_qty\n            return _ok({\"id\": item_id, \"qty\": new_qty})\n        return _err(\"UNKNOWN_OP\", f\"unknown op: {op}\")\n\n\ndef create_system() -> System:\n    return System()\n"
+      },
+      "fail_iterations": 0,
+      "stall": null,
+      "infra_error_at": null
+    }
+  ]
+}

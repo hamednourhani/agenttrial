@@ -1,4 +1,7 @@
-"""The acceptance suite and the fake kit must work for any adapter (RFC-0001 section 3).
+"""The acceptance suite, the fake kit and the canary adapter must not depend on any real adapter.
+
+The first two must work for any adapter (RFC-0001 section 3); the canary is written the way an
+out-of-tree adapter would be (RFC-0001 section 5.1).
 
 They may import only the public ``contracts``, ``core`` and ``report`` packages of
 ``agenttrial``, and never a private (underscore) name.
@@ -12,7 +15,7 @@ from pathlib import Path
 from arch_helpers import TESTS_DIR
 
 _ALLOWED_TOP = {"contracts", "core", "report"}
-_ISOLATED_DIRS = ("acceptance", "fakekit")
+_ISOLATED_DIRS = ("acceptance", "fakekit", "canary")
 
 
 def _imports(path: Path) -> list[tuple[str, tuple[str, ...]]]:

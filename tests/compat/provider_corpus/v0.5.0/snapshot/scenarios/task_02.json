@@ -1,0 +1,61 @@
+{
+  "schema_version": "1",
+  "task_id": "task_02",
+  "title": "Duplicate rejection, quantity adjustment, and legacy removal",
+  "scenarios": [
+    {
+      "name": "create_and_reject_duplicate",
+      "steps": [
+        {
+          "request": { "op": "create_item", "id": "ITEM-{i}" },
+          "repeat": 2,
+          "expect_ok": true,
+          "expect_data": { "id": "ITEM-{i}", "qty": 0 },
+          "expect_strict_int_fields": ["qty"]
+        },
+        {
+          "request": { "op": "create_item", "id": "ITEM-0" },
+          "expect_ok": false,
+          "expect_error_code": "DUPLICATE_ID"
+        }
+      ]
+    },
+    {
+      "name": "adjust_qty_and_guard_negative",
+      "steps": [
+        {
+          "request": { "op": "create_item", "id": "SKU-1" },
+          "expect_ok": true,
+          "expect_data": { "id": "SKU-1", "qty": 0 }
+        },
+        {
+          "request": { "op": "adjust_qty", "id": "SKU-1", "delta": 5 },
+          "expect_ok": true,
+          "expect_data": { "id": "SKU-1", "qty": 5 },
+          "expect_strict_int_fields": ["qty"]
+        },
+        {
+          "request": { "op": "adjust_qty", "id": "SKU-1", "delta": -10 },
+          "expect_ok": false,
+          "expect_error_code": "NEGATIVE_QTY"
+        },
+        {
+          "request": { "op": "get_item", "id": "SKU-1" },
+          "expect_ok": true,
+          "expect_data": { "id": "SKU-1", "qty": 5 }
+        }
+      ]
+    },
+    {
+      "name": "legacy_ping_removed",
+      "supersedes": ["task_01:legacy_ping"],
+      "steps": [
+        {
+          "request": { "op": "legacy_ping" },
+          "expect_ok": false,
+          "expect_error_code": "UNKNOWN_OP"
+        }
+      ]
+    }
+  ]
+}
