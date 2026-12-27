@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
+### Added
+- Provider-neutral `--reasoning-effort <level>` CLI flag on `agenttrial run` as a frozen treatment variable (empty/whitespace values exit `2`; rejected on resume with `E_TREATMENT_FROZEN`).
+- `schemas/treatment/v3.schema.json` (leaving frozen `v1` and `v2` untouched) with an in-memory `v2 -> v3` upcaster defaulting `reasoning_effort` to `null` ([ADR-0008](docs/adr/0008-treatment-v3-reasoning-effort.md)).
+- Additive optional `TreatmentSpec.reasoning_effort: str | None = None` field and contract/schema/CLI tests.
+- `direct_api` now includes `"reasoning_effort"` in Chat Completions payloads only when configured (omitted when unset, preserving provider defaults).
+- `report --json` includes `reasoning_effort` per arm, and `REPORT.md` appends `reasoning_effort=<level>` to arm notes only when non-`null` (keeping existing `null` reports byte-identical).
+
 ## [0.3.1] - 2026-12-27
 
 ### Fixed

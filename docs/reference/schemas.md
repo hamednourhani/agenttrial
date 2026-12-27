@@ -213,7 +213,7 @@ Notes on individual fields:
 - `description` (`treatment/v2`): optional `string | null` frozen arm description set via `--arm-description` (path-scrubbed before persisting; `v1` treatments upcast in memory to `null`).
 - `reasoning_effort` (`treatment/v3`): optional non-empty `string | null` set via `--reasoning-effort` (`v1` and `v2` treatments upcast in memory to `null`).
 
-Example `treatment/v3` record (written by `agenttrial` after ADR-0008):
+Example `treatment/v3` record (written by `agenttrial` `v0.4.0+`):
 
 ```json schema=treatment/v3
 {
