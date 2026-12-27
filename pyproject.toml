@@ -56,6 +56,7 @@ exclude = ["**/AGENTS.md", "**/CLAUDE.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]
 
 [tool.ruff]
 target-version = "py311"
@@ -74,6 +75,7 @@ typeCheckingMode = "standard"
 include = ["src", "tests"]
 venvPath = "."
 venv = ".venv"
+extraPaths = ["tests"]
 
 [tool.importlinter]
 root_package = "agenttrial"

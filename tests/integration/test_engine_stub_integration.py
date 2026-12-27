@@ -19,10 +19,8 @@ import pytest
 
 from agenttrial.adapters import StubAgent, compute_stub_script_sha256
 from agenttrial.contracts import (
-    DiffStats,
     Failure,
     GateResult,
-    MetricsResult,
     SmokeResult,
     TaskLimits,
     TreatmentSpec,
@@ -46,224 +44,35 @@ from agenttrial.core import (
     load_treatment,
 )
 from agenttrial.core.engine import ForkError
+from fakekit import FakeGate, FakeMetrics, FakeSmoke, FakeWorkspace
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 EXAMPLE_DIR = REPO_ROOT / "examples" / "minimal-v1"
 STUB_SCRIPT = EXAMPLE_DIR / "stub_script.json"
 
 
-class _FakeWorkspace:
-    def __init__(self) -> None:
-        self._counter = 0
-        self._commits: dict[Path, list[tuple[str, dict[str, bytes]]]] = {}
-        self._head: dict[Path, str] = {}
-
-    def _snapshot(self, path: Path) -> dict[str, bytes]:
-        if not path.exists():
-            return {}
-        return {
-            p.relative_to(path).as_posix(): p.read_bytes()
-            for p in sorted(path.rglob("*"))
-            if p.is_file()
-        }
-
-    def _new_sha(self) -> str:
-        self._counter += 1
-        return f"{self._counter:040x}"
-
-    def prepare(self, path: Path, base_commit: str | None = None) -> None:
-        path.mkdir(parents=True, exist_ok=True)
-        sha = base_commit or self._new_sha()
-        self._commits[path] = [(sha, self._snapshot(path))]
-        self._head[path] = sha
-
-    def init_from_commit(self, source_path: Path, commit: str, dest_path: Path) -> None:
-        dest_path.mkdir(parents=True, exist_ok=True)
-        history = self._commits.get(source_path, [])
-        files: dict[str, bytes] = {}
-        for sha, snap in history:
-            if sha == commit:
-                files = dict(snap)
-                break
-        for rel, content in files.items():
-            target = dest_path / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(content)
-        self._commits[dest_path] = list(history)
-        self._head[dest_path] = commit
-
-    def current_commit(self, path: Path) -> str:
-        return self._head[path]
-
-    def commit_task(self, path: Path, task_id: str) -> str:
-        _ = task_id
-        sha = self._new_sha()
-        self._commits.setdefault(path, []).append((sha, self._snapshot(path)))
-        self._head[path] = sha
-        return sha
-
-    def reset_to_commit(self, path: Path, commit: str) -> None:
-        for item in list(path.iterdir()):
-            if item.is_dir():
-                shutil.rmtree(item)
-            else:
-                item.unlink()
-        for sha, snap in self._commits.get(path, []):
-            if sha == commit:
-                for rel, content in snap.items():
-                    target = path / rel
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_bytes(content)
-                break
-        self._head[path] = commit
-
-    def diff_stats(self, path: Path, base_commit: str) -> DiffStats:
-        current = self._snapshot(path)
-        base: dict[str, bytes] = {}
-        for sha, snap in self._commits.get(path, []):
-            if sha == base_commit:
-                base = snap
-                break
-        changed = sum(1 for k in set(current) | set(base) if current.get(k) != base.get(k))
-        return DiffStats(files_changed=changed, lines_added=changed * 2, lines_deleted=0)
-
-    def export_clean(self, path: Path, dest_path: Path) -> None:
-        if dest_path.exists():
-            shutil.rmtree(dest_path)
-        dest_path.mkdir(parents=True, exist_ok=True)
-        for rel, content in self._snapshot(path).items():
-            target = dest_path / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(content)
-
-
-class _FakeSmoke:
-    def __init__(self, fn: Callable[[Path], SmokeResult] | None = None) -> None:
-        self._fn = fn
-
-    def check(self, workspace_path: Path, config: Any) -> SmokeResult:
-        _ = config
-        if self._fn is not None:
-            return self._fn(workspace_path)
-        ok = (workspace_path / "app" / "__init__.py").is_file()
-        return SmokeResult(
-            passed=ok,
-            kind="ok" if ok else "boot_runtime",
-            summary="" if ok else "missing app/__init__.py",
-            wall_time_ms=1,
-        )
-
-
-class _FakeGate:
-    def __init__(self, fn: Callable[[Path, str], GateResult] | None = None) -> None:
-        self._fn = fn
-
-    def evaluate(
-        self,
-        snapshot_path: Path,
-        workspace_path: Path,
-        task_id: str,
-        config: Any,
-    ) -> GateResult:
-        _ = (snapshot_path, config)
-        if self._fn is not None:
-            return self._fn(workspace_path, task_id)
-        init_file = workspace_path / "app" / "__init__.py"
-        if not init_file.is_file():
-            return GateResult(
-                passed=False,
-                active_total=1,
-                active_passed=0,
-                failures=(
-                    Failure(
-                        kind="boot_runtime",
-                        task_id=task_id,
-                        scenario="boot",
-                        step_index=None,
-                        expected="module app",
-                        actual="missing",
-                    ),
-                ),
-                passed_ids=(),
-                failed_ids=(f"{task_id}:boot",),
-                superseded_ids=(),
-                wall_time_ms=1,
-            )
-        text = init_file.read_text(encoding="utf-8")
-        marker = "adjust_qty" if task_id == "task_02" else "legacy_ping"
-        passed = marker in text
-        return GateResult(
-            passed=passed,
-            active_total=1,
-            active_passed=1 if passed else 0,
-            failures=(
-                ()
-                if passed
-                else (
-                    Failure(
-                        kind="step_mismatch",
-                        task_id=task_id,
-                        scenario="contract",
-                        step_index=0,
-                        expected=marker,
-                        actual="missing",
-                    ),
-                )
-            ),
-            passed_ids=(f"{task_id}:contract",) if passed else (),
-            failed_ids=() if passed else (f"{task_id}:contract",),
-            superseded_ids=(),
-            wall_time_ms=1,
-        )
-
-
-class _FakeMetrics:
-    def __init__(
-        self,
-        name: str,
-        *,
-        available: bool = True,
-        raise_exc: bool = False,
-    ) -> None:
-        self._name = name
-        self._available = available
-        self._raise_exc = raise_exc
-
-    def collect(self, workspace_path: Path, base_commit: str | None, config: Any) -> MetricsResult:
-        _ = (workspace_path, base_commit, config)
-        if self._raise_exc:
-            msg = f"{self._name} boom"
-            raise RuntimeError(msg)
-        return MetricsResult(
-            collector=self._name,
-            available=self._available,
-            values={"files": 1} if self._available else {},
-            error=None if self._available else "unavailable",
-        )
-
-
 def _make_registry(
     script_path: Path,
-    workspace: _FakeWorkspace | None = None,
+    workspace: FakeWorkspace | None = None,
     *,
     smoke_fn: Callable[[Path], SmokeResult] | None = None,
     gate_fn: Callable[[Path, str], GateResult] | None = None,
     ast_available: bool = True,
     ast_raise: bool = False,
 ) -> AdapterRegistry:
-    ws = workspace or _FakeWorkspace()
+    ws = workspace or FakeWorkspace()
     reg = AdapterRegistry()
     reg.register_workspace("local_git", lambda: ws)
     reg.register_agent(
         "stub",
         lambda _treatment, _key: StubAgent(script_path),
     )
-    reg.register_smoke_check("python_callable", lambda _cfg: _FakeSmoke(smoke_fn))
-    reg.register_gate("python_subprocess", lambda _cfg: _FakeGate(gate_fn))
-    reg.register_metrics("baseline_git", lambda _cfg: _FakeMetrics("baseline_git"))
+    reg.register_smoke_check("python_callable", lambda _cfg: FakeSmoke(smoke_fn))
+    reg.register_gate("python_subprocess", lambda _cfg: FakeGate(gate_fn))
+    reg.register_metrics("baseline_git", lambda _cfg: FakeMetrics("baseline_git"))
     reg.register_metrics(
         "python_ast",
-        lambda _cfg: _FakeMetrics("python_ast", available=ast_available, raise_exc=ast_raise),
+        lambda _cfg: FakeMetrics("python_ast", available=ast_available, raise_exc=ast_raise),
     )
     return reg
 
@@ -581,7 +390,7 @@ def test_delete_source_suite_and_context_then_resume_with_notes_and_frozen_guard
         tmp_path,
         [{"task_id": "task_01", "files": {"app/__init__.py": "legacy_ping"}, "fail_iterations": 5}],
     )
-    ws = _FakeWorkspace()
+    ws = FakeWorkspace()
     engine1 = ExperimentEngine(_make_registry(script_fail, ws))
     res1 = engine1.run(
         RunConfig(
@@ -714,7 +523,7 @@ def test_smoke_retries_and_step_cap_partial_pass(tmp_path: Path) -> None:
 
 def test_fork_from_inherits_prefix_and_runs_remaining_tasks(tmp_path: Path) -> None:
     runs_root = tmp_path / "runs"
-    ws = _FakeWorkspace()
+    ws = FakeWorkspace()
     engine = ExperimentEngine(_make_registry(STUB_SCRIPT, ws))
     res_src = engine.run(
         RunConfig(
@@ -912,11 +721,11 @@ def test_engine_log_http_writes_context_for_every_task_and_scrubs_secrets(tmp_pa
     api_key = "super-secret-integration-key"
     reg.register_smoke_check(
         "python_callable",
-        lambda _cfg: _FakeSmoke(lambda _ws: SmokeResult(True, "ok", "", 1)),
+        lambda _cfg: FakeSmoke(lambda _ws: SmokeResult(True, "ok", "", 1)),
     )
     reg.register_gate(
         "python_subprocess",
-        lambda _cfg: _FakeGate(
+        lambda _cfg: FakeGate(
             lambda _ws, tid: GateResult(
                 passed=True,
                 active_total=1,
