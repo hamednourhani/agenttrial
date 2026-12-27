@@ -1,0 +1,5 @@
+# `tests/` rules (adds to the root `AGENTS.md`)
+
+- When a check fails, fix the code, not the check. Editing a snapshot (`contract_surface.json`, `schema_hashes.json`) or a baseline, or adding `skip`, `xfail`, `noqa`, or `type: ignore`, needs a justification in the PR description, plus an ADR for snapshots.
+- Every behavior change gets a test in the same PR. Engine tests go through the contracts and public outputs (run-log events, files, exit codes), not internals.
+- Never put private terms in a test, not even to test the denylist. Assemble fake values from pieces, as `tests/contracts/test_hygiene_and_denylist.py` does.

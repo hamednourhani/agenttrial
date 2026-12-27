@@ -46,6 +46,8 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/agenttrial"]
+# Folder-level agent instruction files are for contributors, never shipped.
+exclude = ["**/AGENTS.md", "**/CLAUDE.md"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "schemas" = "agenttrial/_resources/schemas"
@@ -106,6 +108,11 @@ forbidden_modules = [
     "agenttrial.report",
     "agenttrial.cli",
 ]
+
+[[tool.importlinter.contracts]]
+name = "Adapters are independent of one another"
+type = "independence"
+modules = ["agenttrial.adapters.*"]
 
 [[tool.importlinter.contracts]]
 name = "Report does not depend on adapters or cli"
