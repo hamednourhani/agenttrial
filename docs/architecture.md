@@ -223,6 +223,7 @@ agenttrial/
 │   ├── core/                   # Unit tests for core plumbing (snapshot, scrubber, locks, registry, logging)
 │   ├── schemas/                # Schema hashes & upcasts, registry, docs links/anchors/examples/CLI parse
 │   ├── integration/            # 100%-stub engine, resume, fork, fault & CLI tests
+│   ├── architecture/           # Fitness checks: invariant/ADR-to-check mapping, term and size ratchets (baseline.json), doc facts
 │   ├── scripts/                # Contributor tooling tests (gatekeeper hook)
 │   ├── skills/                 # Bundled skill invariants
 │   └── allowed_deps.txt        # Runtime dependency allow-list

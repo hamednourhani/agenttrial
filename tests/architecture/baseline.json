@@ -1,0 +1,132 @@
+{
+  "_note": "Ratchet baseline (RFC-0003 section 4). Values may only go down. Raising one needs an ADR reference in the PR description; lower a value in the same PR that improves it.",
+  "terms": {
+    "core": {
+      "direct_api": 0,
+      "stub": 25,
+      "local_git": 1,
+      "baseline_git": 4,
+      "python_ast": 0,
+      "python_callable": 0,
+      "python_subprocess": 0,
+      "base_url": 22,
+      "api_key": 13,
+      "temperature": 8,
+      "reasoning": 38,
+      "http": 48,
+      "provider": 39
+    },
+    "contracts": {
+      "direct_api": 0,
+      "stub": 1,
+      "local_git": 0,
+      "baseline_git": 0,
+      "python_ast": 0,
+      "python_callable": 0,
+      "python_subprocess": 0,
+      "base_url": 3,
+      "api_key": 1,
+      "temperature": 1,
+      "reasoning": 2,
+      "http": 1,
+      "provider": 3
+    }
+  },
+  "modules": {
+    "core/__init__.py": {
+      "loc": 159,
+      "longest_function": 0,
+      "max_complexity": 0
+    },
+    "core/engine.py": {
+      "loc": 1649,
+      "longest_function": 837,
+      "max_complexity": 104
+    },
+    "core/event_log.py": {
+      "loc": 54,
+      "longest_function": 13,
+      "max_complexity": 4
+    },
+    "core/feedback.py": {
+      "loc": 74,
+      "longest_function": 29,
+      "max_complexity": 6
+    },
+    "core/locks.py": {
+      "loc": 172,
+      "longest_function": 48,
+      "max_complexity": 5
+    },
+    "core/logging_setup.py": {
+      "loc": 224,
+      "longest_function": 61,
+      "max_complexity": 7
+    },
+    "core/models.py": {
+      "loc": 277,
+      "longest_function": 0,
+      "max_complexity": 0
+    },
+    "core/registry.py": {
+      "loc": 196,
+      "longest_function": 20,
+      "max_complexity": 6
+    },
+    "core/schemas.py": {
+      "loc": 638,
+      "longest_function": 131,
+      "max_complexity": 12
+    },
+    "core/scrubber.py": {
+      "loc": 165,
+      "longest_function": 50,
+      "max_complexity": 11
+    },
+    "core/snapshot.py": {
+      "loc": 337,
+      "longest_function": 76,
+      "max_complexity": 11
+    },
+    "core/treatment.py": {
+      "loc": 299,
+      "longest_function": 86,
+      "max_complexity": 11
+    },
+    "core/validator.py": {
+      "loc": 483,
+      "longest_function": 175,
+      "max_complexity": 25
+    },
+    "contracts/__init__.py": {
+      "loc": 75,
+      "longest_function": 0,
+      "max_complexity": 0
+    },
+    "contracts/defaults.py": {
+      "loc": 37,
+      "longest_function": 6,
+      "max_complexity": 2
+    },
+    "contracts/protocols.py": {
+      "loc": 82,
+      "longest_function": 7,
+      "max_complexity": 1
+    },
+    "contracts/types.py": {
+      "loc": 262,
+      "longest_function": 0,
+      "max_complexity": 0
+    }
+  },
+  "new_module_limits": {
+    "loc": 400,
+    "longest_function": 80,
+    "max_complexity": 15
+  },
+  "gatekeeper_only_invariants": [
+    "INV-01",
+    "INV-07",
+    "INV-09"
+  ]
+}
