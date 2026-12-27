@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Architecture fitness checks in `tests/architecture/` (RFC-0003 section 4): every invariant in `AGENTS.md` and every ADR from 0010 on must name a check that exists; adapter and vendor terms and module size, longest function and complexity in `core/` and `contracts/` may not grow past `tests/architecture/baseline.json`; and doc facts (ADR index and ranges, adapter and skill lists, schema kind count) must match the code and folders. `.github/CODEOWNERS` now also protects `src/agenttrial/core/` and `tests/architecture/`.
+
 ### Fixed
 
 - `direct_api` file telemetry: drive-relative paths such as `C:x.py` are now masked as outside the workspace, outside-workspace paths never enter `missing_paths`, and an `OSError` from `exists()` (for example an over-long filename) no longer escapes.
