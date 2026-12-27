@@ -1,6 +1,6 @@
 ## Summary
 
-- Phase 1 step / scope:
+- Scope (linked issue, ADR, or RFC):
 - What changed:
 
 ## Verification Checklist

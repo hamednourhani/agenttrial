@@ -61,10 +61,10 @@ Stale docs act as wrong instructions to the next agent.
 | Doc | Problem |
 | --- | --- |
 | [architecture.md section 6](../architecture.md#6-repository-layout--dependency-direction) | **Fixed with ADR-0010.** Was: the layout tree listed `treatment` `v1`-`v2` only and ADRs 0001-0006; `tests/` lacked `core/` and `skills/`; the `core/` module list omitted `treatment.py`, `registry.py`, `validator.py`, `snapshot.py`, `schemas.py`, `locks.py`. |
-| [contracts.md](../reference/contracts.md) | The header still says it is normative "until PR #2 freezes contracts". It also states core and adapters never exchange raw config, but three protocols take `config: Any`. |
+| [contracts.md](../reference/contracts.md) | **Fixed.** Was: the header still said it is normative "until PR #2 freezes contracts". It also stated core and adapters never exchange raw config, but three protocols take `config: Any`. |
 | `llms.txt` | **Fixed with ADR-0010.** Was: "ADR-0001 to ADR-0006". |
-| `.github/PULL_REQUEST_TEMPLATE.md` | "Phase 1 step / scope" no longer fits. |
-| `CODEOWNERS` | Exists both at the root and in `.github/`. |
+| `.github/PULL_REQUEST_TEMPLATE.md` | **Fixed.** Was: "Phase 1 step / scope" no longer fit. |
+| `CODEOWNERS` | **Fixed.** Was: existed both at the root and in `.github/`; GitHub reads only `.github/CODEOWNERS`, so the root file's protected paths were ignored. |
 
 **Missing decisions or sections:**
 1. Who owns which settings (core identity vs adapter config): leak 1 above.

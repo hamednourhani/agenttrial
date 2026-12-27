@@ -1,1 +1,10 @@
+# Default owner for everything
 * @hamednourhani
+
+# Protected contract, schema, governance, and ADR paths
+# (later rules take precedence; listed explicitly so they stay protected if the default changes)
+/src/agenttrial/contracts/ @hamednourhani
+/schemas/ @hamednourhani
+/scripts/check.sh @hamednourhani
+/tests/allowed_deps.txt @hamednourhani
+/docs/adr/ @hamednourhani

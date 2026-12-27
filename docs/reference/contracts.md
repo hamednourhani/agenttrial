@@ -2,8 +2,8 @@
 
 This page describes the contracts between the `agenttrial` core and its adapters: the typed dataclasses they exchange and the `Protocol` interfaces adapters implement. It is written mainly for contributors who edit `src/agenttrial/contracts/`, `AdapterRegistry`, or any adapter boundary. Users choosing adapters will mostly want section 1.
 
-> **Status:** Normative until PR #2 freezes `src/agenttrial/contracts/` as code, then code is the source of truth and this file keeps semantics only.
-> **Source of truth:** This file (pre-PR #2), then `src/agenttrial/contracts/*.py`.
+> **Status:** Descriptive. The contracts are frozen as code and their public surface is snapshotted (`tests/contracts/contract_surface.json`); this file explains their semantics.
+> **Source of truth:** `src/agenttrial/contracts/*.py`. If this file and the code disagree, the code wins and this file is the bug.
 
 **Contents**
 1. Phase 1 adapter table (which adapter fills which seam)
@@ -34,7 +34,7 @@ Phase 2+ ideas (external CLI agents, Agent Bundles/Profiles, entry-point plugin 
 
 ## 2. Typed Request / Result Dataclasses
 
-This section defines the data that crosses each boundary: what core sends to an adapter and what comes back. All `contracts/` types are stdlib-only, frozen dataclasses. Core and adapters exchange **only typed dataclasses**, never raw `dict[str, Any]` config blocks.
+This section defines the data that crosses each boundary: what core sends to an adapter and what comes back. All `contracts/` types are stdlib-only, frozen dataclasses. Requests and results are typed dataclasses. Adapter configuration is the exception: `SmokeCheck`, `Gate`, and `Metrics` receive their `suite.json` config block as `config: Any`. `AdapterRegistry` validates that block against the adapter's registered `config_schema` before the adapter is built, but the value passed through the contract is the validated JSON object, not a typed dataclass.
 
 ### Enums & Telemetry
 

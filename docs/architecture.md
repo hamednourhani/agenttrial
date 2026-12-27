@@ -184,7 +184,6 @@ agenttrial/
 ├── README.md                   # Pitch, offline quickstart, navigation table
 ├── CHANGELOG.md                # Release history
 ├── CONTRIBUTING.md             # Contribution guide and development rules
-├── CODEOWNERS                  # Protected paths (also .github/CODEOWNERS)
 ├── llms.txt                    # Index for web-reading AI agents
 ├── LICENSE                     # MIT
 ├── pyproject.toml              # uv / ruff / import-linter / hatch build / [project.scripts] -> agenttrial
