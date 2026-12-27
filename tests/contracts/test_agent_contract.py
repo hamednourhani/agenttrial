@@ -437,7 +437,7 @@ def test_normalize_base_url_strips_userinfo_query_fragment() -> None:
     from agenttrial.adapters.direct_api import normalize_base_url
 
     norm, label, sha = normalize_base_url(
-        "https://user:pass@openrouter.ai:8443/api/v1/?foo=bar#frag"
+        "https://user:pass@openrouter.ai:8443/api/v1/?foo=bar#frag"  # hygiene-allow: fake userinfo
     )
     assert norm == "https://openrouter.ai:8443/api/v1"
     assert label == "openrouter.ai:8443"

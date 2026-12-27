@@ -34,7 +34,7 @@ Run **`scripts/check.sh`** (must exit `0`; docs-only PRs run doc/hygiene checks)
 - Tests, lint, types: `pytest`, `ruff check`, `pyright`.
 - Architecture: `import-linter` (`core` -> `contracts` only; adapters independent; `report` off workspaces), stdlib-only `contracts/` AST check, vendor/domain denylist, dependency allow-list.
 - Drift guards: `contract_surface.json` & `schema_hashes.json` snapshots, registry completeness, tagged JSON examples validate, doc `agenttrial` bash commands parse cleanly, relative links & `#anchor` slugs resolve.
-- Hygiene: zero long dashes (ASCII `-` only), zero real local paths/secrets, zero generated artifacts tracked.
+- Hygiene: zero long dashes (ASCII `-` only), zero real local paths/secrets, zero generated artifacts tracked, zero personal info (email addresses, credentials in URLs, `file:///` links), and zero terms from the local gitignored `.private-denylist` (or the file named by `AGENTTRIAL_PRIVATE_DENYLIST`). Never write private terms into a tracked file, including tests.
 
 ## Doc Routing Table
 
