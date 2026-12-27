@@ -77,9 +77,9 @@ The shapes below show what each command prints with `--json`. Compact `--json` o
 `run` has no explicit mode flag. It decides what to do from the flags you pass:
 
 - **`--suite` present -> CREATE mode:** fails with exit `5` if `--experiment-id` already exists. Atomically writes `snapshot/` with `provenance.json` last.
-- **`--suite` absent -> RESUME / EXTEND / FORK mode:** requires `--experiment-id` (exit `4` if missing or snapshot incomplete).
+- **`--suite` absent -> RESUME / EXTEND / FORK mode:** requires `--experiment-id` (exit `4` if missing or snapshot incomplete, except when creating a brand-new experiment via cross-experiment `--fork-from <source_exp>/...`, which clones the verified source `snapshot/` automatically).
   - Existing `(arm, run_id)`: loads frozen treatment identity directly from `treatments/<arm>/treatment.json` (**never re-reads live `--context` files**). Supplying **any treatment flag** on resume is **rejected outright with exit `2`** (`E_TREATMENT_FROZEN`: "treatment is frozen; omit these flags"). Optional flags accepted on resume are the operational limits (`--max-iters`, `--max-task-tokens`, `--max-response-tokens`, `--auto-smoke-retries`, `--step-cap`, `--request-timeout`, `--provider-retries`), `--tasks`, and `--api-key-env`.
-  - `--fork-from`: clones source arm's workspace at a passed task commit (preserving git history; source lock must be free) and writes `treatments/<new_arm>/treatment.json`.
+  - `--fork-from [<source_exp>/]<arm>[:<run_id>][@<task_id>]`: clones the source arm's workspace at a passed task commit (same experiment or cross-experiment; preserving git history; source lock must be free; source `suite_sha256` must match), writes `treatments/<new_arm>/treatment.json` (`treatment/v4` with `forked_from.experiment_id`), and stays readable standalone if the source experiment is later removed.
 
 ### Key Flags
 

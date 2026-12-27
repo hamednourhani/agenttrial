@@ -43,7 +43,7 @@ Pricing:
 
 ## 4. Fork: share a prefix or swap a treatment mid-stream
 
-`--fork-from <arm>[:<run_id>][@<task_id>]` starts a new path from another path's passed task, keeping its code and history. Use it only when the user's question is "what if the treatment changes at task N" or when a long shared prefix is expensive. The forked path does not include the inherited cost or the inherited tasks' behaviour as its own. Say this plainly; it is a different question from two paths started from scratch.
+`--fork-from [<source_exp>/]<arm>[:<run_id>][@<task_id>]` starts a new path from another path's passed task (in the same experiment or in a new separate experiment), keeping its code and history. Cross-experiment forking keeps the baseline experiment focused on one question. Use it only when the user's question is "what if the treatment changes at task N" or when a long shared prefix is expensive. The forked path does not include the inherited cost or the inherited tasks' behaviour as its own. Say this plainly; it is a different question from two paths started from scratch.
 
 ## 5. Checklist before leaving step 4
 

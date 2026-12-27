@@ -205,9 +205,11 @@ agenttrial run \
 
 `report` lists every replicate individually with zero cross-run averaging.
 
-### Branch mid-experiment with `--fork-from`
+### Branch mid-experiment or across experiments with `--fork-from`
 
-Forking clones an existing arm's git workspace at a passed task checkpoint (preserving full history) so you can test a treatment swap without re-paying for the prefix of tasks that already passed:
+Forking clones an existing arm's git workspace at a passed task checkpoint (preserving full history) so you can test a treatment swap without re-paying for the prefix of tasks that already passed.
+
+**Same experiment:**
 
 ```bash
 agenttrial run \
@@ -221,7 +223,24 @@ agenttrial run \
   --context agenttrial-suites/codebase-decay-b2b-retail-py/treatments/path_a_guide.md
 ```
 
-The source arm's lock must be free. `REPORT.md` marks the forked arm (`Forked from guided at task_10`) and keeps inherited tasks' costs attributed to the source arm.
+**New separate experiment (keeps the baseline experiment clean):**
+
+```bash
+agenttrial run \
+  --experiment-id b2b-retail-pro-fork \
+  --arm pro-guided \
+  --fork-from b2b-retail-demo/guided:run-01@task_10 \
+  --agent direct_api \
+  --base-url https://api.deepseek.com/v1 \
+  --api-key-env DEEPSEEK_API_KEY \
+  --model deepseek-v4-pro \
+  --context agenttrial-suites/codebase-decay-b2b-retail-py/treatments/path_a_guide.md
+```
+
+- When `--suite` is omitted and the target `--experiment-id` does not exist yet, `agenttrial` verifies and clones the source experiment's `snapshot/` automatically (preserving `suite_sha256`).
+- When forking into an existing experiment, `agenttrial` checks that both experiments share the exact same `suite_sha256`.
+- The source arm's lock must be free and its `.workspaces/<arm>/<run_id>` checkout must exist (on a fresh machine, restore it from the archived git bundle first with `git clone <bundle> <runs_root>/<source_exp>/.workspaces/<arm>/<run_id>`).
+- `REPORT.md` marks the forked arm (`Forked from guided at task_10` or `Forked from b2b-retail-demo/guided at task_10`), keeps inherited tasks' costs attributed to the source arm, and remains fully readable standalone even if the source experiment folder is later moved or deleted.
 
 ### Monitor progress & debug failures
 
