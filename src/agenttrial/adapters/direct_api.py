@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import posixpath
 import random
 import re
 import time
@@ -46,6 +47,15 @@ _ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 _PROMPT_ASSET = _ASSETS_DIR / "direct_api_v1_prompt.md"
 _TOOLS_ASSET = _ASSETS_DIR / "direct_api_tools_v1.json"
 _MAX_ERROR_BYTES = 512
+
+# Per-path tool telemetry (extensions["direct_api"]): bounded so a runaway agent
+# cannot bloat run-log.jsonl. Paths past the cap are counted under OTHER_PATH_KEY.
+FILE_STATS_MAX_PATHS = 1000
+OTHER_PATH_KEY = "<other>"
+OUTSIDE_PATH_KEY = "<outside-workspace>"
+_READ_TOOLS = frozenset({"read_file"})
+_EDIT_TOOLS = frozenset({"write_file", "edit_file", "delete_file"})
+_MISSING_PREFIXES = ("file not found:", "directory not found:")
 
 _CONTEXT_OVERFLOW_MARKERS = (
     "context length",
@@ -195,6 +205,66 @@ def _optional_int_arg(arguments: Mapping[str, Any], key: str, default: int) -> i
         msg = f"argument {key!r} must be an integer, got {type(val).__name__}"
         raise TypeError(msg)
     return val
+
+
+def normalize_tool_path(raw: object) -> str | None:
+    """Return a workspace-relative POSIX path key for telemetry, or ``None`` if absent.
+
+    Absolute paths, ``..`` escapes and NUL bytes collapse to ``OUTSIDE_PATH_KEY`` so
+    no workstation path is ever recorded.
+    """
+    if not isinstance(raw, str) or not raw:
+        return None
+    if "\x00" in raw:
+        return OUTSIDE_PATH_KEY
+    posix = raw.replace("\\", "/")
+    if posix.startswith("/") or re.match(r"^[A-Za-z]:/", posix):
+        return OUTSIDE_PATH_KEY
+    norm = posixpath.normpath(posix)
+    if norm == ".." or norm.startswith("../"):
+        return OUTSIDE_PATH_KEY
+    return norm
+
+
+def _bump(counter: dict[str, int], key: str) -> None:
+    if key not in counter and len(counter) >= FILE_STATS_MAX_PATHS:
+        key = OTHER_PATH_KEY
+    counter[key] = counter.get(key, 0) + 1
+
+
+def record_tool_file_stats(
+    stats: dict[str, dict[str, int]],
+    fn_name: str,
+    arguments: object,
+    tool_result: Mapping[str, Any],
+    workspace_path: Path,
+) -> None:
+    """Update per-path counters for one executed tool call.
+
+    ``files_read`` / ``files_edited`` count successful calls per path,
+    ``failed_tool_calls_by_name`` counts every ``ok: false`` result, and
+    ``missing_paths`` counts paths that did not exist at all when the agent used
+    them (a file given where a directory is expected is a failed call, not missing).
+    """
+    ok = tool_result.get("ok") is True
+    if not ok:
+        _bump(stats["failed_tool_calls_by_name"], fn_name)
+    raw_path = arguments.get("path") if isinstance(arguments, dict) else None
+    path_key = normalize_tool_path(raw_path)
+    if ok and path_key is not None:
+        if fn_name in _READ_TOOLS:
+            _bump(stats["files_read"], path_key)
+        elif fn_name in _EDIT_TOOLS:
+            _bump(stats["files_edited"], path_key)
+    error = tool_result.get("error")
+    if (
+        not ok
+        and path_key is not None
+        and isinstance(error, str)
+        and error.startswith(_MISSING_PREFIXES)
+        and (path_key == OUTSIDE_PATH_KEY or not (workspace_path / path_key).exists())
+    ):
+        _bump(stats["missing_paths"], path_key)
 
 
 def execute_workspace_tool(
@@ -675,6 +745,12 @@ class DirectApiAgent:
         total_tool_calls = 0
         tool_calls_by_name: dict[str, int] = {}
         truncated_responses = 0
+        file_stats: dict[str, dict[str, int]] = {
+            "files_read": {},
+            "files_edited": {},
+            "missing_paths": {},
+            "failed_tool_calls_by_name": {},
+        }
         served_model: str | None = None
 
         owns_client = self._client is None
@@ -787,6 +863,9 @@ class DirectApiAgent:
                         )
                     total_tool_calls += 1
                     tool_calls_by_name[fn_name] = tool_calls_by_name.get(fn_name, 0) + 1
+                    record_tool_file_stats(
+                        file_stats, fn_name, parsed_args, tool_result, request.workspace_path
+                    )
                     self._messages.append(
                         {
                             "role": "tool",
@@ -824,6 +903,7 @@ class DirectApiAgent:
                 "direct_api": {
                     "tool_calls_by_name": tool_calls_by_name,
                     "truncated_responses": truncated_responses,
+                    **file_stats,
                 }
             },
         )
