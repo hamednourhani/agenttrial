@@ -1,7 +1,7 @@
 """Acceptance: a run killed mid-task resumes cleanly and its paid work is still counted.
 
-Documented in docs/architecture.md section 3 (crashed-attempt accounting) and section 5
-(Resume & Attempt State Machine).
+Documented in docs/architecture.md section 5 (Resume & Attempt State Machine, including the
+reporting rule that totals sum every ``iteration_finished`` event).
 """
 
 from __future__ import annotations
