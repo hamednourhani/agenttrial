@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Layer 3 wiring tests in `tests/wiring/` (RFC-0001 section 4), part of `scripts/check.sh`: the real `agenttrial` executable from another working directory (documented exit codes `0`, `2`, `3`, `4`, `5`, `--json` stdout purity, a second process refused by a held run lock) and the full `CLI -> AdapterRegistry -> ExperimentEngine -> DirectApiAgent` path over loopback HTTP against a scripted fake endpoint (both tasks solved, blind delivery on the wire, per-path telemetry, token and cost totals, `--log-http` wire log, no key or local path in outputs, stall exit `6`, provider 5xx exit `7`).
 - Architecture fitness checks in `tests/architecture/` (RFC-0003 section 4): every invariant in `AGENTS.md` and every ADR from 0010 on must name a check that exists; adapter and vendor terms and module size, longest function and complexity in `core/` and `contracts/` may not grow past `tests/architecture/baseline.json`; and doc facts (ADR index and ranges, adapter and skill lists, schema kind count) must match the code and folders. `.github/CODEOWNERS` now also protects `src/agenttrial/core/` and `tests/architecture/`.
 
 ### Fixed

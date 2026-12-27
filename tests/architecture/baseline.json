@@ -126,7 +126,6 @@
   },
   "gatekeeper_only_invariants": [
     "INV-01",
-    "INV-07",
     "INV-09"
   ]
 }
