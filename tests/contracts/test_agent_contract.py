@@ -860,3 +860,149 @@ def test_direct_api_reasoning_effort_payload(tmp_path: Path, effort: str | None)
         assert "reasoning_effort" not in captured_bodies[0]
     else:
         assert captured_bodies[0]["reasoning_effort"] == effort
+
+
+def _tool_call(call_id: str, name: str, args: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": call_id,
+        "type": "function",
+        "function": {"name": name, "arguments": json.dumps(args)},
+    }
+
+
+def test_direct_api_records_per_path_file_stats_including_missing_files(
+    tmp_path: Path,
+) -> None:
+    ws = tmp_path / "ws_files"
+    (ws / "pkg").mkdir(parents=True)
+    (ws / "pkg" / "core.py").write_text("A = 1\n", encoding="utf-8")
+    (ws / "ARCHITECTURE.md").write_text("# map\n", encoding="utf-8")
+
+    calls = [
+        _tool_call("c1", "read_file", {"path": "pkg/core.py"}),
+        _tool_call("c2", "read_file", {"path": "./pkg/core.py"}),
+        _tool_call("c3", "read_file", {"path": "ARCHITECTURE.md"}),
+        # Unhappy paths: stale/missing file and directory, escape, absolute.
+        _tool_call("c4", "read_file", {"path": "pkg/removed_module.py"}),
+        _tool_call("c5", "edit_file", {"path": "pkg/gone.py", "old_text": "a", "new_text": "b"}),
+        _tool_call("c6", "list_files", {"path": "no_such_dir"}),
+        _tool_call("c7", "read_file", {"path": "../outside.py"}),
+        _tool_call("c8", "read_file", {"path": "/etc/hosts"}),
+        # Existing file but failing edit: failed call, not a missing path.
+        _tool_call("c9", "edit_file", {"path": "pkg/core.py", "old_text": "ZZZ", "new_text": "Y"}),
+        _tool_call(
+            "c10", "edit_file", {"path": "pkg/core.py", "old_text": "A = 1", "new_text": "A = 2"}
+        ),
+        _tool_call("c11", "write_file", {"path": "pkg/new.py", "content": "B = 1\n"}),
+        # search_files pointed at an existing file: failed call, not a missing path.
+        _tool_call("c12", "search_files", {"pattern": "A", "path": "pkg/core.py"}),
+    ]
+    responses = [_ok_json(None, tool_calls=calls), _ok_json("done")]
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda _r: httpx.Response(200, json=responses.pop(0)))
+    )
+    agent = DirectApiAgent(
+        _make_treatment(),
+        "key",
+        base_url="https://api.example.com/v1",
+        http_client=client,
+        sleep_fn=lambda _: None,
+    )
+    res = agent.run_turn(_make_request(ws))
+    client.close()
+
+    ext = res.telemetry.extensions["direct_api"]
+    assert res.stop_reason == "completed"
+    assert res.telemetry.tool_calls == 12
+    assert ext["files_read"] == {"pkg/core.py": 2, "ARCHITECTURE.md": 1}
+    assert ext["files_edited"] == {"pkg/core.py": 1, "pkg/new.py": 1}
+    assert ext["missing_paths"] == {
+        "pkg/removed_module.py": 1,
+        "pkg/gone.py": 1,
+        "no_such_dir": 1,
+    }
+    assert ext["failed_tool_calls_by_name"] == {
+        "read_file": 3,
+        "edit_file": 2,
+        "list_files": 1,
+        "search_files": 1,
+    }
+    # No workstation path ever reaches telemetry.
+    assert str(tmp_path) not in json.dumps(ext)
+    assert "/etc/hosts" not in json.dumps(ext)
+
+
+def test_normalize_tool_path_and_counter_cap(tmp_path: Path) -> None:
+    from agenttrial.adapters.direct_api import (
+        FILE_STATS_MAX_PATHS,
+        OTHER_PATH_KEY,
+        OUTSIDE_PATH_KEY,
+        normalize_tool_path,
+        record_tool_file_stats,
+    )
+
+    assert normalize_tool_path("./a/../b/c.py") == "b/c.py"
+    assert normalize_tool_path("a\\b.py") == "a/b.py"
+    assert normalize_tool_path("/abs/x.py") == OUTSIDE_PATH_KEY
+    assert normalize_tool_path("C:/x.py") == OUTSIDE_PATH_KEY
+    assert normalize_tool_path("../x.py") == OUTSIDE_PATH_KEY
+    assert normalize_tool_path("a\x00b") == OUTSIDE_PATH_KEY
+    assert normalize_tool_path("") is None
+    assert normalize_tool_path(None) is None
+
+    stats: dict[str, dict[str, int]] = {
+        "files_read": {},
+        "files_edited": {},
+        "missing_paths": {},
+        "failed_tool_calls_by_name": {},
+    }
+    for i in range(FILE_STATS_MAX_PATHS + 5):
+        record_tool_file_stats(
+            stats, "read_file", {"path": f"f{i}.py"}, {"ok": True}, tmp_path
+        )
+    assert len(stats["files_read"]) == FILE_STATS_MAX_PATHS + 1
+    assert stats["files_read"][OTHER_PATH_KEY] == 5
+    # Non-dict arguments only count as a failed call.
+    record_tool_file_stats(stats, "read_file", None, {"ok": False, "error": "bad"}, tmp_path)
+    assert stats["failed_tool_calls_by_name"] == {"read_file": 1}
+
+
+def test_merge_telemetry_sums_file_stat_maps() -> None:
+    def _tel(ext: dict[str, Any]) -> ExecutionTelemetry:
+        return ExecutionTelemetry(
+            input_tokens=1,
+            cached_tokens=0,
+            output_tokens=1,
+            reasoning_tokens=None,
+            served_model="m",
+            cost_usd=None,
+            tool_calls=1,
+            wall_time_ms=1,
+            provider_retries=0,
+            backoff_ms=0,
+            extensions={"direct_api": ext},
+        )
+
+    base = _tel(
+        {
+            "files_read": {"a.py": 2},
+            "missing_paths": {"old.py": 1},
+            "truncated_responses": 0,
+            "label": "first",
+        }
+    )
+    extra = _tel(
+        {
+            "files_read": {"a.py": 1, "b.py": 1},
+            "missing_paths": {"old.py": 2},
+            "files_edited": {"b.py": 1},
+            "truncated_responses": 1,
+            "label": "second",
+        }
+    )
+    merged = _merge_telemetry(base, extra).extensions["direct_api"]
+    assert merged["files_read"] == {"a.py": 3, "b.py": 1}
+    assert merged["missing_paths"] == {"old.py": 3}
+    assert merged["files_edited"] == {"b.py": 1}
+    assert merged["truncated_responses"] == 1
+    assert merged["label"] == "first"

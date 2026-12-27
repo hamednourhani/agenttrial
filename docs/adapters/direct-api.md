@@ -71,5 +71,11 @@ What is measured per turn, and how tokens and cost are reported:
 - Normalizes token counts so `input_tokens` **always includes `cached_tokens`** (`cached_tokens <= input_tokens`).
 - Captures `reasoning_tokens` (when reported) and `served_model`.
 - Populates `extensions["direct_api"]["tool_calls_by_name"]` and `extensions["direct_api"]["truncated_responses"]` (count of responses ending with `finish_reason="length"`).
+- Populates per-path tool counters in `extensions["direct_api"]` (always on, no flag):
+  - `files_read`: `{path: count}` of successful `read_file` calls.
+  - `files_edited`: `{path: count}` of successful `write_file`, `edit_file`, and `delete_file` calls.
+  - `missing_paths`: `{path: count}` of paths that did not exist when a tool used them (`file not found` / `directory not found`, and the path does not exist at all), for example a stale file named by a guide or map. A file passed where a directory is expected (such as `search_files` on `pkg/core.py`) counts only as a failed call.
+  - `failed_tool_calls_by_name`: `{tool: count}` of every call that returned `ok: false`.
+  - Paths are workspace-relative POSIX keys (`./a/../b.py` becomes `b.py`). Absolute or escaping paths are recorded as `<outside-workspace>`, never verbatim. Each map holds at most `1000` paths; the rest are counted under `<other>`.
 - `pricing.json` is keyed by **`(host, model)`** (overridable via `--price-*`) and copied into `treatment.json`. Unknown `(host, model)` pairs produce `cost_usd = None` (reported as `n/a`, never `$0`).
 - Respects `remaining_tokens`: returns `stop_reason = "token_cap"` before starting another API call once budget is exhausted.

@@ -13,7 +13,7 @@ import re
 import shutil
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -232,6 +232,35 @@ def _parse_fork_spec(spec: str) -> tuple[str | None, str, str, str | None]:
     )
 
 
+def _is_count(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _merge_extension_counters(
+    base: Mapping[str, Any], extra: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Merge one adapter's extension dict: sum integer counts and ``{key: count}`` maps.
+
+    Any other value present in both keeps the base value (first turn wins), matching
+    the previous behavior; keys only present in ``extra`` are added.
+    """
+    merged = dict(base)
+    for key, extra_val in extra.items():
+        if key not in merged:
+            merged[key] = extra_val
+            continue
+        base_val = merged[key]
+        if _is_count(base_val) and _is_count(extra_val):
+            merged[key] = base_val + extra_val
+        elif isinstance(base_val, dict) and isinstance(extra_val, dict):
+            if all(_is_count(c) for c in (*base_val.values(), *extra_val.values())):
+                counts = dict(base_val)
+                for name, count in extra_val.items():
+                    counts[name] = counts.get(name, 0) + count
+                merged[key] = counts
+    return merged
+
+
 def _merge_telemetry(base: ExecutionTelemetry, extra: ExecutionTelemetry) -> ExecutionTelemetry:
     reasoning: int | None
     if base.reasoning_tokens is None or extra.reasoning_tokens is None:
@@ -246,24 +275,7 @@ def _merge_telemetry(base: ExecutionTelemetry, extra: ExecutionTelemetry) -> Exe
     extensions = dict(base.extensions)
     for k, v in extra.extensions.items():
         if k in extensions and isinstance(extensions[k], dict) and isinstance(v, dict):
-            merged_sub = dict(extensions[k])
-            if isinstance(extensions[k].get("tool_calls_by_name"), dict) and isinstance(
-                v.get("tool_calls_by_name"), dict
-            ):
-                merged_counts = dict(extensions[k]["tool_calls_by_name"])
-                for tool_name, count in v["tool_calls_by_name"].items():
-                    merged_counts[tool_name] = merged_counts.get(tool_name, 0) + int(count)
-                merged_sub["tool_calls_by_name"] = merged_counts
-            base_trunc = extensions[k].get("truncated_responses")
-            extra_trunc = v.get("truncated_responses")
-            if (
-                isinstance(base_trunc, int)
-                and not isinstance(base_trunc, bool)
-                and isinstance(extra_trunc, int)
-                and not isinstance(extra_trunc, bool)
-            ):
-                merged_sub["truncated_responses"] = base_trunc + extra_trunc
-            extensions[k] = merged_sub
+            extensions[k] = _merge_extension_counters(extensions[k], v)
         else:
             extensions[k] = v
     return ExecutionTelemetry(
