@@ -1,30 +1,19 @@
-"""Contract tests for BaselineGitMetrics, PythonAstMetrics, and a stub collector."""
+"""Contract tests for BaselineGitMetrics, PythonAstMetrics, and the fake kit collector."""
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
 import pytest
 
 from agenttrial.adapters import BaselineGitMetrics, LocalGitWorkspace, PythonAstMetrics
 from agenttrial.contracts import Metrics, MetricsResult
-
-
-class _StubMetrics:
-    def collect(self, workspace_path: Path, base_commit: str | None, config: Any) -> MetricsResult:
-        _ = (base_commit, config)
-        return MetricsResult(
-            collector="stub",
-            available=workspace_path.is_dir(),
-            values={"ok": 1} if workspace_path.is_dir() else {},
-            error=None if workspace_path.is_dir() else "missing dir",
-        )
+from fakekit import FakeMetrics
 
 
 @pytest.mark.parametrize(
     "collector",
-    [BaselineGitMetrics(), PythonAstMetrics(), _StubMetrics()],
+    [BaselineGitMetrics(), PythonAstMetrics(), FakeMetrics()],
 )
 def test_metrics_contract_never_raises_on_missing_dir(collector: Metrics, tmp_path: Path) -> None:
     missing = tmp_path / "does_not_exist"

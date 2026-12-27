@@ -1,30 +1,18 @@
-"""SmokeCheck contract tests for PythonCallableSmokeCheck and a stub adapter."""
+"""SmokeCheck contract tests for PythonCallableSmokeCheck and the fake kit smoke check."""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any
 
 import pytest
 
 from agenttrial.adapters import PythonCallableSmokeCheck
-from agenttrial.contracts import SmokeCheck, SmokeResult
+from agenttrial.contracts import SmokeCheck
 from agenttrial.core import PathScrubber
+from fakekit import FakeSmoke
 
 _GENERIC_LOCAL_PATH_RE = re.compile(r"/(?:home|Users)/[A-Za-z0-9._-]+")
-
-
-class _StubSmoke:
-    def check(self, workspace_path: Path, config: Any) -> SmokeResult:
-        _ = config
-        ok = (workspace_path / "app" / "__init__.py").is_file()
-        return SmokeResult(
-            passed=ok,
-            kind="ok" if ok else "boot_runtime",
-            summary="" if ok else "missing app",
-            wall_time_ms=1,
-        )
 
 
 def _write_pkg(ws: Path, body: str) -> None:
@@ -33,7 +21,7 @@ def _write_pkg(ws: Path, body: str) -> None:
     (pkg / "__init__.py").write_text(body, encoding="utf-8")
 
 
-@pytest.mark.parametrize("smoke", [PythonCallableSmokeCheck(), _StubSmoke()])
+@pytest.mark.parametrize("smoke", [PythonCallableSmokeCheck(), FakeSmoke()])
 def test_smoke_contract_passing_workspace(smoke: SmokeCheck, tmp_path: Path) -> None:
     _write_pkg(
         tmp_path,

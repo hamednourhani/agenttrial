@@ -10,6 +10,7 @@ import pytest
 
 from agenttrial.adapters import PythonSubprocessGate, load_stub_script
 from agenttrial.core import PathScrubber
+from fakekit import FakeGate
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 EXAMPLE_DIR = REPO_ROOT / "examples" / "minimal-v1"
@@ -335,3 +336,16 @@ def test_gate_hook_writes_no_bytecode_inside_snapshot(tmp_path: Path) -> None:
     assert not list(snap.rglob("*.pyc"))
     assert not list(ws.rglob("__pycache__"))
     assert not list(ws.rglob("*.pyc"))
+
+
+@pytest.mark.parametrize("solved", [True, False])
+def test_fake_kit_gate_results_are_internally_consistent(solved: bool, tmp_path: Path) -> None:
+    ws = tmp_path / "ws"
+    (ws / "app").mkdir(parents=True)
+    (ws / "app" / "__init__.py").write_text("legacy_ping" if solved else "", encoding="utf-8")
+    res = FakeGate().evaluate(tmp_path, ws, "task_01", {})
+    assert res.passed is solved
+    assert res.passed == (not res.failures)
+    assert res.active_passed == len(res.passed_ids)
+    assert res.active_total - res.active_passed == len(res.failed_ids)
+    assert set(res.passed_ids).isdisjoint(res.failed_ids)

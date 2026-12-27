@@ -1,8 +1,7 @@
-"""Parametrized Workspace contract tests for LocalGitWorkspace and a stub workspace."""
+"""Parametrized Workspace contract tests for LocalGitWorkspace and the fake kit workspace."""
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -10,87 +9,11 @@ from pathlib import Path
 import pytest
 
 from agenttrial.adapters import LocalGitWorkspace
-from agenttrial.contracts import DiffStats, Workspace
+from agenttrial.contracts import Workspace
+from fakekit import FakeWorkspace
 
 
-class _InMemoryWorkspace:
-    def __init__(self) -> None:
-        self._seq = 0
-        self._history: dict[Path, list[tuple[str, dict[str, bytes]]]] = {}
-        self._head: dict[Path, str] = {}
-
-    def _snap(self, path: Path) -> dict[str, bytes]:
-        return {
-            p.relative_to(path).as_posix(): p.read_bytes()
-            for p in sorted(path.rglob("*"))
-            if p.is_file()
-        }
-
-    def _next_sha(self) -> str:
-        self._seq += 1
-        return f"{self._seq:040x}"
-
-    def prepare(self, path: Path, base_commit: str | None = None) -> None:
-        path.mkdir(parents=True, exist_ok=True)
-        sha = base_commit or self._next_sha()
-        self._history[path] = [(sha, self._snap(path))]
-        self._head[path] = sha
-
-    def init_from_commit(self, source_path: Path, commit: str, dest_path: Path) -> None:
-        if dest_path.exists():
-            shutil.rmtree(dest_path)
-        dest_path.mkdir(parents=True, exist_ok=True)
-        hist = self._history[source_path]
-        snap = next(s for sha, s in hist if sha == commit)
-        for rel, data in snap.items():
-            target = dest_path / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(data)
-        self._history[dest_path] = list(hist)
-        self._head[dest_path] = commit
-
-    def current_commit(self, path: Path) -> str:
-        return self._head[path]
-
-    def commit_task(self, path: Path, task_id: str) -> str:
-        _ = task_id
-        sha = self._next_sha()
-        self._history[path].append((sha, self._snap(path)))
-        self._head[path] = sha
-        return sha
-
-    def reset_to_commit(self, path: Path, commit: str) -> None:
-        for item in list(path.iterdir()):
-            if item.is_dir():
-                shutil.rmtree(item)
-            else:
-                item.unlink()
-        snap = next(s for sha, s in self._history[path] if sha == commit)
-        for rel, data in snap.items():
-            target = path / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(data)
-        self._head[path] = commit
-
-    def diff_stats(self, path: Path, base_commit: str) -> DiffStats:
-        base = next(s for sha, s in self._history[path] if sha == base_commit)
-        cur = self._snap(path)
-        changed = sum(1 for k in set(base) | set(cur) if base.get(k) != cur.get(k))
-        return DiffStats(files_changed=changed, lines_added=changed, lines_deleted=0)
-
-    def export_clean(self, path: Path, dest_path: Path) -> None:
-        if dest_path.exists():
-            shutil.rmtree(dest_path)
-        dest_path.mkdir(parents=True, exist_ok=True)
-        for rel, data in self._snap(path).items():
-            if rel.startswith("__pycache__/") or rel.endswith(".pyc"):
-                continue
-            target = dest_path / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(data)
-
-
-@pytest.mark.parametrize("factory", [LocalGitWorkspace, _InMemoryWorkspace])
+@pytest.mark.parametrize("factory", [LocalGitWorkspace, FakeWorkspace])
 def test_workspace_contract_lifecycle(factory: Callable[[], Workspace], tmp_path: Path) -> None:
     ws = factory()
     repo = tmp_path / "ws"

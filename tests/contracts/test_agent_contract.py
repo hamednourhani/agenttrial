@@ -27,6 +27,7 @@ from agenttrial.contracts import (
     TreatmentSpec,
 )
 from agenttrial.core.engine import _merge_telemetry
+from fakekit import ScriptedAgent
 
 _PINNED_PROMPT_SHA256 = "a95c3eb2016c0791da8be75dd4fdf1d67be2d307f7cd41571ece57a22e84b723"
 _PINNED_TOOLS_SHA256 = "8e8a1d9fa331cf3dc6b4a3611072a0888cd769c7151086a55f44fb204266e31a"
@@ -400,7 +401,7 @@ def test_direct_api_retries_context_overflow_step_cap_and_token_cap(tmp_path: Pa
     c_cap.close()
 
 
-@pytest.mark.parametrize("kind", ["direct_api", "stub"])
+@pytest.mark.parametrize("kind", ["direct_api", "stub", "scripted"])
 def test_shared_agent_contract_invariants(kind: str, tmp_path: Path) -> None:
     ws = tmp_path / "ws"
     ws.mkdir()
@@ -415,6 +416,9 @@ def test_shared_agent_contract_invariants(kind: str, tmp_path: Path) -> None:
             http_client=client,
             sleep_fn=lambda _: None,
         )
+    elif kind == "scripted":
+        client = None
+        agent = ScriptedAgent()
     else:
         script = tmp_path / "stub.json"
         script.write_text(
