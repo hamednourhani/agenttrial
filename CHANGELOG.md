@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-27
+
 ### Changed
 
 - Hygiene test now also rejects email addresses (except `example.*` / `noreply`), credentials in URLs, `file:///` links, Windows user paths, and more token formats in every repo text file, plus terms from an optional local, gitignored `.private-denylist` (or `AGENTTRIAL_PRIVATE_DENYLIST`).
