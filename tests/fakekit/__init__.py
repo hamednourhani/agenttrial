@@ -4,7 +4,7 @@ Stdlib, ``agenttrial.contracts`` and ``agenttrial.core`` only: never ``agenttria
 """
 
 from fakekit.agent import ScriptedAgent, completed, telemetry
-from fakekit.checks import FakeGate, FakeMetrics, FakeSmoke
+from fakekit.checks import FakeGate, FakeMetrics, FakeSmoke, failure, gate_result
 from fakekit.harness import EngineRun, default_treatment, read_events, run_engine
 from fakekit.minimal_v1 import EXAMPLE_DIR, copy_suite, solution_files
 from fakekit.registry import AGENT_NAME, make_registry
@@ -22,6 +22,8 @@ __all__ = [
     "completed",
     "copy_suite",
     "default_treatment",
+    "failure",
+    "gate_result",
     "make_registry",
     "read_events",
     "run_engine",

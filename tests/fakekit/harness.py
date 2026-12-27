@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -15,10 +16,21 @@ from agenttrial.core import (
     PathScrubber,
     RunConfig,
     RunSummary,
+    SchemaRegistry,
     TreatmentInput,
 )
 from fakekit.minimal_v1 import copy_suite
 from fakekit.registry import AGENT_NAME, make_registry
+
+
+@lru_cache(maxsize=1)
+def _shared_schemas() -> SchemaRegistry:
+    """Load and validate the bundled schemas once per process (read-only afterwards).
+
+    Building a registry validates every released schema and dominates the cost of an engine
+    run; sharing one keeps a run well under a tenth of a second.
+    """
+    return SchemaRegistry()
 
 
 @dataclass(frozen=True)
@@ -38,7 +50,7 @@ class EngineRun:
 
 def read_events(runs_root: Path, experiment_id: str) -> list[Any]:
     log_path = runs_root / experiment_id / "run-log.jsonl"
-    return EventLogger(log_path, PathScrubber()).read_events()
+    return EventLogger(log_path, PathScrubber(), _shared_schemas()).read_events()
 
 
 def default_treatment(**overrides: Any) -> TreatmentInput:
@@ -73,7 +85,8 @@ def run_engine(
     else:
         suite = copy_suite(tmp_path / f"suite-{experiment_id}")
     runs_root = tmp_path / "runs"
-    engine = ExperimentEngine(registry if registry is not None else make_registry(agent))
+    adapters = registry if registry is not None else make_registry(agent)
+    engine = ExperimentEngine(adapters, _shared_schemas())
     summary = engine.run(
         RunConfig(
             runs_root=runs_root,
