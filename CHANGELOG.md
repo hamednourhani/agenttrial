@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-27
+
+### Fixed
+- Wired `--log-http` end-to-end (`cli.py` -> `RunConfig` -> `configure_logging` -> `DirectApiAgent`) to write redacted, `PathScrubber`-scrubbed JSONL wire logs (one JSON object per HTTP call, no `Authorization` headers or API keys) to `.logs/<arm>/<run_id>.http.jsonl` while keeping `.logs/<arm>/<run_id>.log` and `stderr` clean (#31).
+- Fixed 30s heartbeat log context propagation and moved heartbeat lines to `DEBUG` level (#30).
+
+### Changed
+- Cleaned up README Learn More documentation links (#29).
+
 ## [0.3.0] - 2026-12-25
 
 ### Added
