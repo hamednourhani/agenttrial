@@ -63,7 +63,7 @@ _DEFAULT_SCHEMAS_DIR = (
 )
 
 
-CURRENT_TREATMENT_SCHEMA_VERSION = "2"
+CURRENT_TREATMENT_SCHEMA_VERSION = "3"
 CURRENT_RUN_LOG_SCHEMA_VERSION = "2"
 
 
@@ -240,6 +240,7 @@ def _parse_treatment(data: dict[str, Any]) -> TreatmentSpec:
         forked_from=forked_from,
         base_url=data.get("base_url"),
         description=data.get("description"),
+        reasoning_effort=data.get("reasoning_effort"),
     )
 
 
@@ -393,6 +394,13 @@ def _upcast_treatment_v1_to_v2(data: dict[str, Any]) -> dict[str, Any]:
     return upgraded
 
 
+def _upcast_treatment_v2_to_v3(data: dict[str, Any]) -> dict[str, Any]:
+    upgraded = copy.deepcopy(data)
+    upgraded["schema_version"] = "3"
+    upgraded.setdefault("reasoning_effort", None)
+    return upgraded
+
+
 def _upcast_run_log_v1_to_v2(data: dict[str, Any]) -> dict[str, Any]:
     upgraded = copy.deepcopy(data)
     upgraded["schema_version"] = "2"
@@ -406,6 +414,7 @@ def _upcast_run_log_v1_to_v2(data: dict[str, Any]) -> dict[str, Any]:
 
 DEFAULT_UPCASTERS: tuple[tuple[str, str, str, UpcasterFn], ...] = (
     ("treatment", "1", "2", _upcast_treatment_v1_to_v2),
+    ("treatment", "2", "3", _upcast_treatment_v2_to_v3),
     ("run-log", "1", "2", _upcast_run_log_v1_to_v2),
 )
 

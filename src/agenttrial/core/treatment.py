@@ -181,7 +181,7 @@ def snapshot_context_inputs(
 
 
 def treatment_to_dict(spec: TreatmentSpec) -> dict[str, Any]:
-    """Serialize a ``TreatmentSpec`` dataclass to a ``treatment/v2`` JSON object."""
+    """Serialize a ``TreatmentSpec`` dataclass to a ``treatment/v3`` JSON object."""
     return {
         "schema_version": CURRENT_TREATMENT_SCHEMA_VERSION,
         "experiment_id": spec.experiment_id,
@@ -195,6 +195,7 @@ def treatment_to_dict(spec: TreatmentSpec) -> dict[str, Any]:
         "api_key_env": spec.api_key_env,
         "model": spec.model,
         "temperature": spec.temperature,
+        "reasoning_effort": spec.reasoning_effort,
         "max_response_tokens": spec.max_response_tokens,
         "session_mode": spec.session_mode,
         "prompt_template_version": spec.prompt_template_version,

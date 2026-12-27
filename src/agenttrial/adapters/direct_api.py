@@ -700,6 +700,8 @@ class DirectApiAgent:
                 }
                 if self._treatment.temperature is not None:
                     body["temperature"] = self._treatment.temperature
+                if self._treatment.reasoning_effort is not None:
+                    body["reasoning_effort"] = self._treatment.reasoning_effort
 
                 payload, retries, backoff_ms, err, status = self._post_with_retries(
                     client,

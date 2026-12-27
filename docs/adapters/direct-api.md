@@ -24,6 +24,7 @@ Settings that make a run repeatable, and the checks that stop them drifting sile
 
 - Treatment identity is stored in `treatments/<arm>/treatment.json` (canonical list: [../reference/schemas.md §6](../reference/schemas.md#6-treatmentv1-treatmentsarmtreatmentjson)).
 - **`temperature`**: default `0.0`; `null` omits the parameter from the request payload (for reasoning models that reject it).
+- **`reasoning_effort`**: optional non-empty string (`--reasoning-effort`); sent in the Chat Completions payload only when configured and omitted when `null` (leaving provider defaults unchanged).
 - **Committed prompt & tool schema assets:** The `direct_api/v1` preamble and tool JSON schemas live as versioned asset files under `src/agenttrial/adapters/assets/`. Their SHA-256 digests (`prompt_sha256`, `tool_schema_sha256`) are recorded in `treatment.json` and pinned by a CI test so silent edits without a version bump fail CI.
 - **`step_cap`** (default `150` model responses plus their tool calls per turn) lives on `task_started.limits`.
 

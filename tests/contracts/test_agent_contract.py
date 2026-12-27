@@ -36,6 +36,7 @@ def _make_treatment(
     *,
     model: str | None = "example-model",
     temperature: float | None = 0.0,
+    reasoning_effort: str | None = None,
     pricing: PricingSnapshot | None = None,
 ) -> TreatmentSpec:
     return TreatmentSpec(
@@ -61,6 +62,7 @@ def _make_treatment(
         pricing=pricing,
         metrics_collectors=("baseline_git",),
         forked_from=None,
+        reasoning_effort=reasoning_effort,
     )
 
 
@@ -829,3 +831,32 @@ def test_direct_api_log_http_emits_structured_exchanges_and_retries(tmp_path: Pa
         http_logger.removeHandler(handler)
         http_logger.setLevel(old_level)
         http_logger.propagate = old_propagate
+
+
+@pytest.mark.parametrize("effort", [None, "low"])
+def test_direct_api_reasoning_effort_payload(tmp_path: Path, effort: str | None) -> None:
+    captured_bodies: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_bodies.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(200, json=_ok_json())
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    agent = DirectApiAgent(
+        _make_treatment(reasoning_effort=effort),
+        "secret-key",
+        base_url="https://api.example.com/v1",
+        http_client=client,
+        sleep_fn=lambda _: None,
+    )
+    try:
+        res = agent.run_turn(_make_request(tmp_path))
+    finally:
+        client.close()
+
+    assert res.stop_reason == "completed"
+    assert len(captured_bodies) == 1
+    if effort is None:
+        assert "reasoning_effort" not in captured_bodies[0]
+    else:
+        assert captured_bodies[0]["reasoning_effort"] == effort

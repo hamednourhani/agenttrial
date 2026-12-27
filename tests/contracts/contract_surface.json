@@ -715,6 +715,11 @@
         "name": "description",
         "type": "str | None",
         "has_default": true
+      },
+      {
+        "name": "reasoning_effort",
+        "type": "str | None",
+        "has_default": true
       }
     ]
   },

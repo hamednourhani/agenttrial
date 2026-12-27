@@ -65,7 +65,7 @@ def test_offline_quickstart_end_to_end_and_byte_identical_report(
         "run-log": ["1", "2"],
         "scenario": ["1"],
         "suite": ["1"],
-        "treatment": ["1", "2"],
+        "treatment": ["1", "2", "3"],
     }
 
     assert main(["schemas", "show", "suite"]) == 0
@@ -1562,7 +1562,8 @@ def test_arm_description_scrubbing_freeze_and_reporting(
             encoding="utf-8"
         )
     )
-    assert treatment_raw["schema_version"] == "2"
+    assert treatment_raw["schema_version"] == "3"
+    assert treatment_raw["reasoning_effort"] is None
     assert str(tmp_path) not in treatment_raw["description"]
     assert "Guided | checklist" in treatment_raw["description"]
 
@@ -1638,6 +1639,7 @@ def test_mixed_v1_and_v2_experiment_backward_and_forward_compatibility(
     t1_raw = json.loads(t1_path.read_text(encoding="utf-8"))
     t1_raw["schema_version"] = "1"
     t1_raw.pop("description", None)
+    t1_raw.pop("reasoning_effort", None)
     t1_path.write_text(json.dumps(t1_raw, indent=2) + "\n", encoding="utf-8")
 
     log_path = exp_dir / "run-log.jsonl"
@@ -1707,7 +1709,7 @@ def test_mixed_v1_and_v2_experiment_backward_and_forward_compatibility(
     )
     assert json.loads(t1_path.read_text(encoding="utf-8"))["schema_version"] == "1"
     t2_path = exp_dir / "treatments" / "arm-v2" / "treatment.json"
-    assert json.loads(t2_path.read_text(encoding="utf-8"))["schema_version"] == "2"
+    assert json.loads(t2_path.read_text(encoding="utf-8"))["schema_version"] == "3"
 
     # Status and report work seamlessly on mixed v1+v2 experiment.
     assert main(["status", exp_id, "--runs-root", str(runs_root), "--json"]) == 0
@@ -1724,12 +1726,12 @@ def test_mixed_v1_and_v2_experiment_backward_and_forward_compatibility(
     md = (exp_dir / "REPORT.md").read_text(encoding="utf-8")
     assert "New v2 sibling arm" in md
 
-    # 4. Forward-compatibility check: inject a future v3 sibling treatment and confirm fail-fast.
+    # 4. Forward-compatibility check: inject a future v4 sibling treatment and confirm fail-fast.
     future_dir = exp_dir / "treatments" / "arm-future"
     future_dir.mkdir(parents=True)
     future_t = json.loads(t2_path.read_text(encoding="utf-8"))
     future_t["arm"] = "arm-future"
-    future_t["schema_version"] = "3"
+    future_t["schema_version"] = "4"
     (future_dir / "treatment.json").write_text(json.dumps(future_t), encoding="utf-8")
 
     log_before = log_path.read_text(encoding="utf-8")
@@ -1758,7 +1760,7 @@ def test_mixed_v1_and_v2_experiment_backward_and_forward_compatibility(
         assert "Upgrade agenttrial" in err_payload["error"]["hint"]
     assert log_path.read_text(encoding="utf-8") == log_before
 
-    # Remove v3 treatment and append a future v3 line to run-log.jsonl -> fails without mutating.
+    # Remove v4 treatment and append a future v3 line to run-log.jsonl -> fails without mutating.
     (future_dir / "treatment.json").unlink()
     future_dir.rmdir()
     v3_event = dict(raw_events[-1])
@@ -1791,3 +1793,102 @@ def test_mixed_v1_and_v2_experiment_backward_and_forward_compatibility(
     assert "upgrade agenttrial" in err_payload["error"]["message"].lower()
     assert "Upgrade agenttrial" in err_payload["error"]["hint"]
     assert log_path.read_text(encoding="utf-8") == log_with_v3
+
+
+def test_reasoning_effort_cli_persists_freezes_and_reports(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """--reasoning-effort persists in treatment/v3, surfaces in reports, and is frozen on resume."""
+    runs_root = tmp_path / "runs"
+    exp_id = "effort-demo"
+
+    # Empty or whitespace-only values are rejected with exit 2.
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--suite",
+                str(EXAMPLE_DIR),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "low-arm",
+                "--reasoning-effort",
+                "   ",
+                "--agent",
+                "stub",
+                "--stub-script",
+                str(STUB_SCRIPT),
+                "--tasks",
+                "task_01",
+                "--json",
+            ]
+        )
+        == 2
+    )
+    capsys.readouterr()
+
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--suite",
+                str(EXAMPLE_DIR),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "low-arm",
+                "--reasoning-effort",
+                "low",
+                "--agent",
+                "stub",
+                "--stub-script",
+                str(STUB_SCRIPT),
+                "--tasks",
+                "task_01",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    treatment_raw = json.loads(
+        (runs_root / exp_id / "treatments" / "low-arm" / "treatment.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert treatment_raw["schema_version"] == "3"
+    assert treatment_raw["reasoning_effort"] == "low"
+
+    # Passing --reasoning-effort on resume is rejected as E_TREATMENT_FROZEN.
+    assert (
+        main(
+            [
+                "run",
+                "--runs-root",
+                str(runs_root),
+                "--experiment-id",
+                exp_id,
+                "--arm",
+                "low-arm",
+                "--reasoning-effort",
+                "high",
+                "--json",
+            ]
+        )
+        == 2
+    )
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == "E_TREATMENT_FROZEN"
+
+    # Report JSON and Markdown surface reasoning_effort.
+    assert main(["report", exp_id, "--runs-root", str(runs_root), "--json"]) == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["arms"][0]["reasoning_effort"] == "low"
+    md = (runs_root / exp_id / "REPORT.md").read_text(encoding="utf-8")
+    assert "reasoning_effort=low" in md

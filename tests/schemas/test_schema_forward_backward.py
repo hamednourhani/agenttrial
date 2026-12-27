@@ -146,15 +146,16 @@ def _sample_v1_run_log_events() -> list[dict[str, Any]]:
     ]
 
 
-def test_treatment_v1_upcasts_cleanly_to_v2() -> None:
+def test_treatment_v1_upcasts_cleanly_to_v3() -> None:
     registry = SchemaRegistry()
     spec = registry.load("treatment", _sample_v1_treatment())
     assert isinstance(spec, TreatmentSpec)
     assert spec.arm == "legacy-v1"
     assert spec.description is None
+    assert spec.reasoning_effort is None
 
 
-def test_treatment_v2_preserves_description_and_rejects_extra_keys() -> None:
+def test_treatment_v2_preserves_description_and_upcasts_to_v3() -> None:
     registry = SchemaRegistry()
     v2_payload = copy.deepcopy(_sample_v1_treatment())
     v2_payload["schema_version"] = "2"
@@ -162,10 +163,33 @@ def test_treatment_v2_preserves_description_and_rejects_extra_keys() -> None:
     spec = registry.load("treatment", v2_payload)
     assert isinstance(spec, TreatmentSpec)
     assert spec.description == "Guided arm with cleaned checklist"
+    assert spec.reasoning_effort is None
 
     bad = copy.deepcopy(v2_payload)
     bad["unknown_field"] = True
     with pytest.raises(Exception, match="additionalProperties|Additional properties"):
+        registry.load("treatment", bad)
+
+
+@pytest.mark.parametrize("effort", ["low", None])
+def test_treatment_v3_validates_reasoning_effort(effort: str | None) -> None:
+    registry = SchemaRegistry()
+    v3_payload = copy.deepcopy(_sample_v1_treatment())
+    v3_payload["schema_version"] = "3"
+    v3_payload["description"] = "Reasoning effort arm"
+    v3_payload["reasoning_effort"] = effort
+    spec = registry.load("treatment", v3_payload)
+    assert isinstance(spec, TreatmentSpec)
+    assert spec.reasoning_effort == effort
+
+
+def test_treatment_v3_rejects_empty_reasoning_effort() -> None:
+    registry = SchemaRegistry()
+    bad = copy.deepcopy(_sample_v1_treatment())
+    bad["schema_version"] = "3"
+    bad["description"] = None
+    bad["reasoning_effort"] = ""
+    with pytest.raises(Exception, match="minLength|should be non-empty"):
         registry.load("treatment", bad)
 
 
@@ -208,7 +232,7 @@ def test_run_log_v2_task_started_validates_http_limits() -> None:
         ("suite", "2", "1"),
         ("scenario", "2", "1"),
         ("provenance", "2", "1"),
-        ("treatment", "3", "2"),
+        ("treatment", "4", "3"),
         ("run-log", "3", "2"),
     ],
 )
@@ -249,7 +273,7 @@ def test_check_experiment_treatments_detects_future_sibling_arm(tmp_path: Path) 
     )
     future_t = copy.deepcopy(_sample_v1_treatment())
     future_t["arm"] = "arm-future"
-    future_t["schema_version"] = "3"
+    future_t["schema_version"] = "4"
     (v3_dir / "treatment.json").write_text(
         json.dumps(future_t, indent=2),
         encoding="utf-8",
@@ -257,7 +281,7 @@ def test_check_experiment_treatments_detects_future_sibling_arm(tmp_path: Path) 
     with pytest.raises(UnsupportedSchemaVersionError) as exc_info:
         registry.check_experiment_treatments(exp_dir)
     assert exc_info.value.upgrade_required is True
-    assert exc_info.value.latest_supported == "2"
+    assert exc_info.value.latest_supported == "3"
 
 
 def test_suite_file_with_future_version_rejected_by_registry() -> None:
