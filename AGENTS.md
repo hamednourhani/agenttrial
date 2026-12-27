@@ -9,7 +9,7 @@ Python `>= 3.11`, managed with `uv`: `uv sync` · `scripts/check.sh` (single DoD
 
 ## Invariants
 
-Each invariant names its reason, what enforces it, and where the thing belongs instead. "Gatekeeper" means the pre-PR review in [.claude/skills/gatekeep/SKILL.md](.claude/skills/gatekeep/SKILL.md); it covers what no test can check yet.
+Governance model: [ADR-0010](docs/adr/0010-invariant-governance-and-gatekeeper.md). Each invariant names its reason, what enforces it, and where the thing belongs instead. "Gatekeeper" means the pre-PR review in [.claude/skills/gatekeep/SKILL.md](.claude/skills/gatekeep/SKILL.md); it covers what no test can check yet.
 
 - **INV-01 Black-box gating only.** Experiments gate on cumulative external behavior, never on internal structure ([ADR-0001](docs/adr/0001-pure-runner-and-separate-suites.md)). *Enforced by:* gatekeeper. *Instead:* structural signals go to non-gating `Metrics`.
 - **INV-02 Dependency direction.** `contracts/` is a stdlib-only leaf; `core/` imports only `contracts/`; adapters import only `contracts/` and never each other; `report/` never imports adapters or `cli`. *Enforced by:* `import-linter` contracts in `pyproject.toml`, `test_contracts_imports_are_stdlib_or_internal`. *Instead:* wire adapters only in the composition root (`cli.py`).
