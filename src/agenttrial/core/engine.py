@@ -157,6 +157,7 @@ class RunConfig:
     console_level: int = logging.INFO
     console_stream: Any = None
     heartbeat_seconds: float = 30.0
+    log_http: bool = False
 
 
 @dataclass(frozen=True)
@@ -817,12 +818,19 @@ class ExperimentEngine:
             scrubber,
             console_level=config.console_level,
             stream=config.console_stream,
+            log_http=config.log_http,
         )
         logger = log_handle.logger
         event_logger = EventLogger(experiment_dir / "run-log.jsonl", scrubber, self._schemas)
         formatter = FeedbackFormatter(scrubber)
 
         try:
+            if config.log_http:
+                logger.info(
+                    "http wire logging enabled (.logs/%s/%s.http.jsonl)",
+                    config.arm,
+                    config.run_id,
+                )
             if dirty_suite_warning:
                 logger.warning("source suite git tree is dirty (recorded git_dirty=true)")
 

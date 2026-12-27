@@ -68,7 +68,7 @@ The operator log is a debugging aid for later, not part of the results. Its rule
 
 - Auto-ignored by `<experiment>/.gitignore`. Written with stdlib `logging` only at DEBUG level.
 - Records: scrubbed runner tracebacks, HTTP statuses and `x-request-id`, rate-limit headers, subprocess output tails, lock waits, scrubber hit counts.
-- **Never logs** API keys, `Authorization` headers, prompts, or completions by default. Opt-in `--log-http` writes redacted request/response bodies locally.
+- **Never logs** API keys, `Authorization` headers, prompts, or completions by default. Opt-in `--log-http` writes redacted JSONL exchanges (one JSON object per HTTP call, scrubbed by `PathScrubber`, no `Authorization` headers or API keys) to `.logs/<arm>/<run_id>.http.jsonl`.
 - Installs `PathScrubber` as a logging filter on **every** handler.
 - `agenttrial report` never reads `.logs/`.
 

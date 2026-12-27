@@ -7,6 +7,7 @@ DEBUG level to ``<experiment_dir>/.logs/<arm>/<run_id>.log``.
 from __future__ import annotations
 
 import contextvars
+import json
 import logging
 import os
 import sys
@@ -116,6 +117,19 @@ class _AgentTrialFormatter(logging.Formatter):
         return line
 
 
+class _HttpJsonlFormatter(logging.Formatter):
+    def __init__(self, scrubber: PathScrubber) -> None:
+        super().__init__()
+        self._scrubber = scrubber
+
+    def format(self, record: logging.LogRecord) -> str:
+        payload = getattr(record, "http_payload", None)
+        if isinstance(payload, dict):
+            return json.dumps(self._scrubber.scrub_value(payload), ensure_ascii=False)
+        fallback = {"message": self._scrubber.scrub(record.getMessage())}
+        return json.dumps(fallback, ensure_ascii=False)
+
+
 @dataclass
 class RunLoggerHandle:
     """Handle owning attached handlers so tests and runs can cleanly detach them."""
@@ -124,13 +138,20 @@ class RunLoggerHandle:
     log_path: Path
     console_handler: logging.Handler
     file_handler: logging.Handler
+    http_log_path: Path | None = None
+    http_logger: logging.Logger | None = None
+    http_handler: logging.Handler | None = None
 
     def close(self) -> None:
-        """Flush, close, and remove attached console and operator log handlers."""
+        """Flush, close, and remove attached console, operator, and HTTP log handlers."""
         for handler in (self.console_handler, self.file_handler):
             handler.flush()
             self.logger.removeHandler(handler)
             handler.close()
+        if self.http_logger is not None and self.http_handler is not None:
+            self.http_handler.flush()
+            self.http_logger.removeHandler(self.http_handler)
+            self.http_handler.close()
 
 
 def _should_use_color(stream: TextIO) -> bool:
@@ -149,10 +170,12 @@ def configure_logging(
     console_level: int = logging.INFO,
     stream: TextIO | None = None,
     logger_name: str = "agenttrial",
+    log_http: bool = False,
 ) -> RunLoggerHandle:
     """Configure stderr console logging and always-DEBUG ``.logs/<arm>/<run_id>.log``.
 
-    Installs ``PathScrubbingFilter`` on every attached handler.
+    Installs ``PathScrubbingFilter`` on every attached handler. When ``log_http`` is
+    true, also writes redacted JSONL exchanges to ``.logs/<arm>/<run_id>.http.jsonl``.
     """
     log_path = experiment_dir / ".logs" / arm / f"{run_id}.log"
     log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -177,9 +200,25 @@ def configure_logging(
     logger.addHandler(console_handler)
     logger.addHandler(file_handler)
 
+    http_log_path: Path | None = None
+    http_logger: logging.Logger | None = None
+    http_handler: logging.Handler | None = None
+    if log_http:
+        http_log_path = experiment_dir / ".logs" / arm / f"{run_id}.http.jsonl"
+        http_logger = logging.getLogger(f"{logger_name}.http")
+        http_logger.setLevel(logging.DEBUG)
+        http_logger.propagate = False
+        http_handler = logging.FileHandler(http_log_path, encoding="utf-8")
+        http_handler.setLevel(logging.DEBUG)
+        http_handler.setFormatter(_HttpJsonlFormatter(scrubber))
+        http_logger.addHandler(http_handler)
+
     return RunLoggerHandle(
         logger=logger,
         log_path=log_path,
         console_handler=console_handler,
         file_handler=file_handler,
+        http_log_path=http_log_path,
+        http_logger=http_logger,
+        http_handler=http_handler,
     )

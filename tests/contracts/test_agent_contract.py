@@ -692,3 +692,140 @@ def test_direct_api_records_truncated_responses_and_merges(
         "read_file": 2,
         "edit_file": 1,
     }
+
+
+def test_direct_api_log_http_emits_structured_exchanges_and_retries(tmp_path: Path) -> None:
+    import logging
+
+    ws = tmp_path / "ws"
+    ws.mkdir()
+
+    records: list[logging.LogRecord] = []
+
+    class _CaptureHandler(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            records.append(record)
+
+    http_logger = logging.getLogger("agenttrial.http")
+    old_level = http_logger.level
+    old_propagate = http_logger.propagate
+    handler = _CaptureHandler()
+    http_logger.setLevel(logging.DEBUG)
+    http_logger.propagate = False
+    http_logger.addHandler(handler)
+    try:
+        # log_http=False emits nothing.
+        c_off = httpx.Client(
+            transport=httpx.MockTransport(lambda _req: httpx.Response(200, json=_ok_json()))
+        )
+        a_off = DirectApiAgent(
+            _make_treatment(),
+            "secret-key-xyz",
+            base_url="https://api.example.com/v1",
+            http_client=c_off,
+            sleep_fn=lambda _: None,
+            log_http=False,
+        )
+        try:
+            a_off.run_turn(_make_request(ws, task_id="task_01", attempt=1, iteration=1))
+        finally:
+            c_off.close()
+        assert records == []
+
+        # log_http=True emits 429 retry + 200 ok with full request context and no auth header.
+        calls = 0
+
+        def _retry_then_ok(_req: httpx.Request) -> httpx.Response:
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                return httpx.Response(
+                    429,
+                    text="rate limited",
+                    headers={"x-request-id": "req-429"},
+                )
+            return httpx.Response(
+                200,
+                json=_ok_json(content="all set"),
+                headers={"x-request-id": "req-200"},
+            )
+
+        c_on = httpx.Client(transport=httpx.MockTransport(_retry_then_ok))
+        a_on = DirectApiAgent(
+            _make_treatment(),
+            "secret-key-xyz",
+            base_url="https://api.example.com/v1",
+            http_client=c_on,
+            sleep_fn=lambda _: None,
+            jitter_fn=lambda: 0.0,
+            log_http=True,
+        )
+        try:
+            res = a_on.run_turn(
+                _make_request(
+                    ws,
+                    task_id="task_02",
+                    attempt=2,
+                    iteration=3,
+                    context_blocks=(("roadmap.md", "Phase 1"),),
+                )
+            )
+        finally:
+            c_on.close()
+
+        assert res.stop_reason == "completed"
+        assert len(records) == 2
+
+        p1 = records[0].__dict__["http_payload"]
+        assert p1["task_id"] == "task_02"
+        assert p1["attempt"] == 2
+        assert p1["iteration"] == 3
+        assert p1["step"] == 1
+        assert p1["retry"] == 0
+        assert p1["status"] == 429
+        assert p1["request_id"] == "req-429"
+        assert p1["response"] == "rate limited"
+        assert "authorization" not in {k.lower() for k in p1}
+        assert "secret-key-xyz" not in json.dumps(p1)
+
+        p2 = records[1].__dict__["http_payload"]
+        assert p2["task_id"] == "task_02"
+        assert p2["retry"] == 1
+        assert p2["status"] == 200
+        assert p2["request_id"] == "req-200"
+        assert "## Context: roadmap.md" in p2["request"]["messages"][0]["content"]
+        assert p2["response"]["choices"][0]["message"]["content"] == "all set"
+        assert p2["error"] is None
+
+        # Non-retryable 500 after exhausting retries records error status too.
+        records.clear()
+        c_err = httpx.Client(
+            transport=httpx.MockTransport(
+                lambda _req: httpx.Response(500, text="server boom", headers={"x-request-id": "r5"})
+            )
+        )
+        a_err = DirectApiAgent(
+            _make_treatment(),
+            "secret-key-xyz",
+            base_url="https://api.example.com/v1",
+            max_retries=0,
+            http_client=c_err,
+            sleep_fn=lambda _: None,
+            log_http=True,
+        )
+        try:
+            res_err = a_err.run_turn(_make_request(ws, task_id="task_03"))
+        finally:
+            c_err.close()
+
+        assert res_err.stop_reason == "infra_error"
+        assert len(records) == 1
+        pe = records[0].__dict__["http_payload"]
+        assert pe["status"] == 500
+        assert pe["request_id"] == "r5"
+        assert pe["response"] == "server boom"
+        assert pe["error"] == "server boom"
+    finally:
+        http_logger.removeHandler(handler)
+        http_logger.setLevel(old_level)
+        http_logger.propagate = old_propagate
