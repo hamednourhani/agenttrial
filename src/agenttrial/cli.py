@@ -286,6 +286,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--api-key-env")
     p_run.add_argument("--model")
     p_run.add_argument("--temperature")
+    p_run.add_argument("--reasoning-effort")
     p_run.add_argument("--max-response-tokens", type=int)
     p_run.add_argument("--context", action="append")
     p_run.add_argument("--metrics")
@@ -316,6 +317,7 @@ def _has_treatment_flags(args: argparse.Namespace) -> bool:
             args.base_url is not None,
             args.model is not None,
             args.temperature is not None,
+            args.reasoning_effort is not None,
             bool(args.context),
             args.metrics is not None,
             args.price_input_uncached is not None,
@@ -657,6 +659,14 @@ def _build_treatment_input_from_args(
     else:
         temperature = float(args.temperature)
 
+    reasoning_effort: str | None = None
+    if args.reasoning_effort is not None:
+        cleaned_effort = str(args.reasoning_effort).strip()
+        if not cleaned_effort:
+            msg = "--reasoning-effort must be a non-empty string"
+            raise ValueError(msg)
+        reasoning_effort = cleaned_effort
+
     max_response_tokens = int(args.max_response_tokens or DEFAULT_MAX_RESPONSE_TOKENS)
     context_paths = tuple(Path(p) for p in (args.context or []))
     metrics_collectors = (
@@ -684,6 +694,7 @@ def _build_treatment_input_from_args(
                 context_paths=context_paths,
                 metrics_collectors=metrics_collectors,
                 description=args.arm_description,
+                reasoning_effort=reasoning_effort,
             ),
             script_path,
             _DEFAULT_BASE_URL,
@@ -753,6 +764,7 @@ def _build_treatment_input_from_args(
             pricing=pricing,
             metrics_collectors=metrics_collectors,
             description=args.arm_description,
+            reasoning_effort=reasoning_effort,
         ),
         None,
         norm_url,

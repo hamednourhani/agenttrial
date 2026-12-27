@@ -63,7 +63,7 @@ The shapes below show what each command prints with `--json`. Compact `--json` o
 - `validate`: `{"valid": true, "suite_id": "...", "task_count": 2, "errors": []}`
 - `inspect`: `{"suite_id": "...", "tasks": ["task_01", "task_02"], "adapters": {"smoke_check": "python_callable", "gate": "python_subprocess", "metrics": ["baseline_git"]}}`
 - `adapters`: `{"workspace": ["local_git"], "agent": ["direct_api", "stub"], "smoke_check": ["python_callable"], "gate": ["python_subprocess"], "metrics": ["baseline_git", "python_ast"]}`
-- `schemas`: `{"suite": ["1"], "scenario": ["1"], "provenance": ["1"], "treatment": ["1", "2"], "run-log": ["1", "2"]}`
+- `schemas`: `{"suite": ["1"], "scenario": ["1"], "provenance": ["1"], "treatment": ["1", "2", "3"], "run-log": ["1", "2"]}`
 - `status`: `{"experiment_id": "...", "suite_sha256": "...", "arms": [{"arm": "...", "run_id": "...", "description": null, "state": "running", "passed": 10, "inherited": 0, "pending": 0, "next_task": null, "input_tokens": 12000, "output_tokens": 800, "cost_usd": 0.0123, "stop_reason": null, "next_action": "wait"}]}` (`state`: `running | stale | stalled | infra_error | partial | pending | passed`; `next_action` includes `--runs-root` when explicitly supplied)
 - `report`: `{"experiment_id": "...", "arms": [...], "tasks": [...], "notes": [...]}` (matches `REPORT.md` data)
 - `run`: `{"ok": true, "experiment_id": "...", "arm": "...", "run_id": "...", "outcome": "passed", "tasks_passed": 2, "exit_code": 0}` (on exit `6`/`7`, includes `"error": {"code": "E_STALLED" | "E_INFRA_ERROR", "message": "...", "hint": "..."}` alongside the outcome fields)
@@ -94,6 +94,7 @@ Treatment flags describe the setup being tested (agent, model, context). They ar
   - `--api-key-env <ENV_VAR>` (**required whenever `--base-url` is given**, no default; env var name stored in `treatment.json` so resume can reuse it)
   - `--model <model>` (required iff `--agent direct_api`; `null` for `stub`)
   - `--temperature <float>` (default `0.0`; pass `none` to omit for models rejecting temperature)
+  - `--reasoning-effort <level>` (optional provider-neutral string sent on Chat Completions requests only when set, e.g. `low`, `medium`, `high`, `none`, `max`; omitted when unset; frozen treatment flag rejected on resume)
   - `--context <path>` (repeatable; skips dot-dirs and logs them in `context_skipped`, sorted relative paths inside folders, rejects binary/non-UTF-8 with exit `2`)
   - `--metrics <list>` (comma-separated override; `baseline_git` always runs)
   - `--price-input-uncached`, `--price-input-cached`, `--price-output` (optional USD/1M overrides)

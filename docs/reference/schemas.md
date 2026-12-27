@@ -31,14 +31,14 @@ Tagged JSON blocks in docs use `` ```json schema=<kind>/v<N> `` so CI automatica
 
 ## 2. The Five Schemas
 
-There are five schema kinds. `v1` schemas remain frozen; `treatment` and `run-log` also provide `v2` with built-in in-memory `v1 -> v2` upcasters ([ADR-0007](../adr/0007-run-log-v2-treatment-v2-and-forward-schema-guard.md)).
+There are five schema kinds. `v1` schemas remain frozen; `treatment` provides `v2` and `v3` (`v1 -> v2 -> v3` in-memory upcasters, [ADR-0007](../adr/0007-run-log-v2-treatment-v2-and-forward-schema-guard.md), [ADR-0008](../adr/0008-treatment-v3-reasoning-effort.md)), and `run-log` provides `v2` (`v1 -> v2` upcaster).
 
 | Schema | Path | Owner | Purpose |
 | --- | --- | --- | --- |
 | `suite/v1` | `schemas/suite/v1.schema.json` | Core | Language-agnostic, treatment-neutral Suite Pack manifest |
 | `scenario/v1` | `schemas/scenario/v1.schema.json` | `python_subprocess` gate | Cumulative black-box scenario file format |
 | `provenance/v1` | `schemas/provenance/v1.schema.json` | Core | Frozen snapshot origin + runner identity |
-| `treatment/v1`, `v2` | `schemas/treatment/v{1,2}.schema.json` | Core | Frozen per-arm treatment identity, optional `description` (`v2`), and `--context` hashes |
+| `treatment/v1`, `v2`, `v3` | `schemas/treatment/v{1,2,3}.schema.json` | Core | Frozen per-arm treatment identity, optional `description` (`v2`), optional `reasoning_effort` (`v3`), and `--context` hashes |
 | `run-log/v1`, `v2` | `schemas/run-log/v{1,2}.schema.json` | Core | Append-only event stream (`oneOf` 4 event types; `v2` adds HTTP timeout/retries to `task_started.limits`) |
 
 ---
@@ -211,8 +211,42 @@ Notes on individual fields:
 - `pricing`: frozen `{"version", "host", "model", "input_uncached_per_1m", "input_cached_per_1m", "output_per_1m"}` when known, or `null` when unknown.
 - `forked_from`: `null` or `{"arm", "run_id", "task_id", "commit", "inherited_task_ids"}`.
 - `description` (`treatment/v2`): optional `string | null` frozen arm description set via `--arm-description` (path-scrubbed before persisting; `v1` treatments upcast in memory to `null`).
+- `reasoning_effort` (`treatment/v3`): optional non-empty `string | null` set via `--reasoning-effort` (`v1` and `v2` treatments upcast in memory to `null`).
 
-Example `treatment/v2` record (written by `agenttrial` `v0.3.0+`):
+Example `treatment/v3` record (written by `agenttrial` `v0.4.0+`):
+
+```json schema=treatment/v3
+{
+  "schema_version": "3",
+  "experiment_id": "my-trial",
+  "arm": "guided-low",
+  "description": "Guided arm with low reasoning effort",
+  "agent": "direct_api",
+  "provider": "openai-compatible",
+  "base_url": "https://api.example.com/v1",
+  "base_url_label": "api.example.com",
+  "base_url_sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+  "api_key_env": "MY_PROVIDER_API_KEY",
+  "model": "example-model",
+  "temperature": 0.0,
+  "reasoning_effort": "low",
+  "max_response_tokens": 16384,
+  "session_mode": "cold_per_task",
+  "prompt_template_version": "direct_api/v1",
+  "prompt_sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "tool_set_version": "direct_api_tools/v1",
+  "tool_schema_sha256": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
+  "stub_script_sha256": null,
+  "feedback_formatter_version": "core_feedback/v1",
+  "context": [],
+  "context_skipped": [],
+  "pricing": null,
+  "metrics_collectors": ["baseline_git", "python_ast"],
+  "forked_from": null
+}
+```
+
+Example `treatment/v2` record (written by `agenttrial` `v0.3.0` - `v0.3.1`):
 
 ```json schema=treatment/v2
 {

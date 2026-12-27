@@ -131,6 +131,7 @@ class TreatmentInput:
     pricing: PricingSnapshot | None = None
     metrics_collectors: tuple[str, ...] | None = None
     description: str | None = None
+    reasoning_effort: str | None = None
 
 
 @dataclass(frozen=True)
@@ -534,6 +535,7 @@ class ExperimentEngine:
             forked_from=fork_origin,
             base_url=inp.base_url,
             description=description,
+            reasoning_effort=inp.reasoning_effort,
         )
         if inp.agent == "stub" and inp.stub_script_path is not None:
             copy_stub_script_snapshot(inp.stub_script_path, experiment_dir, config.arm)

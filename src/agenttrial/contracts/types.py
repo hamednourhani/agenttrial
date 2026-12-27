@@ -258,3 +258,4 @@ class TreatmentSpec:
     forked_from: ForkOrigin | None
     base_url: str | None = None
     description: str | None = None
+    reasoning_effort: str | None = None

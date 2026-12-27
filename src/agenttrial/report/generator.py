@@ -293,6 +293,9 @@ def build_report_data(
                 "arm": arm,
                 "run_id": run_id,
                 "description": treatment.description if treatment is not None else None,
+                "reasoning_effort": (
+                    treatment.reasoning_effort if treatment is not None else None
+                ),
                 "agent": treatment.agent if treatment is not None else "unknown",
                 "model": treatment.model if treatment is not None else None,
                 "served_models": served_models,
@@ -364,6 +367,10 @@ def render_report_markdown(data: dict[str, Any]) -> str:
         note_parts: list[str] = []
         if arm.get("description"):
             note_parts.append(_sanitize_md_cell(str(arm["description"])))
+        if arm.get("reasoning_effort"):
+            note_parts.append(
+                f"reasoning_effort={_sanitize_md_cell(str(arm['reasoning_effort']))}"
+            )
         if arm["forked_from"] is not None:
             src = arm["forked_from"]
             note_parts.append(f"Forked from {src['arm']} at {src['task_id']}")
