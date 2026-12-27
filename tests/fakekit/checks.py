@@ -31,7 +31,15 @@ class FakeSmoke:
         )
 
 
-def failure(kind: Any, task_id: str, scenario: str, expected: str, step: int | None) -> Failure:
+def failure(
+    kind: Any,
+    task_id: str,
+    scenario: str,
+    expected: str,
+    step: int | None,
+    *,
+    actual: str = "missing",
+) -> Failure:
     """Build a gate ``Failure`` record (``step`` is the 0-based step, ``None`` for non-step)."""
     return Failure(
         kind=kind,
@@ -39,7 +47,7 @@ def failure(kind: Any, task_id: str, scenario: str, expected: str, step: int | N
         scenario=scenario,
         step_index=step,
         expected=expected,
-        actual="missing",
+        actual=actual,
     )
 
 
