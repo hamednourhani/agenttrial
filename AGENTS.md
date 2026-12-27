@@ -26,6 +26,7 @@ Python `>= 3.11`, managed with `uv`: `uv sync` · `scripts/check.sh` (single DoD
 - **Stop and ask** before expanding Phase 1 scope (adapters: `local_git`, `direct_api`, `python_callable`, `python_subprocess`, `baseline_git`, `python_ast`, `stub`; CLI: `validate`, `inspect`, `adapters`, `schemas`, `run`, `status`, `report`, `guide`; skills: `suite-design` and `run-experiment` in `.claude/skills/`, plain Markdown, no CLI command or dependency).
 - When a check fails, fix the code. Editing checks/snapshots or adding `noqa`, `type: ignore`, `skip`, or `xfail` requires PR justification (and an ADR for snapshot files).
 - **Precedence on conflict:** accepted ADR -> `docs/reference/` -> `docs/adapters/` -> `docs/guides/`.
+- **Design proposals are not rules:** `docs/design/` holds draft RFCs. Read them for direction, but follow only accepted ADRs and `docs/reference/`. Propose architecture changes as a new RFC PR.
 - Stdlib `logging` only; no `print` outside CLI output (`ruff` `T20`); no swallowed exceptions (`BLE001`, `S110`, `S112`, `TRY`).
 
 ## Enforcement & Definition of Done
@@ -49,3 +50,4 @@ Run **`scripts/check.sh`** (must exit `0`; docs-only PRs run doc/hygiene checks)
 | Checking terminology | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
 | Verifying or changing the `suite-design` or `run-experiment` skills (`.claude/skills/`) | [.claude/skills/suite-design/SKILL.md](.claude/skills/suite-design/SKILL.md) · [.claude/skills/run-experiment/SKILL.md](.claude/skills/run-experiment/SKILL.md) |
 | Changing a `Protocol`, schema major version, or principle | [docs/adr/README.md](docs/adr/README.md) (append-only ADR first) |
+| Planning a cross-cutting architecture change | [docs/design/README.md](docs/design/README.md) (draft RFCs, not binding) |
