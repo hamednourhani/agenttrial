@@ -18,7 +18,7 @@ uv sync
 - **Keep `src/agenttrial/` domain-agnostic:** No benchmark-, experiment-, or domain-specific names belong inside `src/agenttrial/`.
 - **Cover changes with tests:** Add or update unit, contract, or integration tests alongside code changes. Do not weaken frozen schema hash guards (`tests/schemas/schema_hashes.json`).
 - **Update docs and skills when behavior changes:** Keep `README.md`, `docs/`, and `.claude/skills/` aligned whenever CLI flags, outputs, schemas, or workflows change.
-- **Hygiene:** Use ASCII `-` (no em/en dashes) in repo text files. Never commit API keys, secrets, or local filesystem paths.
+- **Hygiene:** Use ASCII `-` (no em/en dashes) in repo text files. Never commit API keys, secrets, or local filesystem paths. The hygiene test also rejects email addresses (except `example.*` and `noreply` domains), credentials in URLs, and `file:///` links. To block your own private terms (personal email, employer, private project names) without publishing them, list them one per line in a gitignored `.private-denylist` at the repo root, or set `AGENTTRIAL_PRIVATE_DENYLIST` to such a file. Mark an intentional fake with `hygiene-allow` on the same line.
 
 ## Pull Request Workflow
 

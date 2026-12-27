@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Hygiene test now also rejects email addresses (except `example.*` / `noreply`), credentials in URLs, `file:///` links, Windows user paths, and more token formats in every repo text file, plus terms from an optional local, gitignored `.private-denylist` (or `AGENTTRIAL_PRIVATE_DENYLIST`).
+
 ### Added
 
 - `direct_api` records per-path tool telemetry in `extensions["direct_api"]` on every iteration: `files_read`, `files_edited`, `missing_paths` (tool calls on files or directories that did not exist), and `failed_tool_calls_by_name`. Paths are workspace-relative, outside paths are masked, and each map is capped at 1000 paths. No schema or contract change (`extensions` is already an open object).
