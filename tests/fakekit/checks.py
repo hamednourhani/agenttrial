@@ -31,7 +31,8 @@ class FakeSmoke:
         )
 
 
-def _failure(kind: Any, task_id: str, scenario: str, expected: str, step: int | None) -> Failure:
+def failure(kind: Any, task_id: str, scenario: str, expected: str, step: int | None) -> Failure:
+    """Build a gate ``Failure`` record (``step`` is the 0-based step, ``None`` for non-step)."""
     return Failure(
         kind=kind,
         task_id=task_id,
@@ -63,20 +64,21 @@ class FakeGate:
             return self._fn(workspace_path, task_id)
         init_file = workspace_path.joinpath(*_PACKAGE_FILE)
         if not init_file.is_file():
-            return _gate_result(
-                task_id, "boot", (_failure("boot_runtime", task_id, "boot", "module app", None),)
+            return gate_result(
+                task_id, "boot", (failure("boot_runtime", task_id, "boot", "module app", None),)
             )
         marker = _TASK_MARKERS.get(task_id, "legacy_ping")
         if marker in init_file.read_text(encoding="utf-8"):
-            return _gate_result(task_id, "contract", ())
-        return _gate_result(
+            return gate_result(task_id, "contract", ())
+        return gate_result(
             task_id,
             "contract",
-            (_failure("step_mismatch", task_id, "contract", marker, 0),),
+            (failure("step_mismatch", task_id, "contract", marker, 0),),
         )
 
 
-def _gate_result(task_id: str, scenario: str, failures: tuple[Failure, ...]) -> GateResult:
+def gate_result(task_id: str, scenario: str, failures: tuple[Failure, ...]) -> GateResult:
+    """A one-scenario ``GateResult``: passes exactly when there are no failures."""
     passed = not failures
     scenario_id = f"{task_id}:{scenario}"
     return GateResult(
