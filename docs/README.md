@@ -37,6 +37,7 @@ These pages are also printed by `agenttrial guide using`, `agenttrial guide suit
 - [Architecture](architecture.md): pipeline, lifecycle, resume and fork, locking, threat model, repository layout.
 - [Design decisions (ADRs)](adr/README.md): the accepted decisions, kept as an append-only record.
 - [Roadmap](roadmap.md): deferred work and non-goals.
+- [Design proposals (RFCs)](design/README.md): drafts under discussion. Not binding until turned into an ADR plus a check.
 
 ## For contributors
 
