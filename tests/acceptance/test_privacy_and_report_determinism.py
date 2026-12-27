@@ -42,7 +42,7 @@ _BEARER = "Bear" + "er " + "abcd1234" + "efgh5678"
 _SK_TOKEN = "s" + "k-" + "abcdefgh" + "12345678"
 _HOME_PATH = "/ho" + "me/" + "someone" + "/project/secret_module.py"
 _USER_HOME_RE = re.compile(r"/(?:home|Users)/[A-Za-z0-9._-]+")
-_SKIPPED_DIRS = {".workspaces", "code"}  # agent-authored files, not engine output
+_SKIPPED_TOP_DIRS = {".workspaces", "code"}  # agent-authored files, not engine output
 
 
 def _leak(tmp_path: Path) -> str:
@@ -57,7 +57,7 @@ def _artifact_texts(experiment_dir: Path) -> dict[str, str]:
     texts: dict[str, str] = {}
     for path in sorted(experiment_dir.rglob("*")):
         relative = path.relative_to(experiment_dir)
-        if path.is_file() and not _SKIPPED_DIRS & set(relative.parts):
+        if path.is_file() and relative.parts[0] not in _SKIPPED_TOP_DIRS:
             texts[relative.as_posix()] = path.read_text(encoding="utf-8", errors="replace")
     return texts
 
