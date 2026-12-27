@@ -180,46 +180,68 @@ The tree below is the single canonical home for the `agenttrial` repository layo
 
 ```text
 agenttrial/
-├── AGENTS.md                   # Contributor rules & enforcement (CLAUDE.md -> AGENTS.md)
+├── AGENTS.md                   # Contributor invariants & DoD (CLAUDE.md -> AGENTS.md)
 ├── README.md                   # Pitch, offline quickstart, navigation table
 ├── CHANGELOG.md                # Release history
 ├── CONTRIBUTING.md             # Contribution guide and development rules
+├── CODEOWNERS                  # Protected paths (also .github/CODEOWNERS)
 ├── llms.txt                    # Index for web-reading AI agents
 ├── LICENSE                     # MIT
-├── pyproject.toml              # uv / ruff / import-linter / [project.scripts] -> agenttrial
-├── scripts/check.sh            # Single DoD gate (tests, lint, types, arch & doc checks)
+├── pyproject.toml              # uv / ruff / import-linter / hatch build / [project.scripts] -> agenttrial
 ├── pricing.json                # Versioned optional pricing table keyed by (host, model)
-├── schemas/                    # Formal versioned JSON Schemas (5 kinds)
+├── scripts/
+│   ├── check.sh                # Single DoD gate (tests, lint, types, arch & doc checks)
+│   └── hooks/
+│       └── require_gatekeep.py # Claude Code PreToolUse hook: no `gh pr create` before a gatekeeper pass
+├── schemas/                    # Formal versioned JSON Schemas (5 kinds; released versions never edited)
 │   ├── suite/v1.schema.json
 │   ├── scenario/v1.schema.json
 │   ├── provenance/v1.schema.json
-│   ├── treatment/v1.schema.json
-│   ├── treatment/v2.schema.json
-│   ├── run-log/v1.schema.json
-│   └── run-log/v2.schema.json
+│   ├── treatment/v1..v4.schema.json
+│   └── run-log/v1..v2.schema.json
 ├── examples/
 │   └── minimal-v1/             # Toy suite + stub_script.json + AGENTS.md template
 ├── src/agenttrial/
-│   ├── cli.py                  # Thin CLI shell (flags, ID validation, --json, exit codes)
-│   ├── core/                   # Engine loop, canonical models, SchemaRegistry, AdapterRegistry,
-│   │                           # SuiteResolver, Snapshotter, EventLogger, PathScrubber, FeedbackFormatter
-│   ├── contracts/              # 5 Protocol interfaces, frozen dataclasses, and defaults.py
-│   ├── adapters/               # Phase 1 adapters + scripted stub agent + prompt/tool schema assets
+│   ├── cli.py                  # Composition root: flags, ID validation, adapter wiring, --json, exit codes
+│   ├── core/                   # Orchestration (stdlib + contracts only); AGENTS.md + CLAUDE.md folder rules
+│   │   ├── engine.py           # ExperimentEngine: pipeline, inner loop, resume, fork
+│   │   ├── models.py           # Canonical internal models
+│   │   ├── schemas.py          # SchemaRegistry + in-memory upcasters
+│   │   ├── registry.py         # AdapterRegistry (type discriminator -> factory, config schema)
+│   │   ├── validator.py        # Offline suite validation (`agenttrial validate`)
+│   │   ├── snapshot.py         # SuiteResolver + Snapshotter (atomic create, sha verification)
+│   │   ├── treatment.py        # Treatment build, freeze, and load
+│   │   ├── event_log.py        # EventLogger (schema-validated, scrubbed run-log.jsonl)
+│   │   ├── feedback.py         # FeedbackFormatter (core-owned gate feedback)
+│   │   ├── scrubber.py         # PathScrubber
+│   │   ├── locks.py            # flock run locks + live state file
+│   │   └── logging_setup.py    # Operator logging and --log-http wire logs
+│   ├── contracts/              # 5 Protocol interfaces, frozen dataclasses, defaults.py (stdlib only); folder rules
+│   ├── adapters/               # Adapters (independent of each other) + prompt/tool schema assets; folder rules
 │   └── report/                 # Deterministic CLI + REPORT.md generator
-├── tests/
-│   ├── contracts/              # Parametrized contract tests + contract_surface.json
-│   ├── schemas/                # Schema validation, schema_hashes.json, doc/anchor/hygiene tests
-│   └── integration/            # 100%-stub engine, snapshot, resume, fork, fault & CLI tests
-├── .claude/skills/              # Vendor-agnostic skills: suite-design (define) and run-experiment (run, monitor, analyse)
+├── tests/                      # Folder rules in AGENTS.md + CLAUDE.md
+│   ├── contracts/              # Parametrized contract tests, contract_surface.json, hygiene & denylist
+│   ├── core/                   # Unit tests for core plumbing (snapshot, scrubber, locks, registry, logging)
+│   ├── schemas/                # Schema hashes & upcasts, registry, docs links/anchors/examples/CLI parse
+│   ├── integration/            # 100%-stub engine, resume, fork, fault & CLI tests
+│   ├── scripts/                # Contributor tooling tests (gatekeeper hook)
+│   ├── skills/                 # Bundled skill invariants
+│   └── allowed_deps.txt        # Runtime dependency allow-list
+├── .claude/                    # Also reachable as .agents/ (symlink)
+│   ├── settings.json           # Shared Claude Code hooks (pre-PR gatekeeper check)
+│   ├── agents/gatekeeper.md    # Reviewer agent that runs the gatekeep skill
+│   └── skills/                 # Vendor-agnostic skills: suite-design, run-experiment (users); gatekeep (contributors)
 └── docs/
+    ├── README.md               # Docs map
     ├── GLOSSARY.md
     ├── architecture.md         # This file
-    ├── roadmap.md              # Deferred Phase 2+ items only
+    ├── roadmap.md              # Deferred items and non-goals
     ├── agents/                 # User/agent playbooks (using, authoring-suites, analyzing-runs)
     ├── reference/              # contracts.md, schemas.md, cli.md, observability.md
     ├── guides/                 # suite-authoring.md, experiments.md
-    ├── adapters/               # One focused spec page per Phase 1 adapter
-    └── adr/                    # Append-only Architecture Decision Records (0001-0006)
+    ├── adapters/               # One focused spec page per adapter
+    ├── adr/                    # Append-only Architecture Decision Records (0001-0010)
+    └── design/                 # Draft RFCs: proposals, not binding until they become an ADR plus a check
 ```
 
 ### Dependency Direction
@@ -236,6 +258,8 @@ flowchart TD
     ADAPTERS -. "implements" .-> CONTRACTS
 ```
 
-- `core/` resolves adapters strictly via `AdapterRegistry` using `type` discriminators.
-- `adapters/` stay independent of one another and never read raw suite dicts.
-- `src/agenttrial/` contains zero domain-specific identifiers.
+- `core/` resolves adapters strictly via `AdapterRegistry` using `type` discriminators; concrete adapters are wired only in `cli.py`.
+- `adapters/` stay independent of one another (`import-linter` `independence` contract) and never read raw suite dicts.
+- `contracts/` imports only the standard library (`test_contracts_imports_are_stdlib_or_internal`).
+- `src/agenttrial/` contains zero domain-specific identifiers (`test_src_has_no_forbidden_terms`).
+- These rules are invariants `INV-02` and `INV-03` in [AGENTS.md](../AGENTS.md) ([ADR-0010](adr/0010-invariant-governance-and-gatekeeper.md)).

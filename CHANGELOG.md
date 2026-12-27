@@ -12,8 +12,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Contributor governance: invariant-style `AGENTS.md` (INV-01..INV-13, each naming its check), folder-level `AGENTS.md` files with `CLAUDE.md` symlinks in `core/`, `contracts/`, `adapters/`, and `tests/`, a `gatekeep` skill and `gatekeeper` reviewer agent, and a Claude Code `PreToolUse` hook (`scripts/hooks/require_gatekeep.py`) that blocks `gh pr create` until the gatekeeper passed on the current commit. Folder-level agent files are excluded from the wheel.
+- `import-linter` independence contract: adapters may not import each other (previously documented but not enforced).
+- ADR-0010 (invariant-based contributor governance and pre-PR gatekeeper); ADRs now state `Enforced by:`.
 - `direct_api` records per-path tool telemetry in `extensions["direct_api"]` on every iteration: `files_read`, `files_edited`, `missing_paths` (tool calls on files or directories that did not exist), and `failed_tool_calls_by_name`. Paths are workspace-relative, outside paths are masked, and each map is capped at 1000 paths. No schema or contract change (`extensions` is already an open object).
 - `_merge_telemetry` now sums any integer count or `{key: count}` map inside an adapter's extensions, not only `tool_calls_by_name` and `truncated_responses`.
+
+### Fixed
+
+- `docs/architecture.md` section 6 layout tree (schema versions, ADR range, all `core/` modules, test folders, contributor tooling, `docs/design/`) and `llms.txt` ADR range were out of date.
 
 ## [0.5.0] - 2026-12-27
 

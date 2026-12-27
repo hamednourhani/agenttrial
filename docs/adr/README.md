@@ -15,14 +15,15 @@ Short, permanent records of key architectural decisions for `agenttrial` - captu
 | [0007](0007-run-log-v2-treatment-v2-and-forward-schema-guard.md) | `run-log/v2`, `treatment/v2`, and Forward-Schema Startup Guard | Accepted |
 | [0008](0008-treatment-v3-reasoning-effort.md) | `treatment/v3` and `--reasoning-effort` | Accepted |
 | [0009](0009-treatment-v4-cross-experiment-fork.md) | `treatment/v4` and Cross-Experiment `--fork-from` | Accepted |
+| [0010](0010-invariant-governance-and-gatekeeper.md) | Invariant-Based Contributor Governance & Pre-PR Gatekeeper | Accepted |
 
 ## When to Write a New ADR
 Write an append-only ADR **before** changing:
 - Any `Protocol` signature or core contract invariant
 - Any schema major version
-- Any core principle in [AGENTS.md](../../AGENTS.md)
+- Any invariant in [AGENTS.md](../../AGENTS.md) (adding, removing, or weakening one)
 
 ## Rules
 1. Number sequentially (`0005-...md`).
-2. Keep each ADR under ~1 page: **Context**, **Decision**, **Consequences & Trade-Offs**, and **Revisit When**.
+2. Keep each ADR under ~1 page: **Context**, **Decision**, **Consequences & Trade-Offs**, and **Revisit When**. From ADR-0010 on, the header also states **Enforced by:** (the tests or checks behind the decision, or "review-only" with a reason).
 3. ADRs are append-only: never rewrite an accepted decision; add a new ADR that supersedes it and update the index status.

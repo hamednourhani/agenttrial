@@ -41,4 +41,5 @@ These pages are also printed by `agenttrial guide using`, `agenttrial guide suit
 
 ## For contributors
 
-- [AGENTS.md](../AGENTS.md): toolchain, rules, and the definition of done.
+- [AGENTS.md](../AGENTS.md): toolchain, invariants, and the definition of done.
+- [Gatekeep skill](../.claude/skills/gatekeep/SKILL.md): the pre-PR and pre-release review against the invariants.

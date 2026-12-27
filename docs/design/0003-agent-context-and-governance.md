@@ -42,7 +42,7 @@ A decision is final only when it exists here as an **ADR plus the check that enf
 1. **Agent and vendor settings live in the core treatment contract.**
    - `TreatmentSpec` and `RunConfig` carry `base_url*`, `api_key_env`, `provider`, `temperature`, `reasoning_effort`, `prompt_template_version`, `tool_set_version` and `stub_script_sha256`. `PricingSnapshot` is keyed by `(host, model)`.
    - The treatment schema went `v2 -> v3 -> v4` in one day for an agent setting and a fork field. Every future model setting would bump a core schema.
-   - **Proposal (future ADR-0010, `treatment/v5`):**
+   - **Proposal (a future ADR, `treatment/v5`):**
      - Core identity stays in core: experiment, arm, adapter name and version, context blocks, session mode, feedback version, metrics collectors, fork origin.
      - Adapter settings move into an opaque **`agent_config`** owned by the adapter, which publishes its own `config_schema` and `config_version`. Core validates the mapping through the adapter, freezes it and hashes it.
      - Cost calculation moves into the agent adapter.
@@ -50,7 +50,7 @@ A decision is final only when it exists here as an **ADR plus the check that enf
 3. **Core assumes Python:** `core/validator.py` checks `hooks.py` with `ast.parse`. Suite-specific validation belongs behind the gate or smoke adapter, for example an optional `validate_suite(config)`.
 4. **The pipeline is fixed on paper but not in code:** `ExperimentEngine.run` is about 836 lines in a ~1,600-line `engine.py`. Make the documented stages explicit (stage objects or lifecycle hooks) before adding Pillar A features ([RFC-0002](0002-capability-roadmap.md)), with [RFC-0001](0001-testing-strategy.md) Layer 1 as the safety net.
 5. **Adapter configs are untyped:** `SmokeCheck`, `Gate` and `Metrics` take `config: Any`. Use the same adapter-owned schema pattern as item 1.
-6. **One stated rule is not enforced:** "adapters stay independent of one another" holds by convention only.
+6. **One stated rule was not enforced:** "adapters stay independent of one another" held by convention only. **Fixed with ADR-0010** (`import-linter` `independence` contract).
 
 ---
 
@@ -60,9 +60,9 @@ Stale docs act as wrong instructions to the next agent.
 
 | Doc | Problem |
 | --- | --- |
-| [architecture.md section 6](../architecture.md#6-repository-layout--dependency-direction) | The layout tree lists `treatment` `v1`-`v2` only (`v3`, `v4` exist) and ADRs 0001-0006 (0007-0009 exist). `tests/` is missing `core/` and `skills/`. The `core/` module list omits `treatment.py`, `registry.py`, `validator.py`, `snapshot.py`, `schemas.py`, `locks.py`. |
+| [architecture.md section 6](../architecture.md#6-repository-layout--dependency-direction) | **Fixed with ADR-0010.** Was: the layout tree listed `treatment` `v1`-`v2` only and ADRs 0001-0006; `tests/` lacked `core/` and `skills/`; the `core/` module list omitted `treatment.py`, `registry.py`, `validator.py`, `snapshot.py`, `schemas.py`, `locks.py`. |
 | [contracts.md](../reference/contracts.md) | The header still says it is normative "until PR #2 freezes contracts". It also states core and adapters never exchange raw config, but three protocols take `config: Any`. |
-| `llms.txt` | Says "ADR-0001 to ADR-0006". |
+| `llms.txt` | **Fixed with ADR-0010.** Was: "ADR-0001 to ADR-0006". |
 | `.github/PULL_REQUEST_TEMPLATE.md` | "Phase 1 step / scope" no longer fits. |
 | `CODEOWNERS` | Exists both at the root and in `.github/`. |
 
@@ -135,7 +135,7 @@ Three alert levels:
 1. Fix the stale docs (section 3) and add the doc-facts test so they stay fixed.
 2. Invariant-style `AGENTS.md`, folder-level `AGENTS.md` files, change recipes (docs only).
 3. Architecture checks: ratchets with today's baseline, adapter independence, ADR `Enforced by`, invariant mapping, the ADR-citation CI job. Together with [RFC-0001](0001-testing-strategy.md) as Pre-Wave-1.
-4. ADR-0010 (`agent_config` split) and the compatibility corpus, before any new model provider.
+4. The `agent_config` split ADR and the compatibility corpus, before any new model provider.
 5. Engine stage refactor behind Layer 1, before Pillar A features.
 6. Move `hooks.py` validation out of core before new languages.
 7. Hooks, contributor skills, and the reviewer step once the checks exist for them to call.

@@ -23,4 +23,4 @@
 - [AGENTS.md](AGENTS.md) - Contributor rules, enforcement, doc routing table
 - [docs/architecture.md](docs/architecture.md) - Pipeline, lifecycle, threat model, repo layout
 - [docs/roadmap.md](docs/roadmap.md) - Deferred Phase 2+ items and non-goals
-- [docs/adr/README.md](docs/adr/README.md) - Architecture Decision Records (ADR-0001 to ADR-0006)
+- [docs/adr/README.md](docs/adr/README.md) - Architecture Decision Records (ADR-0001 to ADR-0010)
