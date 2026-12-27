@@ -24,7 +24,7 @@ from fakekit.registry import AGENT_NAME, make_registry
 
 
 @lru_cache(maxsize=1)
-def _shared_schemas() -> SchemaRegistry:
+def shared_schemas() -> SchemaRegistry:
     """Load and validate the bundled schemas once per process (read-only afterwards).
 
     Building a registry validates every released schema and dominates the cost of an engine
@@ -50,7 +50,7 @@ class EngineRun:
 
 def read_events(runs_root: Path, experiment_id: str) -> list[Any]:
     log_path = runs_root / experiment_id / "run-log.jsonl"
-    return EventLogger(log_path, PathScrubber(), _shared_schemas()).read_events()
+    return EventLogger(log_path, PathScrubber(), shared_schemas()).read_events()
 
 
 def default_treatment(**overrides: Any) -> TreatmentInput:
@@ -86,7 +86,7 @@ def run_engine(
         suite = copy_suite(tmp_path / f"suite-{experiment_id}")
     runs_root = tmp_path / "runs"
     adapters = registry if registry is not None else make_registry(agent)
-    engine = ExperimentEngine(adapters, _shared_schemas())
+    engine = ExperimentEngine(adapters, shared_schemas())
     summary = engine.run(
         RunConfig(
             runs_root=runs_root,
