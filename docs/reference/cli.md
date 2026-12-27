@@ -98,7 +98,7 @@ Treatment flags describe the setup being tested (agent, model, context). They ar
   - `--metrics <list>` (comma-separated override; `baseline_git` always runs)
   - `--price-input-uncached`, `--price-input-cached`, `--price-output` (optional USD/1M overrides)
 - Logging flags (all output goes to `stderr`; see [observability.md](observability.md)):
-  - `-v / --verbose` (DEBUG on console), `-q / --quiet` (warnings/errors only), `--log-level <level>`, `--log-http` (opt-in redacted HTTP body log in `.logs/`)
+  - `-v / --verbose` (DEBUG on console), `-q / --quiet` (warnings/errors only), `--log-level <level>`, `--log-http` (opt-in redacted JSONL HTTP wire log in `.logs/<arm>/<run_id>.http.jsonl`)
 - Operational limit flags (logged on `task_started.limits` or `experiment_note(limits_changed)`, changeable on resume). Defaults are intentionally generous safety nets for multi-file runs - tighten them on demand for budget-sensitive experiments (for example `--max-iters 3 --max-task-tokens 2000000`):
   - `--max-iters <int>` (default `10`)
   - `--max-task-tokens <int>` (default `20000000`)

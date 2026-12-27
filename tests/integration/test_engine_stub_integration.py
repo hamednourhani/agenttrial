@@ -786,3 +786,105 @@ def test_heartbeat_logs_debug_with_full_context(tmp_path: Path) -> None:
         assert " DEBUG " in line
         assert "hb-exp a/run-01 task_01 a1 i1" in line
         assert "- -/-" not in line
+
+
+def test_engine_log_http_writes_context_for_every_task_and_scrubs_secrets(tmp_path: Path) -> None:
+    import httpx
+
+    from agenttrial.adapters import DirectApiAgent
+
+    ctx_file = tmp_path / "roadmap.md"
+    ctx_file.write_text("Planned phases overview.\n", encoding="utf-8")
+
+    def _mock_handler(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "model": "mock-model",
+                "choices": [{"message": {"role": "assistant", "content": "ok"}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+            },
+            headers={"x-request-id": "req-int-1"},
+        )
+
+    client = httpx.Client(transport=httpx.MockTransport(_mock_handler))
+    runs_root = tmp_path / "runs"
+    reg = _make_registry(STUB_SCRIPT)
+    api_key = "super-secret-integration-key"
+    reg.register_smoke_check(
+        "python_callable",
+        lambda _cfg: _FakeSmoke(lambda _ws: SmokeResult(True, "ok", "", 1)),
+    )
+    reg.register_gate(
+        "python_subprocess",
+        lambda _cfg: _FakeGate(
+            lambda _ws, tid: GateResult(
+                passed=True,
+                active_total=1,
+                active_passed=1,
+                failures=(),
+                passed_ids=(f"{tid}:ok",),
+                failed_ids=(),
+                superseded_ids=(),
+                wall_time_ms=1,
+            )
+        ),
+    )
+    reg.register_agent(
+        "direct_api",
+        lambda treatment, key: DirectApiAgent(
+            treatment,
+            key,
+            base_url="https://api.example.com/v1",
+            http_client=client,
+            sleep_fn=lambda _: None,
+            log_http=True,
+        ),
+    )
+
+    try:
+        engine = ExperimentEngine(reg)
+        res = engine.run(
+            RunConfig(
+                runs_root=runs_root,
+                experiment_id="http-log-exp",
+                arm="ctx-arm",
+                suite_dir=EXAMPLE_DIR,
+                treatment_input=TreatmentInput(
+                    agent="direct_api",
+                    model="mock-model",
+                    base_url="https://api.example.com/v1",
+                    base_url_label="api.example.com",
+                    api_key_env="TEST_KEY",
+                    context_paths=(ctx_file,),
+                ),
+                api_key=api_key,
+                log_http=True,
+                console_stream=io.StringIO(),
+            )
+        )
+    finally:
+        client.close()
+
+    assert res.outcome == RunOutcome.PASSED
+    assert res.tasks_passed == 2
+
+    http_log_path = runs_root / "http-log-exp" / ".logs" / "ctx-arm" / "run-01.http.jsonl"
+    assert http_log_path.is_file()
+    raw = http_log_path.read_text(encoding="utf-8")
+    assert api_key not in raw
+    assert str(runs_root) not in raw
+
+    entries = [json.loads(line) for line in raw.splitlines()]
+    assert [e["task_id"] for e in entries] == ["task_01", "task_02"]
+    for entry in entries:
+        assert entry["status"] == 200
+        assert entry["request_id"] == "req-int-1"
+        assert "## Context: roadmap.md" in entry["request"]["messages"][0]["content"]
+        assert "Planned phases overview." in entry["request"]["messages"][0]["content"]
+
+    op_log = (runs_root / "http-log-exp" / ".logs" / "ctx-arm" / "run-01.log").read_text(
+        encoding="utf-8"
+    )
+    assert "http wire logging enabled" in op_log
+    assert "Planned phases overview." not in op_log

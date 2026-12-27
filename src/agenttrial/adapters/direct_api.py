@@ -9,6 +9,7 @@ import random
 import re
 import time
 from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -56,6 +57,7 @@ _CONTEXT_OVERFLOW_MARKERS = (
 )
 
 logger = logging.getLogger("agenttrial.adapters.direct_api")
+_http_logger = logging.getLogger("agenttrial.http")
 
 
 def _sha256_bytes(data: bytes) -> str:
@@ -385,6 +387,7 @@ class DirectApiAgent:
         http_client: httpx.Client | None = None,
         sleep_fn: Callable[[float], None] = time.sleep,
         jitter_fn: Callable[[], float] | None = None,
+        log_http: bool = False,
     ) -> None:
         if not treatment.model:
             msg = "direct_api requires treatment.model to be set"
@@ -397,6 +400,7 @@ class DirectApiAgent:
         self._client = http_client
         self._sleep = sleep_fn
         self._jitter = jitter_fn if jitter_fn is not None else (lambda: random.uniform(0.0, 0.25))
+        self._log_http = log_http
         self._preamble, self.prompt_sha256 = load_prompt_asset()
         self._tools, self.tool_schema_sha256 = load_tool_schemas_asset()
         self._session_key: tuple[str, int] | None = None
@@ -408,10 +412,51 @@ class DirectApiAgent:
             headers["Authorization"] = f"Bearer {self._api_key}"
         return headers
 
+    def _emit_http_log(
+        self,
+        *,
+        task_id: str | None,
+        attempt_num: int | None,
+        iteration: int | None,
+        step: int | None,
+        retry: int,
+        url: str,
+        status: int | None,
+        request_id: str | None,
+        duration_ms: int,
+        request_body: dict[str, Any],
+        response_body: dict[str, Any] | str | None,
+        error_msg: str | None,
+    ) -> None:
+        if not self._log_http:
+            return
+        payload: dict[str, Any] = {
+            "timestamp": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+            "task_id": task_id,
+            "attempt": attempt_num,
+            "iteration": iteration,
+            "step": step,
+            "retry": retry,
+            "method": "POST",
+            "url": url,
+            "status": status,
+            "request_id": request_id,
+            "duration_ms": duration_ms,
+            "request": request_body,
+            "response": response_body,
+            "error": error_msg,
+        }
+        _http_logger.debug("http_exchange", extra={"http_payload": payload})
+
     def _post_with_retries(
         self,
         client: httpx.Client,
         body: dict[str, Any],
+        *,
+        task_id: str | None = None,
+        attempt_num: int | None = None,
+        iteration: int | None = None,
+        step: int | None = None,
     ) -> tuple[dict[str, Any] | None, int, int, ErrorInfo | None, str]:
         url = f"{self._base_url}/chat/completions"
         retries = 0
@@ -419,6 +464,7 @@ class DirectApiAgent:
         last_error: ErrorInfo | None = None
 
         for attempt in range(self._max_retries + 1):
+            req_start_ns = time.monotonic_ns()
             try:
                 response = client.post(
                     url,
@@ -427,10 +473,26 @@ class DirectApiAgent:
                     timeout=self._timeout,
                 )
             except (httpx.TimeoutException, httpx.TransportError) as exc:
+                duration_ms = (time.monotonic_ns() - req_start_ns) // 1_000_000
+                err_msg = _cap_utf8(str(exc))
+                self._emit_http_log(
+                    task_id=task_id,
+                    attempt_num=attempt_num,
+                    iteration=iteration,
+                    step=step,
+                    retry=attempt,
+                    url=url,
+                    status=None,
+                    request_id=None,
+                    duration_ms=duration_ms,
+                    request_body=body,
+                    response_body=None,
+                    error_msg=err_msg,
+                )
                 last_error = ErrorInfo(
                     kind="network",
                     http_status=None,
-                    message=_cap_utf8(str(exc)),
+                    message=err_msg,
                 )
                 if attempt < self._max_retries:
                     retries += 1
@@ -446,12 +508,29 @@ class DirectApiAgent:
                     continue
                 return None, retries, backoff_ms, last_error, "infra_error"
 
+            duration_ms = (time.monotonic_ns() - req_start_ns) // 1_000_000
             status = response.status_code
-            request_id = response.headers.get("x-request-id", "-")
+            raw_request_id = response.headers.get("x-request-id")
+            request_id = raw_request_id if raw_request_id is not None else "-"
             if status == 200:
                 try:
                     parsed_body = response.json()
                 except ValueError as exc:
+                    err_msg = _cap_utf8(f"invalid JSON response: {exc}: {response.text}")
+                    self._emit_http_log(
+                        task_id=task_id,
+                        attempt_num=attempt_num,
+                        iteration=iteration,
+                        step=step,
+                        retry=attempt,
+                        url=url,
+                        status=status,
+                        request_id=raw_request_id,
+                        duration_ms=duration_ms,
+                        request_body=body,
+                        response_body=response.text,
+                        error_msg=err_msg,
+                    )
                     return (
                         None,
                         retries,
@@ -459,11 +538,28 @@ class DirectApiAgent:
                         ErrorInfo(
                             kind="invalid_json",
                             http_status=status,
-                            message=_cap_utf8(f"invalid JSON response: {exc}: {response.text}"),
+                            message=err_msg,
                         ),
                         "infra_error",
                     )
                 if not isinstance(parsed_body, dict):
+                    err_msg = _cap_utf8(
+                        f"expected JSON object response, got {type(parsed_body).__name__}"
+                    )
+                    self._emit_http_log(
+                        task_id=task_id,
+                        attempt_num=attempt_num,
+                        iteration=iteration,
+                        step=step,
+                        retry=attempt,
+                        url=url,
+                        status=status,
+                        request_id=raw_request_id,
+                        duration_ms=duration_ms,
+                        request_body=body,
+                        response_body=response.text,
+                        error_msg=err_msg,
+                    )
                     return (
                         None,
                         retries,
@@ -471,15 +567,42 @@ class DirectApiAgent:
                         ErrorInfo(
                             kind="invalid_json",
                             http_status=status,
-                            message=_cap_utf8(
-                                f"expected JSON object response, got {type(parsed_body).__name__}"
-                            ),
+                            message=err_msg,
                         ),
                         "infra_error",
                     )
+                self._emit_http_log(
+                    task_id=task_id,
+                    attempt_num=attempt_num,
+                    iteration=iteration,
+                    step=step,
+                    retry=attempt,
+                    url=url,
+                    status=status,
+                    request_id=raw_request_id,
+                    duration_ms=duration_ms,
+                    request_body=body,
+                    response_body=parsed_body,
+                    error_msg=None,
+                )
                 return parsed_body, retries, backoff_ms, None, "ok"
 
             body_text = response.text
+            capped_body = _cap_utf8(body_text)
+            self._emit_http_log(
+                task_id=task_id,
+                attempt_num=attempt_num,
+                iteration=iteration,
+                step=step,
+                retry=attempt,
+                url=url,
+                status=status,
+                request_id=raw_request_id,
+                duration_ms=duration_ms,
+                request_body=body,
+                response_body=body_text,
+                error_msg=capped_body,
+            )
             if _is_context_overflow(status, body_text):
                 return (
                     None,
@@ -488,7 +611,7 @@ class DirectApiAgent:
                     ErrorInfo(
                         kind="context_overflow",
                         http_status=status,
-                        message=_cap_utf8(body_text),
+                        message=capped_body,
                     ),
                     "context_overflow",
                 )
@@ -498,7 +621,7 @@ class DirectApiAgent:
             last_error = ErrorInfo(
                 kind=err_kind,
                 http_status=status,
-                message=_cap_utf8(body_text),
+                message=capped_body,
             )
             if retryable and attempt < self._max_retries:
                 retries += 1
@@ -578,7 +701,14 @@ class DirectApiAgent:
                 if self._treatment.temperature is not None:
                     body["temperature"] = self._treatment.temperature
 
-                payload, retries, backoff_ms, err, status = self._post_with_retries(client, body)
+                payload, retries, backoff_ms, err, status = self._post_with_retries(
+                    client,
+                    body,
+                    task_id=request.task_id,
+                    attempt_num=request.attempt,
+                    iteration=request.iteration,
+                    step=_step + 1,
+                )
                 total_retries += retries
                 total_backoff_ms += backoff_ms
 

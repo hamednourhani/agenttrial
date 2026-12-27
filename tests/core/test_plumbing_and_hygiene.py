@@ -392,3 +392,72 @@ def test_path_scrubber_redacts_secrets_and_bearer_tokens() -> None:
     assert sk_token not in scrubbed
     assert "Bearer <SECRET>" in scrubbed
     assert scrubbed.count("<SECRET>") == 3
+
+
+def test_configure_logging_log_http_writes_scrubbed_jsonl_separately(tmp_path: Path) -> None:
+    exp_dir = tmp_path / "exp"
+    ws_root = exp_dir / ".workspaces" / "a" / "run-01"
+    secret = "test-api-key-value-12345"
+    sk_token = "sk-" + "proj-abcdef123456"
+    scrubber = PathScrubber(
+        workspace_root=ws_root,
+        runs_root=tmp_path,
+        secrets=(secret,),
+    )
+
+    console_off = io.StringIO()
+    h_off = configure_logging(exp_dir, "a", "run-01", scrubber, stream=console_off, log_http=False)
+    try:
+        assert h_off.http_log_path is None
+        assert not (exp_dir / ".logs" / "a" / "run-01.http.jsonl").exists()
+    finally:
+        h_off.close()
+
+    console_on = io.StringIO()
+    h_on = configure_logging(exp_dir, "a", "run-01", scrubber, stream=console_on, log_http=True)
+    try:
+        assert h_on.http_log_path == exp_dir / ".logs" / "a" / "run-01.http.jsonl"
+        assert h_on.http_logger is not None
+        h_on.http_logger.debug(
+            "http_exchange",
+            extra={
+                "http_payload": {
+                    "task_id": "task_01",
+                    "status": 200,
+                    "request": {
+                        "messages": [
+                            {
+                                "role": "system",
+                                "content": f"root={ws_root} home={_FAKE_UNIX_HOME}",
+                            }
+                        ]
+                    },
+                    "response": {
+                        "error": f"bad key={secret} Bearer abcdefghijklmnop {sk_token}",
+                    },
+                }
+            },
+        )
+    finally:
+        h_on.close()
+
+    http_log_text = (exp_dir / ".logs" / "a" / "run-01.http.jsonl").read_text(encoding="utf-8")
+    lines = http_log_text.splitlines()
+    assert len(lines) == 1
+    entry = json.loads(lines[0])
+    assert entry["task_id"] == "task_01"
+    assert entry["status"] == 200
+    assert str(ws_root) not in http_log_text
+    assert _FAKE_UNIX_HOME not in http_log_text
+    assert secret not in http_log_text
+    assert "abcdefghijklmnop" not in http_log_text
+    assert sk_token not in http_log_text
+    assert "<WORKSPACE>" in entry["request"]["messages"][0]["content"]
+    assert "<HOME>" in entry["request"]["messages"][0]["content"]
+    assert "Bearer <SECRET>" in entry["response"]["error"]
+
+    # Must not leak into the main operator log or stderr console.
+    op_log_text = (exp_dir / ".logs" / "a" / "run-01.log").read_text(encoding="utf-8")
+    assert "http_exchange" not in op_log_text
+    assert "task_01" not in op_log_text
+    assert "http_exchange" not in console_on.getvalue()

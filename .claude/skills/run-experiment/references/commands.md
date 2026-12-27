@@ -85,7 +85,7 @@ The source run must not be running. The new path inherits tasks up to the named 
 | `-v` or `--verbose` | Debug detail on stderr | No |
 | `-q` or `--quiet` | Warnings and errors only | No |
 | `--log-level <level>` | Explicit console level | No |
-| `--log-http` | Writes redacted request and response bodies to the local operator log | **Yes** |
+| `--log-http` | Writes redacted JSONL request and response exchanges to `.logs/<arm>/<run-id>.http.jsonl` | **Yes** |
 | `--json` | Machine-readable result on stdout (`ok`, `outcome`, `tasks_passed`, `exit_code`) | No |
 
 The operator log is `<runs-root>/<experiment-id>/.logs/<arm>/<run-id>.log` and is never read by `report`.

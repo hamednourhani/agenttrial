@@ -187,6 +187,7 @@ def _build_default_registry(
     base_url: str = _DEFAULT_BASE_URL,
     request_timeout: float = DEFAULT_REQUEST_TIMEOUT_SECONDS,
     provider_retries: int = DEFAULT_PROVIDER_RETRIES,
+    log_http: bool = False,
 ) -> AdapterRegistry:
     registry = AdapterRegistry()
     registry.register_workspace("local_git", LocalGitWorkspace)
@@ -204,6 +205,7 @@ def _build_default_registry(
             base_url=base_url,
             timeout_seconds=request_timeout,
             max_retries=provider_retries,
+            log_http=log_http,
         )
 
     registry.register_agent("stub", _make_stub)
@@ -881,11 +883,13 @@ def _cmd_run(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
         f"runs_root={runs_root}\n"
     )
 
+    log_http = bool(args.log_http)
     registry = _build_default_registry(
         stub_script_path=stub_script_path,
         base_url=base_url,
         request_timeout=float(args.request_timeout),
         provider_retries=int(args.provider_retries),
+        log_http=log_http,
     )
     engine = ExperimentEngine(registry, schema_registry=schemas)
     limits = TaskLimits(
@@ -914,6 +918,7 @@ def _cmd_run(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
         runner_version=__version__,
         runner_git_commit=_runner_git_commit(),
         console_level=_resolve_console_level(args),
+        log_http=log_http,
     )
 
     try:

@@ -228,7 +228,7 @@ The source arm's lock must be free. `REPORT.md` marks the forked arm (`Forked fr
 - **Live status:** `agenttrial status b2b-retail-demo --json` (shows `running | stale | stalled | infra_error | partial | pending | passed`, tokens, cost so far, and `next_action`).
 - **Verbose console output:** add `-v` (or `-q` for warnings/errors only).
 - **Operator debug log:** `<runs_root>/<experiment_id>/.logs/<arm>/<run_id>.log` (path-scrubbed, gitignored).
-- **Redacted HTTP wire log:** add `--log-http` when diagnosing provider quirks (writes redacted request/response bodies to `.logs/` only).
+- **Redacted HTTP wire log:** add `--log-http` when diagnosing provider quirks (writes redacted JSONL request/response exchanges to `.logs/<arm>/<run_id>.http.jsonl` only).
 
 ---
 
