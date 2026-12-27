@@ -69,7 +69,7 @@ The table below says what happens after each possible outcome of an agent turn. 
 | `completed` | Skipped if `auto_smoke_retries == 0`; else checks up to `auto_smoke_retries` fix turns in same iteration | Always runs (even if smoke still fails) | If gate passes -> `passed`; else if `task_tokens >= max_task_tokens` -> `token_cap`; else format feedback and continue |
 | Loop exhausts `max_iters` | - | - | Stop task with `stop_reason = "max_iters"` |
 
-Each row, and the invariants below, is pinned by `tests/acceptance/test_turn_result_state_matrix.py`, which runs the real engine against fakes and asserts only on the run log and the requests the agent receives.
+Each row, and the invariants below about smoke retries, iterations and token budgets, is pinned by `tests/acceptance/test_turn_result_state_matrix.py`, which runs the real engine against fakes and asserts only on the run log and the requests the agent receives.
 
 Key invariants (rules that always hold):
 - `auto_smoke_retries` defaults to `3`. Setting `0` skips the smoke check stage entirely.
