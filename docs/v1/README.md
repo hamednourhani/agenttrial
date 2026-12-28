@@ -7,9 +7,14 @@ Everything for the 1.0.0 rewrite is built in **new folders** (this one, and `doc
 | What | Where | Status |
 | --- | --- | --- |
 | Design record: golden rules, decisions with reasons, rejected options, plan | [RFC-0004](../design/0004-flow-runner-and-stage-model.md) | Draft |
+| **Scenarios** (the whole picture, start here) | [scenarios.md](scenarios.md) | For review |
 | **Proposed ADRs** (step 1, for review) | [adr/](adr/README.md) | Proposed |
 | Draft YAML schemas and an example suite (step 2) | [flow-v1](../design/flow-v1/README.md) | Draft, **out of date**: written before ADR-0015 changed access to flow wiring; rewritten in step 2 |
 | Core and contracts with stub stages, tests (step 3) | not started | |
+
+## Start here: the scenarios
+
+[scenarios.md](scenarios.md) walks fifteen concrete scenarios through the current design and marks each one as working or as a hole. Read it first; it is the quickest way to see the whole picture. The ADRs below are the detail.
 
 ## How to review the ADRs
 
