@@ -10,6 +10,7 @@ import random
 import re
 import time
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -29,7 +30,6 @@ from agenttrial.contracts.types import (
     AgentStopReason,
     ErrorInfo,
     ExecutionTelemetry,
-    PricingSnapshot,
     TreatmentSpec,
 )
 
@@ -111,6 +111,18 @@ def normalize_base_url(base_url: str) -> tuple[str, str, str]:
         normalized = cleaned.rstrip("/")
         host_label = normalized
     return normalized, host_label, _sha256_bytes(normalized.encode("utf-8"))
+
+
+@dataclass(frozen=True)
+class PricingSnapshot:
+    """Frozen USD-per-1M-token pricing rates captured at arm creation time (``direct_api``)."""
+
+    version: str
+    host: str
+    model: str
+    input_uncached_per_1m: float
+    input_cached_per_1m: float
+    output_per_1m: float
 
 
 AGENT_CONFIG_VERSION = "1"

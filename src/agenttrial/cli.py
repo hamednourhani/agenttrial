@@ -33,6 +33,7 @@ from agenttrial.adapters import (
     BaselineGitMetrics,
     DirectApiAgent,
     LocalGitWorkspace,
+    PricingSnapshot,
     PythonAstMetrics,
     PythonCallableSmokeCheck,
     PythonSubprocessGate,
@@ -53,7 +54,7 @@ from agenttrial.contracts.defaults import (
     DEFAULT_REQUEST_TIMEOUT_SECONDS,
     DEFAULT_STEP_CAP,
 )
-from agenttrial.contracts.types import PricingSnapshot, TaskLimits, TreatmentSpec
+from agenttrial.contracts.types import TaskLimits, TreatmentSpec
 from agenttrial.core import (
     AdapterConfigError,
     AdapterRegistry,

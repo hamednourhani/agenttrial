@@ -38,7 +38,7 @@ There are five schema kinds. `v1` schemas remain frozen; `treatment` provides `v
 | `suite/v1` | `schemas/suite/v1.schema.json` | Core | Language-agnostic, treatment-neutral Suite Pack manifest |
 | `scenario/v1` | `schemas/scenario/v1.schema.json` | `python_subprocess` gate | Cumulative black-box scenario file format |
 | `provenance/v1` | `schemas/provenance/v1.schema.json` | Core | Frozen snapshot origin + runner identity |
-| `treatment/v1`, `v2`, `v3` | `schemas/treatment/v{1,2,3}.schema.json` | Core | Frozen per-arm treatment identity, optional `description` (`v2`), optional `reasoning_effort` (`v3`), and `--context` hashes |
+| `treatment/v1` to `v5` | `schemas/treatment/v{1,2,3,4,5}.schema.json` | Core | Frozen per-arm treatment identity, optional `description` (`v2`), optional `reasoning_effort` (`v3`), and `--context` hashes |
 | `run-log/v1`, `v2` | `schemas/run-log/v{1,2}.schema.json` | Core | Append-only event stream (`oneOf` 4 event types; `v2` adds HTTP timeout/retries to `task_started.limits`) |
 
 ---
