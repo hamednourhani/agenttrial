@@ -19,7 +19,7 @@ Read them in order. Each says what is decided, what it costs, and which invarian
 | --- | --- | --- |
 | [0013](adr/0013-flow-runner-and-stage-model.md) | The flow knows only names; stages describe themselves; phase 1 is blind; the five role protocols go away | INV-01 restated, INV-03 strengthened, INV-04 changed |
 | [0014](adr/0014-stage-interface-and-configuration.md) | A stage is configured only by arguments and env vars; files in, `result.json` out; usage is self-reported | |
-| [0015](adr/0015-access-enforcement.md) | Every stage declares reads and exposes; both sides agree; enforced by the environment; explicit opt-out | INV-07 re-expressed |
+| [0015](adr/0015-access-enforcement.md) | Every stage declares reads and exposes; the runner passes only the named folders by naming convention; enforced by the environment; explicit opt-out. **Open: who may read (reader only, owner also, or mixed)** | INV-07 re-expressed |
 | [0016](adr/0016-recording-rules.md) | Scrub everything and record findings (never values); record verbatim | INV-08 strengthened, INV-09 and INV-10 kept |
 | [0017](adr/0017-environments-containers-and-requirements.md) | Environment kind and contract; container rules; mandatory requirements and preflight; CI with no skip | INV-02 kept (adapters import only contracts) |
 | [0018](adr/0018-arms-and-freeze.md) | A treatment changes stages; the whole arm is frozen and hashed | INV-06 kept |
