@@ -154,7 +154,7 @@ As of 2026-12-28. A progress note, not a rule.
 - Leak 6 (adapter independence) fixed by ADR-0010.
 
 **Open, in the order to do them** (each behind the tests above, small PRs, an ADR first where a `Protocol`, schema or invariant changes):
-1. **`agent_config` split (leak 1, `treatment/v5`).** ADR first. The compat corpus must keep reading every older treatment through an in-memory upcaster; add a corpus tag for the release that introduces v5.
+1. **`agent_config` split (leak 1, `treatment/v5`).** ADR first ([ADR-0011](../adr/0011-adapter-owned-agent-config-and-treatment-v5.md), proposed). The compat corpus must keep reading every older treatment through an in-memory upcaster; add a corpus tag for the release that introduces v5.
 2. **Engine stage refactor (leak 4) together with leak 2.** Make the stages explicit; move adapter names and defaults (`stub`, `local_git`, and the always-requested `baseline_git` collector) to the composition root or to adapter capabilities. Success check: the canary registers no `baseline_git` stand-in and the Layer 1 suite is unchanged.
 3. **Move `hooks.py` validation out of core (leak 3).** Success check: a non-Python suite validates with no Python assumption, and `tests/architecture/baseline.json` ratchet values go down.
 4. **Typed adapter configs (leak 5)**, with the same adapter-owned schema pattern as item 1.
