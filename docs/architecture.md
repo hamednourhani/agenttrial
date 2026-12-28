@@ -251,7 +251,7 @@ agenttrial/
     ├── reference/              # contracts.md, schemas.md, cli.md, observability.md
     ├── guides/                 # suite-authoring.md, experiments.md
     ├── adapters/               # One focused spec page per adapter
-    ├── adr/                    # Append-only Architecture Decision Records (0001-0011)
+    ├── adr/                    # Append-only Architecture Decision Records (0001-0012)
     └── design/                 # Draft RFCs: proposals, not binding until they become an ADR plus a check
 ```
 

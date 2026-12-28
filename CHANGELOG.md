@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Language-neutral `command` smoke check and gate ([ADR-0012](docs/adr/0012-language-neutral-command-adapters.md), [docs/adapters/command.md](docs/adapters/command.md)): a suite for any language with a command-line toolchain (Go, Java, ...) runs a build command after each agent turn and a black-box gate that drives the built program with the existing scenario files over JSON lines on stdin and stdout (fresh process per scenario, cumulative scenarios, same strict comparison and failure kinds as `python_subprocess`). Build outputs go to a temporary directory outside the workspace, and only toolchain environment variables reach the build, never provider keys. No core change.
+
 ### Changed
 
 - **BREAKING (Python API):** agent and vendor settings moved out of the core treatment ([ADR-0011](docs/adr/0011-adapter-owned-agent-config-and-treatment-v5.md)). New `treatment/v5` keeps only identity in core and stores everything an agent adapter owns (`provider`, `base_url*`, `api_key_env`, `temperature`, `reasoning_effort`, prompt and tool hashes, `stub_script_sha256`, `pricing`) in an opaque `agent_config` with `agent_config_version` and `agent_config_sha256`. `TreatmentSpec` and `TreatmentInput` lose those fields and gain `agent_config`; `AdapterRegistry.register_agent` takes an optional config schema and version, and `agent_config` is validated before the agent is built. Every older treatment (`v1` to `v4`) still reads: it is upcast in memory. The CLI flags, run logs and reports are unchanged. Older releases refuse `treatment/v5` with an upgrade message. The `direct_api` adapter now logs the "pricing unknown" warning itself.

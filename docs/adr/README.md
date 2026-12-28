@@ -17,6 +17,7 @@ Short, permanent records of key architectural decisions for `agenttrial` - captu
 | [0009](0009-treatment-v4-cross-experiment-fork.md) | `treatment/v4` and Cross-Experiment `--fork-from` | Accepted |
 | [0010](0010-invariant-governance-and-gatekeeper.md) | Invariant-Based Contributor Governance & Pre-PR Gatekeeper | Accepted |
 | [0011](0011-adapter-owned-agent-config-and-treatment-v5.md) | Adapter-Owned `agent_config` and `treatment/v5` | Proposed |
+| [0012](0012-language-neutral-command-adapters.md) | Language-Neutral `command` Smoke Check and Gate | Proposed |
 
 ## When to Write a New ADR
 Write an append-only ADR **before** changing:
