@@ -168,13 +168,19 @@ class _Session:
             assert self._proc.stdout is not None
             chunk = os.read(self._proc.stdout.fileno(), 65536)
             if not chunk:
-                return "exited", self._proc.wait(timeout=2)
+                return "exited", self._exit_code()
             self._buffer += chunk
         raw, _, self._buffer = self._buffer.partition(b"\n")
         try:
             return "ok", json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
             return "bad_json", raw.decode("utf-8", errors="replace")
+
+    def _exit_code(self) -> int | None:
+        try:
+            return self._proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            return None
 
     def stderr_tail(self) -> str:
         self._stderr.seek(0)

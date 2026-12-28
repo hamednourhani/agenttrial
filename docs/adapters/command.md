@@ -42,3 +42,7 @@ The program and the build run with an allow-listed environment only: `PATH`, `HO
 ## Examples
 
 `examples/minimal-go` and `examples/minimal-java` use the same two tasks and scenario files as `examples/minimal-v1`; the agent writes a Go or Java program that reads JSON lines on stdin and writes JSON lines on stdout. Both stay offline-runnable with the `stub` agent.
+
+## Toolchains
+
+The suites need `go` (1.22 or newer) or a JDK 21 (`javac`, `java`) on `PATH`. Set `GOTOOLCHAIN=local` on machines without network access to avoid toolchain downloads. Both are installed in CI by `scripts/check.sh`'s workflow.
