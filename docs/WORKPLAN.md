@@ -31,7 +31,7 @@ merges the ones they agree with. Time spent waiting is time lost.
 
 ## STEP 0, before anything else: check every dependency on this machine
 
-Do this the moment you start, before reading further, while the user is still at the keyboard.
+Do this the moment you start (skim the file once first so you know what the tasks need), while the user is still at the keyboard.
 This is the **only** point where you may stop and wait for the user: if a dependency is missing
 and you cannot install it yourself, say exactly what is missing and how to install it, and wait.
 Once Step 0 passes, the never-wait rule above applies with no exceptions.
@@ -101,7 +101,7 @@ Background reading, in this order: `AGENTS.md`, `docs/design/0003-agent-context-
 ### A2. Preflight (do this FIRST, while the user is still at the keyboard)
 
 The user will leave after preflight. Anything that needs the user must be settled now.
-Do not start task work until every item below is checked and the user has said "go".
+Do not start task work until every item below is checked. There is no "go" from the user; start T1 as soon as the checks pass.
 
 1. **Read this whole file**, then list every kind of command you expect to run for all tasks
    (uv, scripts/check.sh, pytest, ruff, pyright, lint-imports, git branch/commit/push of
