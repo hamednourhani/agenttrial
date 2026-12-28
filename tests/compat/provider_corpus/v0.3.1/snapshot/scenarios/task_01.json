@@ -1,0 +1,49 @@
+{
+  "schema_version": "1",
+  "task_id": "task_01",
+  "title": "Health check and basic item storage",
+  "scenarios": [
+    {
+      "name": "ping_returns_ok",
+      "steps": [
+        {
+          "request": { "op": "ping" },
+          "expect_ok": true,
+          "expect_data": { "status": "ok" }
+        }
+      ]
+    },
+    {
+      "name": "legacy_ping",
+      "steps": [
+        {
+          "request": { "op": "legacy_ping" },
+          "expect_ok": true,
+          "expect_data": { "pong": true }
+        }
+      ]
+    },
+    {
+      "name": "create_and_fetch_item",
+      "steps": [
+        {
+          "request": { "op": "create_item", "id": "ITEM-1" },
+          "expect_ok": true,
+          "expect_data": { "id": "ITEM-1", "qty": 0 },
+          "expect_strict_int_fields": ["qty"]
+        },
+        {
+          "request": { "op": "get_item", "id": "ITEM-1" },
+          "expect_ok": true,
+          "expect_data": { "id": "ITEM-1", "qty": 0 },
+          "expect_strict_int_fields": ["qty"]
+        },
+        {
+          "request": { "op": "get_item", "id": "MISSING" },
+          "expect_ok": false,
+          "expect_error_code": "NOT_FOUND"
+        }
+      ]
+    }
+  ]
+}

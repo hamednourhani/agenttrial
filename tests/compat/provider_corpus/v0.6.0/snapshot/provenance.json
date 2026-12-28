@@ -1,0 +1,17 @@
+{
+  "schema_version": "1",
+  "experiment_id": "provider",
+  "created_at": "2026-12-27T23:44:10Z",
+  "suite": {
+    "suite_id": "minimal-v1",
+    "suite_schema_version": "1",
+    "git_commit": "0afa4ca146d4dfd23c95e9cd17a75fcbd486d9d1",
+    "git_dirty": false,
+    "sha256": "9c09e9f068ab5d3e62e06fb14b02b3819219bdfec9e0ba44f3ba2dade3a45a4d"
+  },
+  "runner": {
+    "name": "agenttrial",
+    "version": "0.6.0",
+    "git_commit": "0afa4ca146d4dfd23c95e9cd17a75fcbd486d9d1"
+  }
+}

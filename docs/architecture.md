@@ -233,6 +233,8 @@ agenttrial/
 │   ├── acceptance/             # Engine requirements through the 5 protocols only (blind delivery, state table, recovery, tamper, forks, isolation, privacy), using fakekit
 │   ├── fakekit/                # Contract-verified fakes for Workspace, Agent, SmokeCheck, Gate, Metrics + engine harness
 │   ├── wiring/                 # Real executable and loopback direct_api end-to-end (exit codes, --json purity, locks, HTTP)
+│   ├── compat/                 # Frozen runs from every release (v0.1.0 on): status, report, and fork must still read them
+│   ├── canary/                 # Out-of-tree Agent, Gate, SmokeCheck and Metrics for a made-up language, public contracts only
 │   ├── scripts/                # Contributor tooling tests (gatekeeper hook)
 │   ├── skills/                 # Bundled skill invariants
 │   └── allowed_deps.txt        # Runtime dependency allow-list
