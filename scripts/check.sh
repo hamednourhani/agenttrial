@@ -16,6 +16,7 @@ echo "==> validate minimal-v1"
 uv run agenttrial validate examples/minimal-v1
 uv run agenttrial validate examples/minimal-go
 uv run agenttrial validate examples/minimal-java
+uv run agenttrial validate examples/minimal-typescript
 
 echo "==> pytest"
 uv run pytest

@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-_SUITES = ["minimal-go", "minimal-java"]
+_SUITES = ["minimal-go", "minimal-java", "minimal-typescript"]
 _LOCAL_PATH_RE = re.compile(r"/(?:home|Users)/[A-Za-z0-9._-]+")
 
 
