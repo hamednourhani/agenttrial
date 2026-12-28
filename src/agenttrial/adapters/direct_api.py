@@ -902,9 +902,7 @@ class DirectApiAgent:
 
                 if not isinstance(payload.get("usage"), dict):
                     usage_missing = True
-                    logger.warning(
-                        "provider response omitted usage; reporting cost as n/a"
-                    )
+                    logger.warning("provider response omitted usage; reporting cost as n/a")
                 in_tok, cached_tok, out_tok, reason_tok = _extract_usage(payload)
                 total_in += in_tok
                 total_cached += cached_tok

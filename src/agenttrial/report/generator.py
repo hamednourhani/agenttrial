@@ -66,8 +66,10 @@ def compute_mttr_episodes(
             regressed_ids.update(ev.regression_task_ids)
             if not has_reg:
                 costs = [item.cost_usd for item in active]
-                total_cost = None if any(c is None for c in costs) else float(
-                    sum(c for c in costs if c is not None)
+                total_cost = (
+                    None
+                    if any(c is None for c in costs)
+                    else float(sum(c for c in costs if c is not None))
                 )
                 episodes.append(
                     {
@@ -90,8 +92,8 @@ def compute_mttr_episodes(
 
     if active is not None:
         costs = [item.cost_usd for item in active]
-        total_cost = None if any(c is None for c in costs) else float(
-            sum(c for c in costs if c is not None)
+        total_cost = (
+            None if any(c is None for c in costs) else float(sum(c for c in costs if c is not None))
         )
         episodes.append(
             {
@@ -285,9 +287,7 @@ def build_report_data(
             }
         )
 
-        served_models = sorted(
-            {e.served_model for e in rep_iters if e.served_model is not None}
-        )
+        served_models = sorted({e.served_model for e in rep_iters if e.served_model is not None})
 
         arms_out.append(
             {
@@ -371,15 +371,11 @@ def render_report_markdown(data: dict[str, Any]) -> str:
         if arm.get("description"):
             note_parts.append(_sanitize_md_cell(str(arm["description"])))
         if arm.get("reasoning_effort"):
-            note_parts.append(
-                f"reasoning_effort={_sanitize_md_cell(str(arm['reasoning_effort']))}"
-            )
+            note_parts.append(f"reasoning_effort={_sanitize_md_cell(str(arm['reasoning_effort']))}")
         if arm["forked_from"] is not None:
             src = arm["forked_from"]
             src_label = (
-                f"{src['experiment_id']}/{src['arm']}"
-                if src.get("experiment_id")
-                else src["arm"]
+                f"{src['experiment_id']}/{src['arm']}" if src.get("experiment_id") else src["arm"]
             )
             note_parts.append(f"Forked from {src_label} at {src['task_id']}")
         arm_note = "; ".join(note_parts) if note_parts else "-"
@@ -440,9 +436,7 @@ def render_report_markdown(data: dict[str, Any]) -> str:
     _flush_md_pending(pending_buf)
 
     mttr_rows = [
-        (arm["arm"], arm["run_id"], ep)
-        for arm in data["arms"]
-        for ep in arm["mttr_episodes"]
+        (arm["arm"], arm["run_id"], ep) for arm in data["arms"] for ep in arm["mttr_episodes"]
     ]
     if mttr_rows:
         lines.extend(
@@ -491,9 +485,7 @@ def render_report_text(data: dict[str, Any]) -> str:
         if arm["forked_from"] is not None:
             src = arm["forked_from"]
             src_label = (
-                f"{src['experiment_id']}/{src['arm']}"
-                if src.get("experiment_id")
-                else src["arm"]
+                f"{src['experiment_id']}/{src['arm']}" if src.get("experiment_id") else src["arm"]
             )
             fork_suffix = f" [Forked from {src_label} at {src['task_id']}]"
         desc_suffix = f" - {arm['description']}" if arm.get("description") else ""

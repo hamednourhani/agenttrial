@@ -10,9 +10,7 @@ from typing import Any
 
 def canonical_agent_config_sha256(agent_config: Any) -> str:
     """SHA-256 of the canonical JSON form (sorted keys, compact separators) of ``agent_config``."""
-    canonical = json.dumps(
-        agent_config, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-    )
+    canonical = json.dumps(agent_config, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 

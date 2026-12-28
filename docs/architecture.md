@@ -210,6 +210,7 @@ agenttrial/
 │   ├── cli.py                  # Composition root: flags, ID validation, adapter wiring, --json, exit codes
 │   ├── core/                   # Orchestration (stdlib + contracts only); AGENTS.md + CLAUDE.md folder rules
 │   │   ├── engine.py           # ExperimentEngine: pipeline, inner loop, resume, fork
+│   │   ├── turn_support.py     # per-turn helpers: token tally, heartbeat, iteration event
 │   │   ├── models.py           # Canonical internal models
 │   │   ├── schemas.py          # SchemaRegistry + in-memory upcasters
 │   │   ├── registry.py         # AdapterRegistry (type discriminator -> factory, config schema)

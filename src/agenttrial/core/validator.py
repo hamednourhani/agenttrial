@@ -282,9 +282,7 @@ def _validate_scenarios(
                 )
 
             raw_steps = (
-                raw_scenarios[sc_idx].get("steps", [])
-                if sc_idx < len(raw_scenarios)
-                else []
+                raw_scenarios[sc_idx].get("steps", []) if sc_idx < len(raw_scenarios) else []
             )
             for step_idx, step in enumerate(scenario.steps):
                 raw_step = raw_steps[step_idx] if step_idx < len(raw_steps) else {}

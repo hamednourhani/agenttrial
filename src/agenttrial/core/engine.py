@@ -7,12 +7,9 @@ forking, metrics isolation, and no-silent-degradation logging/telemetry.
 
 from __future__ import annotations
 
-import contextvars
 import logging
 import re
 import shutil
-import threading
-import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -27,7 +24,7 @@ from agenttrial.contracts.defaults import (
     DEFAULT_TASK_LIMITS,
     get_package_version,
 )
-from agenttrial.contracts.protocols import Agent, Metrics, SmokeCheck, Workspace
+from agenttrial.contracts.protocols import Agent, Gate, Metrics, SmokeCheck, Workspace
 from agenttrial.contracts.types import (
     AgentRequest,
     AgentResult,
@@ -79,6 +76,11 @@ from agenttrial.core.treatment import (
     treatment_paths,
     validate_context_inputs,
     write_treatment,
+)
+from agenttrial.core.turn_support import (
+    TurnTally,
+    iteration_finished_payload,
+    run_turn_with_heartbeat,
 )
 from agenttrial.core.validator import natural_sort_key
 
@@ -232,9 +234,7 @@ def _is_count(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _merge_extension_counters(
-    base: Mapping[str, Any], extra: Mapping[str, Any]
-) -> dict[str, Any]:
+def _merge_extension_counters(base: Mapping[str, Any], extra: Mapping[str, Any]) -> dict[str, Any]:
     """Merge one adapter's extension dict: sum integer counts and ``{str: count}`` maps.
 
     Adapter ``extensions`` entries storing raw ``int`` or ``{str: int}`` values are
@@ -264,9 +264,7 @@ def _merge_extension_counters(
                     elif name == _EXTENSION_OTHER_KEY:
                         counts[name] = count
                     elif regular_keys >= _EXTENSION_MAP_MAX_KEYS:
-                        counts[_EXTENSION_OTHER_KEY] = (
-                            counts.get(_EXTENSION_OTHER_KEY, 0) + count
-                        )
+                        counts[_EXTENSION_OTHER_KEY] = counts.get(_EXTENSION_OTHER_KEY, 0) + count
                     else:
                         counts[name] = count
                         regular_keys += 1
@@ -374,10 +372,7 @@ def _extract_prev_op_limits(
             if event.provider_retries is not None:
                 prev_retries = event.provider_retries
             continue
-        if (
-            not isinstance(event, ExperimentNoteEvent)
-            or event.note_kind != "limits_changed"
-        ):
+        if not isinstance(event, ExperimentNoteEvent) or event.note_kind != "limits_changed":
             continue
         resp_diff = event.details.get("max_response_tokens")
         if isinstance(resp_diff, dict):
@@ -423,8 +418,7 @@ def _resolve_metrics_blocks(
         if name not in ordered:
             ordered.append(name)
     return tuple(
-        suite_by_name.get(name, AdapterConfigBlock(type=name, config={}))
-        for name in ordered
+        suite_by_name.get(name, AdapterConfigBlock(type=name, config={})) for name in ordered
     )
 
 
@@ -469,6 +463,71 @@ def _find_fork_source_commit(
             break
     commit = next_commit if next_commit is not None else workspace.current_commit(source_ws_path)
     return chosen_task, commit, inherited
+
+
+@dataclass(frozen=True)
+class _RunParts:
+    """Run-scoped objects that exist before the adapters are built."""
+
+    logger: logging.Logger
+    workspace: Workspace
+    workspace_path: Path
+    scrubber: PathScrubber
+    run_lock: RunLock
+    event_logger: EventLogger
+    formatter: FeedbackFormatter
+    log_path: Path
+
+
+@dataclass
+class _RunCtx:
+    """Everything one arm run needs while it walks its tasks."""
+
+    config: RunConfig
+    suite: SuiteSpec
+    treatment: TreatmentSpec
+    agent: Agent
+    smoke_check: SmokeCheck
+    gate: Gate
+    formatter: FeedbackFormatter
+    scrubber: PathScrubber
+    logger: logging.Logger
+    run_lock: RunLock
+    event_logger: EventLogger
+    workspace: Workspace
+    workspace_path: Path
+    snapshot_dir: Path
+    standing_brief: str | None
+    context_blocks: Any
+    max_response_tokens: int
+    metrics_collectors: tuple[Metrics, ...]
+    metrics_names: tuple[str, ...]
+    export_dir: Path
+    log_path: Path
+    passed_tasks: set[str]
+    last_started_by_task: dict[str, TaskStartedEvent]
+    last_started_overall: TaskStartedEvent | None
+    prev_op_limits: Any
+    new_op_limits: Any
+    served_model_warned: bool = False
+    limits_note_emitted: bool = False
+
+
+@dataclass
+class _TaskState:
+    """One task attempt in flight."""
+
+    task_id: str
+    attempt: int
+    base_commit: str
+    next_prompt: str
+    next_kind: str = "task"
+    attempt_tokens: int = 0
+    tally: TurnTally = field(default_factory=TurnTally)
+    iterations_used: int = 0
+    last_regressions: tuple[str, ...] = ()
+    stop_reason: StopReason = "max_iters"
+    error: ErrorInfo | None = None
 
 
 class ExperimentEngine:
@@ -777,25 +836,551 @@ class ExperimentEngine:
             return treatment
 
         if is_new_arm:
-            treatment = self._build_new_treatment(
-                experiment_dir, config, suite, None, scrubber
-            )
+            treatment = self._build_new_treatment(experiment_dir, config, suite, None, scrubber)
             workspace.prepare(workspace_path)
             return treatment
 
         if config.treatment_input is not None:
-            msg = (
-                f"Treatment is frozen for arm {config.arm!r}; "
-                "omit treatment flags on resume"
-            )
+            msg = f"Treatment is frozen for arm {config.arm!r}; omit treatment flags on resume"
             raise TreatmentFrozenError(msg)
         treatment = load_treatment(experiment_dir, config.arm, self._schemas)
         if not workspace_path.exists():
             workspace.prepare(workspace_path)
         return treatment
 
-    def run(self, config: RunConfig) -> RunSummary:
-        """Create, resume, extend, or fork an experiment arm and return ``RunSummary``."""
+    def _begin_task(self, ctx: _RunCtx, task_id: str) -> _TaskState:
+        """Pick attempt and base commit (fresh or resumed), emit notes and ``task_started``."""
+        config, logger = ctx.config, ctx.logger
+        prior_start = ctx.last_started_by_task.get(task_id)
+        reference_limits = (
+            prior_start.limits
+            if prior_start is not None
+            else (ctx.last_started_overall.limits if ctx.last_started_overall is not None else None)
+        )
+        if prior_start is not None:
+            attempt = prior_start.attempt + 1
+            base_commit = prior_start.base_commit
+            ctx.workspace.reset_to_commit(ctx.workspace_path, base_commit)
+            resume_msg = f"Resuming {task_id} at attempt {attempt} from {base_commit[:8]}"
+            logger.info("%s", resume_msg)
+            self._emit_note(
+                ctx.event_logger,
+                config,
+                note_kind="task_resumed",
+                task_id=task_id,
+                message=resume_msg,
+                details={"attempt": attempt, "base_commit": base_commit},
+            )
+        else:
+            attempt = 1
+            base_commit = ctx.workspace.current_commit(ctx.workspace_path)
+
+        if not ctx.limits_note_emitted and reference_limits is not None:
+            diffs = _compute_resume_limits_diff(
+                reference_limits, config.limits, ctx.prev_op_limits, ctx.new_op_limits
+            )
+            if diffs:
+                limits_msg = f"Limits changed on resume for {task_id}: {diffs}"
+                logger.info("%s", limits_msg)
+                self._emit_note(
+                    ctx.event_logger,
+                    config,
+                    note_kind="limits_changed",
+                    task_id=task_id,
+                    message=limits_msg,
+                    details=diffs,
+                )
+                ctx.limits_note_emitted = True
+
+        if prior_start is not None and (
+            prior_start.runner_version != config.runner_version
+            or prior_start.runner_git_commit != config.runner_git_commit
+        ):
+            runner_msg = (
+                f"Runner changed on resume: {prior_start.runner_version} -> {config.runner_version}"
+            )
+            logger.info("%s", runner_msg)
+            self._emit_note(
+                ctx.event_logger,
+                config,
+                note_kind="runner_changed",
+                task_id=task_id,
+                message=runner_msg,
+                details={
+                    "old_version": prior_start.runner_version,
+                    "new_version": config.runner_version,
+                    "old_git_commit": prior_start.runner_git_commit,
+                    "new_git_commit": config.runner_git_commit,
+                },
+            )
+
+        set_log_context(task_id=task_id, attempt=attempt, iteration=None)
+        ctx.event_logger.append(
+            {
+                "schema_version": CURRENT_RUN_LOG_SCHEMA_VERSION,
+                "event": "task_started",
+                "experiment_id": config.experiment_id,
+                "arm": config.arm,
+                "run_id": config.run_id,
+                "task_id": task_id,
+                "attempt": attempt,
+                "timestamp": _utc_now_iso(),
+                "base_commit": base_commit,
+                "runner_version": config.runner_version,
+                "runner_git_commit": config.runner_git_commit,
+                "limits": {
+                    "max_iters": config.limits.max_iters,
+                    "max_task_tokens": config.limits.max_task_tokens,
+                    "auto_smoke_retries": config.limits.auto_smoke_retries,
+                    "step_cap": config.limits.step_cap,
+                    "request_timeout": config.request_timeout,
+                    "provider_retries": config.provider_retries,
+                },
+            }
+        )
+        task_prompt = (ctx.snapshot_dir / ctx.suite.tasks_dir / f"{task_id}.md").read_text(
+            encoding="utf-8"
+        )
+        return _TaskState(
+            task_id=task_id, attempt=attempt, base_commit=base_commit, next_prompt=task_prompt
+        )
+
+    @staticmethod
+    def _iteration_ids(ctx: _RunCtx, ts: _TaskState, iteration: int) -> dict[str, Any]:
+        return {
+            "experiment_id": ctx.config.experiment_id,
+            "arm": ctx.config.arm,
+            "run_id": ctx.config.run_id,
+            "task_id": ts.task_id,
+            "attempt": ts.attempt,
+            "iteration": iteration,
+        }
+
+    def _note_turn(self, ctx: _RunCtx, ts: _TaskState, telemetry: ExecutionTelemetry) -> None:
+        """Warn about provider retries and a served model that differs from the request."""
+        if telemetry.provider_retries > 0:
+            ctx.logger.warning(
+                "provider retried %d time(s) (backoff %dms)",
+                telemetry.provider_retries,
+                telemetry.backoff_ms,
+            )
+        requested = ctx.treatment.model
+        if (
+            ctx.served_model_warned
+            or telemetry.served_model is None
+            or requested is None
+            or telemetry.served_model == requested
+        ):
+            return
+        ctx.served_model_warned = True
+        message = (
+            f"served_model {telemetry.served_model!r} differs from requested model {requested!r}"
+        )
+        ctx.logger.warning("%s", message)
+        self._emit_note(
+            ctx.event_logger,
+            ctx.config,
+            note_kind="free",
+            task_id=ts.task_id,
+            message=message,
+            details={"requested_model": requested, "served_model": telemetry.served_model},
+        )
+
+    def _finish_infra_iteration(
+        self,
+        ctx: _RunCtx,
+        ts: _TaskState,
+        iteration: int,
+        telemetry: ExecutionTelemetry,
+        error: ErrorInfo | None,
+        smoke: SmokeResult | None,
+        smoke_retries: int,
+        *,
+        during_smoke: bool,
+    ) -> None:
+        """Record an ``infra_error`` iteration (provider failed) and end the attempt."""
+        where = "provider error during smoke retry" if during_smoke else "provider error"
+        ctx.logger.error(
+            "%s %s -> infra_error (exit 7). Resume: agenttrial run --experiment-id %s --arm %s",
+            where,
+            error.message if error else "unknown",
+            ctx.config.experiment_id,
+            ctx.config.arm,
+        )
+        diff = ctx.workspace.diff_stats(ctx.workspace_path, ts.base_commit)
+        ts.tally.add(telemetry)
+        smoke_fields = {
+            "smoke_retries": smoke_retries,
+            "smoke_passed_final": False if smoke else None,
+            "smoke_kind": smoke.kind if smoke else None,
+            "smoke_summary": smoke.summary if smoke else "",
+        }
+        ctx.event_logger.append(
+            iteration_finished_payload(
+                self._iteration_ids(ctx, ts, iteration),
+                telemetry,
+                diff,
+                agent_stop_reason="infra_error",
+                error=_error_to_dict(error),
+                timestamp=_utc_now_iso(),
+                smoke=smoke_fields,
+            )
+        )
+        ts.stop_reason = "infra_error"
+        ts.error = error
+
+    def _run_iteration(self, ctx: _RunCtx, ts: _TaskState, iteration: int) -> bool:
+        """One agent turn, smoke stage, gate and event. Returns ``True`` to end the attempt."""
+        config, logger = ctx.config, ctx.logger
+        ts.iterations_used = iteration
+        set_log_context(iteration=iteration)
+        ctx.run_lock.write_state(
+            "agent_turn", task_id=ts.task_id, attempt=ts.attempt, iteration=iteration
+        )
+        req = AgentRequest(
+            task_id=ts.task_id,
+            attempt=ts.attempt,
+            kind="task" if ts.next_kind == "task" else "gate_feedback",
+            iteration=iteration,
+            workspace_path=ctx.workspace_path,
+            prompt=ts.next_prompt,
+            standing_brief=ctx.standing_brief,
+            context_blocks=ctx.context_blocks,
+            max_response_tokens=ctx.max_response_tokens,
+            remaining_tokens=max(0, config.limits.max_task_tokens - ts.attempt_tokens),
+            step_cap=config.limits.step_cap,
+            session_mode=ctx.treatment.session_mode,
+        )
+        agent_res = run_turn_with_heartbeat(ctx.agent, req, config.heartbeat_seconds, logger)
+        telemetry = agent_res.telemetry
+        agent_stop: AgentStopReason = agent_res.stop_reason
+        turn_error = agent_res.error
+        self._note_turn(ctx, ts, telemetry)
+
+        if agent_stop == "infra_error":
+            self._finish_infra_iteration(
+                ctx, ts, iteration, telemetry, turn_error, None, 0, during_smoke=False
+            )
+            return True
+        if agent_stop == "context_overflow":
+            logger.error(
+                "context_overflow (exit 6): %s",
+                turn_error.message if turn_error else "context length exceeded",
+            )
+
+        # Smoke stage: skipped when auto_smoke_retries == 0; no retries on agent cap.
+        ctx.run_lock.write_state(
+            "smoke_check", task_id=ts.task_id, attempt=ts.attempt, iteration=iteration
+        )
+        smoke, smoke_retries, smoke_extra, smoke_agent_res = self._run_smoke_stage(
+            ctx.smoke_check,
+            ctx.agent,
+            ctx.workspace_path,
+            dict(ctx.suite.smoke_check.config),
+            req,
+            config.limits.auto_smoke_retries,
+            logger,
+            allow_retries=(agent_stop == "completed"),
+        )
+        if smoke_extra is not None:
+            telemetry = _merge_telemetry(telemetry, smoke_extra)
+        if smoke_agent_res is not None:
+            if smoke_agent_res.stop_reason in {"token_cap", "step_cap", "context_overflow"}:
+                agent_stop = smoke_agent_res.stop_reason
+                if smoke_agent_res.error is not None:
+                    turn_error = smoke_agent_res.error
+            if smoke_agent_res.stop_reason == "infra_error":
+                self._finish_infra_iteration(
+                    ctx,
+                    ts,
+                    iteration,
+                    telemetry,
+                    smoke_agent_res.error,
+                    smoke,
+                    smoke_retries,
+                    during_smoke=True,
+                )
+                return True
+        return self._gate_and_decide(
+            ctx, ts, iteration, telemetry, agent_stop, turn_error, smoke, smoke_retries
+        )
+
+    def _gate_and_decide(
+        self,
+        ctx: _RunCtx,
+        ts: _TaskState,
+        iteration: int,
+        telemetry: ExecutionTelemetry,
+        agent_stop: AgentStopReason,
+        turn_error: ErrorInfo | None,
+        smoke: SmokeResult | None,
+        smoke_retries: int,
+    ) -> bool:
+        """Run the gate (always), log the iteration, and decide whether the attempt ends."""
+        config, logger = ctx.config, ctx.logger
+        task_id = ts.task_id
+        ctx.run_lock.write_state("gate", task_id=task_id, attempt=ts.attempt, iteration=iteration)
+        gate_res: GateResult = ctx.gate.evaluate(
+            ctx.snapshot_dir, ctx.workspace_path, task_id, dict(ctx.suite.gate.config)
+        )
+        infra_gate_kinds = sorted(
+            {f.kind for f in gate_res.failures if f.kind in {"timeout", "crash"}}
+        )
+        if infra_gate_kinds:
+            logger.error("gate %s failure(s) detected on %s", ", ".join(infra_gate_kinds), task_id)
+
+        formatted_text, capped_failures, truncated = ctx.formatter.format_failures(
+            gate_res.failures
+        )
+        if truncated is not None:
+            logger.info(
+                "gate feedback truncated: showing %d of %d failures",
+                truncated.shown,
+                truncated.total,
+            )
+        regression_ids = tuple(
+            sorted(
+                {f.task_id for f in gate_res.failures if f.task_id != task_id},
+                key=natural_sort_key,
+            )
+        )
+        ts.last_regressions = regression_ids
+        failure_class = derive_failure_class(gate_res.failures, task_id)
+        diff: DiffStats = ctx.workspace.diff_stats(ctx.workspace_path, ts.base_commit)
+        ts.tally.add(telemetry)
+        ts.attempt_tokens += telemetry.input_tokens + telemetry.output_tokens
+
+        ctx.event_logger.append(
+            iteration_finished_payload(
+                self._iteration_ids(ctx, ts, iteration),
+                telemetry,
+                diff,
+                agent_stop_reason=agent_stop,
+                error=_error_to_dict(turn_error),
+                timestamp=_utc_now_iso(),
+                smoke={
+                    "smoke_retries": smoke_retries,
+                    "smoke_passed_final": None if smoke is None else smoke.passed,
+                    "smoke_kind": "skipped" if smoke is None else smoke.kind,
+                    "smoke_summary": "" if smoke is None else ctx.scrubber.scrub(smoke.summary),
+                },
+                gate={
+                    "gate_passed": gate_res.passed,
+                    "active_passed": gate_res.active_passed,
+                    "active_total": gate_res.active_total,
+                    "failed_ids": list(gate_res.failed_ids[:15]),
+                    "failures": [_failure_to_dict(f) for f in capped_failures],
+                    "feedback_truncated": (
+                        None
+                        if truncated is None
+                        else {"shown": truncated.shown, "total": truncated.total}
+                    ),
+                    "regression_task_ids": list(regression_ids),
+                    "failure_class": failure_class,
+                },
+            )
+        )
+
+        if gate_res.passed:
+            logger.info(
+                "gate PASS %d/%d (%d %s, %s, %.1fs)",
+                gate_res.active_passed,
+                gate_res.active_total,
+                iteration,
+                "iter" if iteration == 1 else "iters",
+                ts.tally.cost_label(),
+                ts.tally.wall_ms / 1000.0,
+            )
+            ts.stop_reason = "passed"
+            ts.error = None
+            return True
+        if (
+            agent_stop == "step_cap"
+            or agent_stop == "token_cap"
+            or agent_stop == "context_overflow"
+        ):
+            ts.stop_reason = agent_stop
+            ts.error = turn_error
+            return True
+        if ts.attempt_tokens >= config.limits.max_task_tokens:
+            ts.stop_reason = "token_cap"
+            ts.error = None
+            return True
+        more = iteration < config.limits.max_iters
+        logger.info(
+            "gate FAIL %d/%d, class=%s -> %s",
+            gate_res.active_passed,
+            gate_res.active_total,
+            failure_class or "-",
+            (
+                f"retrying iter {iteration + 1}/{config.limits.max_iters}"
+                if more
+                else f"max_iters ({config.limits.max_iters}) reached"
+            ),
+        )
+        ts.next_prompt = formatted_text
+        ts.next_kind = "gate_feedback"
+        return False
+
+    def _finish_task(self, ctx: _RunCtx, ts: _TaskState) -> RunSummary | None:
+        """Commit a passed task, collect metrics, export, log ``task_finished``.
+
+        Returns a summary when the arm must stop here, otherwise ``None``.
+        """
+        config, task_id = ctx.config, ts.task_id
+        passed = ts.stop_reason == "passed"
+        if passed:
+            ctx.workspace.commit_task(ctx.workspace_path, task_id)
+            ctx.passed_tasks.add(task_id)
+        ctx.run_lock.write_state(
+            "metrics", task_id=task_id, attempt=ts.attempt, iteration=ts.iterations_used
+        )
+        metrics_payload = self._collect_metrics(
+            ctx.metrics_collectors,
+            ctx.metrics_names,
+            ctx.workspace_path,
+            ts.base_commit,
+            ctx.logger,
+        )
+        ctx.workspace.export_clean(ctx.workspace_path, ctx.export_dir)
+        tally = ts.tally
+        ctx.event_logger.append(
+            {
+                "schema_version": CURRENT_RUN_LOG_SCHEMA_VERSION,
+                "event": "task_finished",
+                "experiment_id": config.experiment_id,
+                "arm": config.arm,
+                "run_id": config.run_id,
+                "task_id": task_id,
+                "attempt": ts.attempt,
+                "timestamp": _utc_now_iso(),
+                "passed": passed,
+                "stop_reason": ts.stop_reason,
+                "error": _error_to_dict(ts.error),
+                "iterations_used": max(1, ts.iterations_used),
+                "regression_task_ids": list(ts.last_regressions),
+                "total_input_tokens": sum(tally.inputs),
+                "total_cached_tokens": sum(tally.cached),
+                "total_output_tokens": sum(tally.outputs),
+                "total_reasoning_tokens": _sum_optional_int(tally.reasoning),
+                "total_cost_usd": _sum_optional_float(tally.costs),
+                "total_wall_time_ms": tally.wall_ms,
+                "metrics": metrics_payload,
+            }
+        )
+        if passed:
+            return None
+        outcome = RunOutcome.INFRA_ERROR if ts.stop_reason == "infra_error" else RunOutcome.STALLED
+        ctx.run_lock.write_state(
+            outcome.value, task_id=task_id, attempt=ts.attempt, iteration=ts.iterations_used
+        )
+        return RunSummary(
+            outcome=outcome,
+            experiment_id=config.experiment_id,
+            arm=config.arm,
+            run_id=config.run_id,
+            tasks_passed=len(ctx.passed_tasks),
+            stopped_task_id=task_id,
+            stop_reason=ts.stop_reason,
+            log_path=ctx.log_path,
+        )
+
+    def _build_ctx(
+        self,
+        config: RunConfig,
+        experiment_dir: Path,
+        suite: SuiteSpec,
+        treatment: TreatmentSpec,
+        existing_events: Sequence[RunLogEvent],
+        parts: _RunParts,
+    ) -> _RunCtx:
+        """Create the adapters for this arm and gather resume state from earlier events."""
+        snapshot_dir = experiment_dir / "snapshot"
+        logger = parts.logger
+        workspace, workspace_path = parts.workspace, parts.workspace_path
+        scrubber, run_lock = parts.scrubber, parts.run_lock
+        event_logger, formatter, log_path = parts.event_logger, parts.formatter, parts.log_path
+        if treatment.context_skipped:
+            skipped_labels = ", ".join(s.label for s in treatment.context_skipped)
+            logger.warning("skipped --context entries: %s", skipped_labels)
+
+        agent = self._adapters.create_agent(treatment.agent, treatment, config.api_key)
+        smoke_check = self._adapters.create_smoke_check(suite.smoke_check)
+        gate = self._adapters.create_gate(suite.gate)
+        metrics_blocks = _resolve_metrics_blocks(suite, treatment.metrics_collectors)
+        metrics_names = tuple(block.type for block in metrics_blocks)
+        metrics_collectors = tuple(self._adapters.create_metrics(block) for block in metrics_blocks)
+
+        standing_brief = (
+            (snapshot_dir / suite.standing_brief).read_text(encoding="utf-8")
+            if suite.standing_brief is not None
+            else None
+        )
+        context_blocks = load_snapshotted_context_blocks(experiment_dir, treatment)
+
+        effective_max_response_tokens = (
+            config.max_response_tokens_override
+            if config.max_response_tokens_override is not None
+            else treatment.max_response_tokens
+        )
+
+        passed_tasks: set[str] = set()
+        if treatment.forked_from is not None:
+            passed_tasks.update(treatment.forked_from.inherited_task_ids)
+        last_started_by_task: dict[str, TaskStartedEvent] = {}
+        last_started_overall: TaskStartedEvent | None = None
+        for event in existing_events:
+            if event.arm != config.arm or event.run_id != config.run_id:
+                continue
+            if isinstance(event, TaskStartedEvent):
+                last_started_by_task[event.task_id] = event
+                last_started_overall = event
+            elif isinstance(event, TaskFinishedEvent) and event.passed:
+                passed_tasks.add(event.task_id)
+        prev_op_limits = _extract_prev_op_limits(
+            existing_events, config.arm, config.run_id, treatment.max_response_tokens
+        )
+        new_op_limits = (
+            effective_max_response_tokens,
+            config.request_timeout,
+            config.provider_retries,
+        )
+        export_dir = experiment_dir / "code" / config.arm / config.run_id
+        return _RunCtx(
+            config=config,
+            suite=suite,
+            treatment=treatment,
+            agent=agent,
+            smoke_check=smoke_check,
+            gate=gate,
+            formatter=formatter,
+            scrubber=scrubber,
+            logger=logger,
+            run_lock=run_lock,
+            event_logger=event_logger,
+            workspace=workspace,
+            workspace_path=workspace_path,
+            snapshot_dir=snapshot_dir,
+            standing_brief=standing_brief,
+            context_blocks=context_blocks,
+            max_response_tokens=effective_max_response_tokens,
+            metrics_collectors=metrics_collectors,
+            metrics_names=metrics_names,
+            export_dir=export_dir,
+            log_path=log_path,
+            passed_tasks=passed_tasks,
+            last_started_by_task=last_started_by_task,
+            last_started_overall=last_started_overall,
+            prev_op_limits=prev_op_limits,
+            new_op_limits=new_op_limits,
+        )
+
+    def _open_experiment(self, config: RunConfig) -> tuple[Path, ProvenanceSpec, Path | None, bool]:
+        """Create, fork or verify the experiment folder.
+
+        Returns ``(experiment_dir, provenance, created_dir, source_git_dirty)``; ``created_dir``
+        is set only when this call created the folder (so failures can remove it again).
+        """
         dirty_suite_warning = False
         created_experiment_dir: Path | None = None
         parsed_fork_exp: str | None = None
@@ -828,10 +1413,7 @@ class ExperimentEngine:
             except BaseException:
                 shutil.rmtree(experiment_dir, ignore_errors=True)
                 raise
-        elif (
-            not (config.runs_root / config.experiment_id).exists()
-            and parsed_fork_exp is not None
-        ):
+        elif not (config.runs_root / config.experiment_id).exists() and parsed_fork_exp is not None:
             if config.treatment_input is not None:
                 validate_context_inputs(config.treatment_input.context_paths)
             src_exp_dir = config.runs_root / parsed_fork_exp
@@ -861,6 +1443,16 @@ class ExperimentEngine:
             self._schemas.check_experiment_treatments(experiment_dir)
             if config.treatment_input is not None:
                 validate_context_inputs(config.treatment_input.context_paths)
+        return experiment_dir, target_provenance, created_experiment_dir, dirty_suite_warning
+
+    def run(self, config: RunConfig) -> RunSummary:
+        """Create, resume, extend, or fork an experiment arm and return ``RunSummary``."""
+        (
+            experiment_dir,
+            target_provenance,
+            created_experiment_dir,
+            dirty_suite_warning,
+        ) = self._open_experiment(config)
 
         snapshot_dir = experiment_dir / "snapshot"
         suite: SuiteSpec = self._schemas.load_file("suite", snapshot_dir / "suite.json")
@@ -945,646 +1537,42 @@ class ExperimentEngine:
             )
             arm_prepared = True
 
-            if treatment.context_skipped:
-                skipped_labels = ", ".join(s.label for s in treatment.context_skipped)
-                logger.warning("skipped --context entries: %s", skipped_labels)
-
-            agent = self._adapters.create_agent(treatment.agent, treatment, config.api_key)
-            smoke_check = self._adapters.create_smoke_check(suite.smoke_check)
-            gate = self._adapters.create_gate(suite.gate)
-            metrics_blocks = _resolve_metrics_blocks(suite, treatment.metrics_collectors)
-            metrics_names = tuple(block.type for block in metrics_blocks)
-            metrics_collectors = tuple(
-                self._adapters.create_metrics(block) for block in metrics_blocks
+            ctx = self._build_ctx(
+                config,
+                experiment_dir,
+                suite,
+                treatment,
+                existing_events,
+                _RunParts(
+                    logger=logger,
+                    workspace=workspace,
+                    workspace_path=workspace_path,
+                    scrubber=scrubber,
+                    run_lock=run_lock,
+                    event_logger=event_logger,
+                    formatter=formatter,
+                    log_path=log_handle.log_path,
+                ),
             )
-
-            standing_brief = (
-                (snapshot_dir / suite.standing_brief).read_text(encoding="utf-8")
-                if suite.standing_brief is not None
-                else None
-            )
-            context_blocks = load_snapshotted_context_blocks(experiment_dir, treatment)
-
-            effective_max_response_tokens = (
-                config.max_response_tokens_override
-                if config.max_response_tokens_override is not None
-                else treatment.max_response_tokens
-            )
-
-            passed_tasks: set[str] = set()
-            if treatment.forked_from is not None:
-                passed_tasks.update(treatment.forked_from.inherited_task_ids)
-            last_started_by_task: dict[str, TaskStartedEvent] = {}
-            last_started_overall: TaskStartedEvent | None = None
-            for event in existing_events:
-                if event.arm != config.arm or event.run_id != config.run_id:
-                    continue
-                if isinstance(event, TaskStartedEvent):
-                    last_started_by_task[event.task_id] = event
-                    last_started_overall = event
-                elif isinstance(event, TaskFinishedEvent) and event.passed:
-                    passed_tasks.add(event.task_id)
-            prev_op_limits = _extract_prev_op_limits(
-                existing_events, config.arm, config.run_id, treatment.max_response_tokens
-            )
-            new_op_limits = (
-                effective_max_response_tokens,
-                config.request_timeout,
-                config.provider_retries,
-            )
-            limits_note_emitted = False
-
-            served_model_warned = False
-            tasks_passed_count = len(passed_tasks)
-            export_dir = experiment_dir / "code" / config.arm / config.run_id
+            passed_tasks = ctx.passed_tasks
             next_pending = next((t for t in selected_task_ids if t not in passed_tasks), None)
             logger.info(
                 "start: %d tasks, %d passed, next %s",
                 len(selected_task_ids),
-                tasks_passed_count,
+                len(passed_tasks),
                 next_pending or "none",
             )
-
             for task_id in selected_task_ids:
                 if task_id in passed_tasks:
                     continue
-
-                prior_start = last_started_by_task.get(task_id)
-                reference_limits = (
-                    prior_start.limits
-                    if prior_start is not None
-                    else (last_started_overall.limits if last_started_overall is not None else None)
-                )
-                if prior_start is not None:
-                    attempt = prior_start.attempt + 1
-                    base_commit = prior_start.base_commit
-                    workspace.reset_to_commit(workspace_path, base_commit)
-                    resume_msg = f"Resuming {task_id} at attempt {attempt} from {base_commit[:8]}"
-                    logger.info("%s", resume_msg)
-                    self._emit_note(
-                        event_logger,
-                        config,
-                        note_kind="task_resumed",
-                        task_id=task_id,
-                        message=resume_msg,
-                        details={"attempt": attempt, "base_commit": base_commit},
-                    )
-                else:
-                    attempt = 1
-                    base_commit = workspace.current_commit(workspace_path)
-
-                if not limits_note_emitted and reference_limits is not None:
-                    diffs = _compute_resume_limits_diff(
-                        reference_limits, config.limits, prev_op_limits, new_op_limits
-                    )
-                    if diffs:
-                        limits_msg = f"Limits changed on resume for {task_id}: {diffs}"
-                        logger.info("%s", limits_msg)
-                        self._emit_note(
-                            event_logger,
-                            config,
-                            note_kind="limits_changed",
-                            task_id=task_id,
-                            message=limits_msg,
-                            details=diffs,
-                        )
-                        limits_note_emitted = True
-
-                if prior_start is not None and (
-                    prior_start.runner_version != config.runner_version
-                    or prior_start.runner_git_commit != config.runner_git_commit
-                ):
-                    runner_msg = (
-                        f"Runner changed on resume: "
-                        f"{prior_start.runner_version} -> {config.runner_version}"
-                    )
-                    logger.info("%s", runner_msg)
-                    self._emit_note(
-                        event_logger,
-                        config,
-                        note_kind="runner_changed",
-                        task_id=task_id,
-                        message=runner_msg,
-                        details={
-                            "old_version": prior_start.runner_version,
-                            "new_version": config.runner_version,
-                            "old_git_commit": prior_start.runner_git_commit,
-                            "new_git_commit": config.runner_git_commit,
-                        },
-                    )
-
-                set_log_context(task_id=task_id, attempt=attempt, iteration=None)
-                event_logger.append(
-                    {
-                        "schema_version": CURRENT_RUN_LOG_SCHEMA_VERSION,
-                        "event": "task_started",
-                        "experiment_id": config.experiment_id,
-                        "arm": config.arm,
-                        "run_id": config.run_id,
-                        "task_id": task_id,
-                        "attempt": attempt,
-                        "timestamp": _utc_now_iso(),
-                        "base_commit": base_commit,
-                        "runner_version": config.runner_version,
-                        "runner_git_commit": config.runner_git_commit,
-                        "limits": {
-                            "max_iters": config.limits.max_iters,
-                            "max_task_tokens": config.limits.max_task_tokens,
-                            "auto_smoke_retries": config.limits.auto_smoke_retries,
-                            "step_cap": config.limits.step_cap,
-                            "request_timeout": config.request_timeout,
-                            "provider_retries": config.provider_retries,
-                        },
-                    }
-                )
-
-                task_prompt = (snapshot_dir / suite.tasks_dir / f"{task_id}.md").read_text(
-                    encoding="utf-8"
-                )
-                next_prompt = task_prompt
-                next_kind = "task"
-                attempt_tokens = 0
-                iter_inputs: list[int] = []
-                iter_cached: list[int] = []
-                iter_outputs: list[int] = []
-                iter_reasoning: list[int | None] = []
-                iter_costs: list[float | None] = []
-                iter_wall_ms = 0
-                iterations_used = 0
-                last_regressions: tuple[str, ...] = ()
-                final_stop_reason: StopReason = "max_iters"
-                final_error: ErrorInfo | None = None
-
+                state = self._begin_task(ctx, task_id)
                 for iteration in range(1, config.limits.max_iters + 1):
-                    iterations_used = iteration
-                    set_log_context(iteration=iteration)
-                    run_lock.write_state(
-                        "agent_turn",
-                        task_id=task_id,
-                        attempt=attempt,
-                        iteration=iteration,
-                    )
-
-                    remaining = max(0, config.limits.max_task_tokens - attempt_tokens)
-                    req = AgentRequest(
-                        task_id=task_id,
-                        attempt=attempt,
-                        kind="task" if next_kind == "task" else "gate_feedback",
-                        iteration=iteration,
-                        workspace_path=workspace_path,
-                        prompt=next_prompt,
-                        standing_brief=standing_brief,
-                        context_blocks=context_blocks,
-                        max_response_tokens=effective_max_response_tokens,
-                        remaining_tokens=remaining,
-                        step_cap=config.limits.step_cap,
-                        session_mode=treatment.session_mode,
-                    )
-                    stop_hb = threading.Event()
-                    hb_start = time.monotonic()
-
-                    def _heartbeat(
-                        _stop: threading.Event = stop_hb,
-                        _start: float = hb_start,
-                    ) -> None:
-                        while not _stop.wait(config.heartbeat_seconds):
-                            elapsed = int(time.monotonic() - _start)
-                            logger.debug("agent turn %ds elapsed", elapsed)
-
-                    hb_thread: threading.Thread | None = None
-                    if config.heartbeat_seconds > 0:
-                        hb_ctx = contextvars.copy_context()
-                        hb_thread = threading.Thread(
-                            target=hb_ctx.run,
-                            args=(_heartbeat,),
-                            daemon=True,
-                        )
-                        hb_thread.start()
-                    try:
-                        agent_res = agent.run_turn(req)
-                    finally:
-                        stop_hb.set()
-                        if hb_thread is not None:
-                            hb_thread.join(timeout=1.0)
-                    telemetry = agent_res.telemetry
-                    agent_stop: AgentStopReason = agent_res.stop_reason
-                    turn_error = agent_res.error
-
-                    if telemetry.provider_retries > 0:
-                        logger.warning(
-                            "provider retried %d time(s) (backoff %dms)",
-                            telemetry.provider_retries,
-                            telemetry.backoff_ms,
-                        )
-                    if (
-                        not served_model_warned
-                        and telemetry.served_model is not None
-                        and treatment.model is not None
-                        and telemetry.served_model != treatment.model
-                    ):
-                        served_model_warned = True
-                        mismatch_msg = (
-                            f"served_model {telemetry.served_model!r} differs from "
-                            f"requested model {treatment.model!r}"
-                        )
-                        logger.warning("%s", mismatch_msg)
-                        self._emit_note(
-                            event_logger,
-                            config,
-                            note_kind="free",
-                            task_id=task_id,
-                            message=mismatch_msg,
-                            details={
-                                "requested_model": treatment.model,
-                                "served_model": telemetry.served_model,
-                            },
-                        )
-
-                    if agent_stop == "infra_error":
-                        logger.error(
-                            "provider error %s -> infra_error (exit 7). "
-                            "Resume: agenttrial run --experiment-id %s --arm %s",
-                            turn_error.message if turn_error else "unknown",
-                            config.experiment_id,
-                            config.arm,
-                        )
-                        diff = workspace.diff_stats(workspace_path, base_commit)
-                        iter_inputs.append(telemetry.input_tokens)
-                        iter_cached.append(telemetry.cached_tokens)
-                        iter_outputs.append(telemetry.output_tokens)
-                        iter_reasoning.append(telemetry.reasoning_tokens)
-                        iter_costs.append(telemetry.cost_usd)
-                        iter_wall_ms += telemetry.wall_time_ms
-                        event_logger.append(
-                            {
-                                "schema_version": CURRENT_RUN_LOG_SCHEMA_VERSION,
-                                "event": "iteration_finished",
-                                "experiment_id": config.experiment_id,
-                                "arm": config.arm,
-                                "run_id": config.run_id,
-                                "task_id": task_id,
-                                "attempt": attempt,
-                                "iteration": iteration,
-                                "timestamp": _utc_now_iso(),
-                                "agent_stop_reason": "infra_error",
-                                "provider_retries": telemetry.provider_retries,
-                                "backoff_ms": telemetry.backoff_ms,
-                                "smoke_retries": 0,
-                                "smoke_passed_final": None,
-                                "smoke_kind": None,
-                                "smoke_summary": "",
-                                "gate_passed": None,
-                                "active_passed": None,
-                                "active_total": None,
-                                "failed_ids": [],
-                                "failures": [],
-                                "feedback_truncated": None,
-                                "regression_task_ids": [],
-                                "failure_class": None,
-                                "diff_stats": {
-                                    "files_changed": diff.files_changed,
-                                    "lines_added": diff.lines_added,
-                                    "lines_deleted": diff.lines_deleted,
-                                },
-                                "input_tokens": telemetry.input_tokens,
-                                "cached_tokens": telemetry.cached_tokens,
-                                "output_tokens": telemetry.output_tokens,
-                                "reasoning_tokens": telemetry.reasoning_tokens,
-                                "served_model": telemetry.served_model,
-                                "cost_usd": telemetry.cost_usd,
-                                "tool_calls": telemetry.tool_calls,
-                                "wall_time_ms": telemetry.wall_time_ms,
-                                "error": _error_to_dict(turn_error),
-                                "extensions": dict(telemetry.extensions),
-                            }
-                        )
-                        final_stop_reason = "infra_error"
-                        final_error = turn_error
+                    if self._run_iteration(ctx, state, iteration):
                         break
-
-                    if agent_stop == "context_overflow":
-                        logger.error(
-                            "context_overflow (exit 6): %s",
-                            turn_error.message if turn_error else "context length exceeded",
-                        )
-
-                    # Smoke stage: skipped when auto_smoke_retries == 0; no retries on agent cap.
-                    run_lock.write_state(
-                        "smoke_check",
-                        task_id=task_id,
-                        attempt=attempt,
-                        iteration=iteration,
-                    )
-                    smoke, smoke_retries, smoke_extra, smoke_agent_res = self._run_smoke_stage(
-                        smoke_check,
-                        agent,
-                        workspace_path,
-                        dict(suite.smoke_check.config),
-                        req,
-                        config.limits.auto_smoke_retries,
-                        logger,
-                        allow_retries=(agent_stop == "completed"),
-                    )
-                    if smoke_extra is not None:
-                        telemetry = _merge_telemetry(telemetry, smoke_extra)
-                    if (
-                        smoke_agent_res is not None
-                        and smoke_agent_res.stop_reason
-                        in {"token_cap", "step_cap", "context_overflow"}
-                    ):
-                        agent_stop = smoke_agent_res.stop_reason
-                        if smoke_agent_res.error is not None:
-                            turn_error = smoke_agent_res.error
-                    if smoke_agent_res is not None and smoke_agent_res.stop_reason == "infra_error":
-                        agent_stop = "infra_error"
-                        turn_error = smoke_agent_res.error
-                        logger.error(
-                            "provider error during smoke retry %s -> infra_error (exit 7). "
-                            "Resume: agenttrial run --experiment-id %s --arm %s",
-                            turn_error.message if turn_error else "unknown",
-                            config.experiment_id,
-                            config.arm,
-                        )
-                        diff = workspace.diff_stats(workspace_path, base_commit)
-                        iter_inputs.append(telemetry.input_tokens)
-                        iter_cached.append(telemetry.cached_tokens)
-                        iter_outputs.append(telemetry.output_tokens)
-                        iter_reasoning.append(telemetry.reasoning_tokens)
-                        iter_costs.append(telemetry.cost_usd)
-                        iter_wall_ms += telemetry.wall_time_ms
-                        event_logger.append(
-                            {
-                                "schema_version": CURRENT_RUN_LOG_SCHEMA_VERSION,
-                                "event": "iteration_finished",
-                                "experiment_id": config.experiment_id,
-                                "arm": config.arm,
-                                "run_id": config.run_id,
-                                "task_id": task_id,
-                                "attempt": attempt,
-                                "iteration": iteration,
-                                "timestamp": _utc_now_iso(),
-                                "agent_stop_reason": "infra_error",
-                                "provider_retries": telemetry.provider_retries,
-                                "backoff_ms": telemetry.backoff_ms,
-                                "smoke_retries": smoke_retries,
-                                "smoke_passed_final": False if smoke else None,
-                                "smoke_kind": smoke.kind if smoke else None,
-                                "smoke_summary": smoke.summary if smoke else "",
-                                "gate_passed": None,
-                                "active_passed": None,
-                                "active_total": None,
-                                "failed_ids": [],
-                                "failures": [],
-                                "feedback_truncated": None,
-                                "regression_task_ids": [],
-                                "failure_class": None,
-                                "diff_stats": {
-                                    "files_changed": diff.files_changed,
-                                    "lines_added": diff.lines_added,
-                                    "lines_deleted": diff.lines_deleted,
-                                },
-                                "input_tokens": telemetry.input_tokens,
-                                "cached_tokens": telemetry.cached_tokens,
-                                "output_tokens": telemetry.output_tokens,
-                                "reasoning_tokens": telemetry.reasoning_tokens,
-                                "served_model": telemetry.served_model,
-                                "cost_usd": telemetry.cost_usd,
-                                "tool_calls": telemetry.tool_calls,
-                                "wall_time_ms": telemetry.wall_time_ms,
-                                "error": _error_to_dict(turn_error),
-                                "extensions": dict(telemetry.extensions),
-                            }
-                        )
-                        final_stop_reason = "infra_error"
-                        final_error = turn_error
-                        break
-
-                    # Gate stage always runs (even on partial work or failing smoke).
-                    run_lock.write_state(
-                        "gate",
-                        task_id=task_id,
-                        attempt=attempt,
-                        iteration=iteration,
-                    )
-                    gate_res: GateResult = gate.evaluate(
-                        snapshot_dir,
-                        workspace_path,
-                        task_id,
-                        dict(suite.gate.config),
-                    )
-                    infra_gate_kinds = sorted(
-                        {f.kind for f in gate_res.failures if f.kind in {"timeout", "crash"}}
-                    )
-                    if infra_gate_kinds:
-                        logger.error(
-                            "gate %s failure(s) detected on %s",
-                            ", ".join(infra_gate_kinds),
-                            task_id,
-                        )
-
-                    formatted_text, capped_failures, truncated = formatter.format_failures(
-                        gate_res.failures
-                    )
-                    if truncated is not None:
-                        logger.info(
-                            "gate feedback truncated: showing %d of %d failures",
-                            truncated.shown,
-                            truncated.total,
-                        )
-
-                    regression_ids = tuple(
-                        sorted(
-                            {f.task_id for f in gate_res.failures if f.task_id != task_id},
-                            key=natural_sort_key,
-                        )
-                    )
-                    last_regressions = regression_ids
-                    failure_class = derive_failure_class(gate_res.failures, task_id)
-                    diff: DiffStats = workspace.diff_stats(workspace_path, base_commit)
-
-                    iter_inputs.append(telemetry.input_tokens)
-                    iter_cached.append(telemetry.cached_tokens)
-                    iter_outputs.append(telemetry.output_tokens)
-                    iter_reasoning.append(telemetry.reasoning_tokens)
-                    iter_costs.append(telemetry.cost_usd)
-                    iter_wall_ms += telemetry.wall_time_ms
-                    attempt_tokens += telemetry.input_tokens + telemetry.output_tokens
-
-                    smoke_kind = "skipped" if smoke is None else smoke.kind
-                    smoke_passed_final = None if smoke is None else smoke.passed
-                    smoke_summary = "" if smoke is None else scrubber.scrub(smoke.summary)
-
-                    trunc_dict: dict[str, int] | None = (
-                        None
-                        if truncated is None
-                        else {"shown": truncated.shown, "total": truncated.total}
-                    )
-                    event_logger.append(
-                        {
-                            "schema_version": CURRENT_RUN_LOG_SCHEMA_VERSION,
-                            "event": "iteration_finished",
-                            "experiment_id": config.experiment_id,
-                            "arm": config.arm,
-                            "run_id": config.run_id,
-                            "task_id": task_id,
-                            "attempt": attempt,
-                            "iteration": iteration,
-                            "timestamp": _utc_now_iso(),
-                            "agent_stop_reason": agent_stop,
-                            "provider_retries": telemetry.provider_retries,
-                            "backoff_ms": telemetry.backoff_ms,
-                            "smoke_retries": smoke_retries,
-                            "smoke_passed_final": smoke_passed_final,
-                            "smoke_kind": smoke_kind,
-                            "smoke_summary": smoke_summary,
-                            "gate_passed": gate_res.passed,
-                            "active_passed": gate_res.active_passed,
-                            "active_total": gate_res.active_total,
-                            "failed_ids": list(gate_res.failed_ids[:15]),
-                            "failures": [_failure_to_dict(f) for f in capped_failures],
-                            "feedback_truncated": trunc_dict,
-                            "regression_task_ids": list(regression_ids),
-                            "failure_class": failure_class,
-                            "diff_stats": {
-                                "files_changed": diff.files_changed,
-                                "lines_added": diff.lines_added,
-                                "lines_deleted": diff.lines_deleted,
-                            },
-                            "input_tokens": telemetry.input_tokens,
-                            "cached_tokens": telemetry.cached_tokens,
-                            "output_tokens": telemetry.output_tokens,
-                            "reasoning_tokens": telemetry.reasoning_tokens,
-                            "served_model": telemetry.served_model,
-                            "cost_usd": telemetry.cost_usd,
-                            "tool_calls": telemetry.tool_calls,
-                            "wall_time_ms": telemetry.wall_time_ms,
-                            "error": _error_to_dict(turn_error),
-                            "extensions": dict(telemetry.extensions),
-                        }
-                    )
-
-                    if gate_res.passed:
-                        cost_str = (
-                            f"${sum(c for c in iter_costs if c is not None):.4f}"
-                            if iter_costs and all(c is not None for c in iter_costs)
-                            else "n/a"
-                        )
-                        iter_label = "iter" if iteration == 1 else "iters"
-                        logger.info(
-                            "gate PASS %d/%d (%d %s, %s, %.1fs)",
-                            gate_res.active_passed,
-                            gate_res.active_total,
-                            iteration,
-                            iter_label,
-                            cost_str,
-                            iter_wall_ms / 1000.0,
-                        )
-                        final_stop_reason = "passed"
-                        final_error = None
-                        break
-
-                    if (
-                        agent_stop == "step_cap"
-                        or agent_stop == "token_cap"
-                        or agent_stop == "context_overflow"
-                    ):
-                        final_stop_reason = agent_stop
-                        final_error = turn_error
-                        break
-
-                    if attempt_tokens >= config.limits.max_task_tokens:
-                        final_stop_reason = "token_cap"
-                        final_error = None
-                        break
-
-                    if iteration < config.limits.max_iters:
-                        logger.info(
-                            "gate FAIL %d/%d, class=%s -> retrying iter %d/%d",
-                            gate_res.active_passed,
-                            gate_res.active_total,
-                            failure_class or "-",
-                            iteration + 1,
-                            config.limits.max_iters,
-                        )
-                    else:
-                        logger.info(
-                            "gate FAIL %d/%d, class=%s -> max_iters (%d) reached",
-                            gate_res.active_passed,
-                            gate_res.active_total,
-                            failure_class or "-",
-                            config.limits.max_iters,
-                        )
-                    next_prompt = formatted_text
-                    next_kind = "gate_feedback"
-
-                passed = final_stop_reason == "passed"
-                if passed:
-                    workspace.commit_task(workspace_path, task_id)
-                    passed_tasks.add(task_id)
-                    tasks_passed_count = len(passed_tasks)
-
-                run_lock.write_state(
-                    "metrics",
-                    task_id=task_id,
-                    attempt=attempt,
-                    iteration=iterations_used,
-                )
-                metrics_payload = self._collect_metrics(
-                    metrics_collectors,
-                    metrics_names,
-                    workspace_path,
-                    base_commit,
-                    logger,
-                )
-                workspace.export_clean(workspace_path, export_dir)
-
-                event_logger.append(
-                    {
-                        "schema_version": CURRENT_RUN_LOG_SCHEMA_VERSION,
-                        "event": "task_finished",
-                        "experiment_id": config.experiment_id,
-                        "arm": config.arm,
-                        "run_id": config.run_id,
-                        "task_id": task_id,
-                        "attempt": attempt,
-                        "timestamp": _utc_now_iso(),
-                        "passed": passed,
-                        "stop_reason": final_stop_reason,
-                        "error": _error_to_dict(final_error),
-                        "iterations_used": max(1, iterations_used),
-                        "regression_task_ids": list(last_regressions),
-                        "total_input_tokens": sum(iter_inputs),
-                        "total_cached_tokens": sum(iter_cached),
-                        "total_output_tokens": sum(iter_outputs),
-                        "total_reasoning_tokens": _sum_optional_int(iter_reasoning),
-                        "total_cost_usd": _sum_optional_float(iter_costs),
-                        "total_wall_time_ms": iter_wall_ms,
-                        "metrics": metrics_payload,
-                    }
-                )
-
-                if not passed:
-                    outcome = (
-                        RunOutcome.INFRA_ERROR
-                        if final_stop_reason == "infra_error"
-                        else RunOutcome.STALLED
-                    )
-                    run_lock.write_state(
-                        outcome.value,
-                        task_id=task_id,
-                        attempt=attempt,
-                        iteration=iterations_used,
-                    )
-                    return RunSummary(
-                        outcome=outcome,
-                        experiment_id=config.experiment_id,
-                        arm=config.arm,
-                        run_id=config.run_id,
-                        tasks_passed=tasks_passed_count,
-                        stopped_task_id=task_id,
-                        stop_reason=final_stop_reason,
-                        log_path=log_handle.log_path,
-                    )
+                stopped = self._finish_task(ctx, state)
+                if stopped is not None:
+                    return stopped
+            tasks_passed_count = len(passed_tasks)
 
             run_lock.write_state("passed", task_id=None, attempt=None, iteration=None)
             return RunSummary(

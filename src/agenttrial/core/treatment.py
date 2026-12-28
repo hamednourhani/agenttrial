@@ -206,8 +206,7 @@ def treatment_to_dict(spec: TreatmentSpec) -> dict[str, Any]:
             for block in spec.context
         ],
         "context_skipped": [
-            {"label": item.label, "reason": item.reason}
-            for item in spec.context_skipped
+            {"label": item.label, "reason": item.reason} for item in spec.context_skipped
         ],
         "metrics_collectors": list(spec.metrics_collectors),
         "forked_from": (
