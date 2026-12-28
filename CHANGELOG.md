@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Language-neutral `command` smoke check and gate ([ADR-0012](docs/adr/0012-language-neutral-command-adapters.md), [docs/adapters/command.md](docs/adapters/command.md)): a suite for any language with a command-line toolchain (Go, Java, ...) runs a build command after each agent turn and a black-box gate that drives the built program with the existing scenario files over JSON lines on stdin and stdout (fresh process per scenario, cumulative scenarios, same strict comparison and failure kinds as `python_subprocess`). Build outputs go to a temporary directory outside the workspace, and only toolchain environment variables reach the build, never provider keys. No core change.
-- `examples/minimal-go` and `examples/minimal-java`: the same two tasks and scenario files as `minimal-v1`, for an agent that writes a Go or a Java program. Offline-runnable with the `stub` agent; they need `go` or `javac` and `java` on the machine (CI installs both).
+- `examples/minimal-go`, `examples/minimal-java` and `examples/minimal-typescript` (Node.js 24, no build step): the same two tasks and scenario files as `minimal-v1`, for an agent that writes a Go, a Java or a TypeScript program. Offline-runnable with the `stub` agent; they need `go`, `javac` and `java`, or `node` 24 on the machine (CI installs all of them).
 
 ### Changed
 

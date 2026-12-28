@@ -1,6 +1,6 @@
 """Layer 3: the Go and Java example suites run end to end with the stub agent.
 
-These use the real toolchains (``go``, ``javac``, ``java``) through the language-neutral
+These use the real toolchains (``go``, ``javac``, ``java``, ``node``) through the language-neutral
 ``command`` adapters (ADR-0012). A machine without them fails here on purpose: that is what
 proves core stays language-agnostic. CI installs both.
 """
@@ -29,7 +29,7 @@ def _run(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
-@pytest.mark.parametrize("suite", ["minimal-go", "minimal-java"])
+@pytest.mark.parametrize("suite", ["minimal-go", "minimal-java", "minimal-typescript"])
 def test_the_stub_agent_passes_both_tasks_with_the_real_toolchain(
     suite: str, tmp_path: Path
 ) -> None:
