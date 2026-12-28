@@ -30,6 +30,7 @@ These pages are also printed by `agenttrial guide using`, `agenttrial guide suit
 - [local_git](adapters/local-git.md): isolated per-run workspaces.
 - [python_callable](adapters/python-callable-smoke.md): the smoke check.
 - [python_subprocess](adapters/python-subprocess-gate.md): the black-box gate.
+- [command](adapters/command.md): the language-neutral build smoke check and black-box gate (Go, Java, any toolchain).
 - [Metrics collectors](adapters/metrics-collectors.md): `baseline_git` and `python_ast`.
 
 ## How it works and why

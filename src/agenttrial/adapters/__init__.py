@@ -1,6 +1,8 @@
 """Concrete Phase 1 adapter implementations and scripted stub agent."""
 
 from agenttrial.adapters.baseline_git import BASELINE_GIT_CONFIG_SCHEMA, BaselineGitMetrics
+from agenttrial.adapters.command_gate import COMMAND_GATE_CONFIG_SCHEMA, CommandGate
+from agenttrial.adapters.command_smoke import COMMAND_SMOKE_CONFIG_SCHEMA, CommandSmokeCheck
 from agenttrial.adapters.direct_api import AGENT_CONFIG_SCHEMA as DIRECT_API_CONFIG_SCHEMA
 from agenttrial.adapters.direct_api import AGENT_CONFIG_VERSION as DIRECT_API_CONFIG_VERSION
 from agenttrial.adapters.direct_api import (
@@ -39,6 +41,10 @@ from agenttrial.adapters.stub_agent import (
 )
 
 __all__ = [
+    "COMMAND_GATE_CONFIG_SCHEMA",
+    "COMMAND_SMOKE_CONFIG_SCHEMA",
+    "CommandGate",
+    "CommandSmokeCheck",
     "DIRECT_API_CONFIG_SCHEMA",
     "DIRECT_API_CONFIG_VERSION",
     "STUB_AGENT_CONFIG_SCHEMA",

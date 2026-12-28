@@ -21,6 +21,8 @@ from typing import Any
 from agenttrial import __version__
 from agenttrial.adapters import (
     BASELINE_GIT_CONFIG_SCHEMA,
+    COMMAND_GATE_CONFIG_SCHEMA,
+    COMMAND_SMOKE_CONFIG_SCHEMA,
     DIRECT_API_CONFIG_SCHEMA,
     DIRECT_API_CONFIG_VERSION,
     PROMPT_TEMPLATE_VERSION,
@@ -31,6 +33,8 @@ from agenttrial.adapters import (
     STUB_AGENT_CONFIG_VERSION,
     TOOL_SET_VERSION,
     BaselineGitMetrics,
+    CommandGate,
+    CommandSmokeCheck,
     DirectApiAgent,
     LocalGitWorkspace,
     PricingSnapshot,
@@ -218,6 +222,8 @@ def _build_default_registry(
     registry.register_agent(
         "direct_api", _make_direct_api, DIRECT_API_CONFIG_SCHEMA, DIRECT_API_CONFIG_VERSION
     )
+    registry.register_smoke_check("command", CommandSmokeCheck, COMMAND_SMOKE_CONFIG_SCHEMA)
+    registry.register_gate("command", CommandGate, COMMAND_GATE_CONFIG_SCHEMA)
     registry.register_smoke_check(
         "python_callable",
         PythonCallableSmokeCheck,

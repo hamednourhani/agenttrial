@@ -55,8 +55,8 @@ def test_offline_quickstart_end_to_end_and_byte_identical_report(
     assert adp_out == {
         "workspace": ["local_git"],
         "agent": ["direct_api", "stub"],
-        "smoke_check": ["python_callable"],
-        "gate": ["python_subprocess"],
+        "smoke_check": ["command", "python_callable"],
+        "gate": ["command", "python_subprocess"],
         "metrics": ["baseline_git", "python_ast"],
     }
 
