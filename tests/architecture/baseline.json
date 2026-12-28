@@ -39,9 +39,9 @@
       "max_complexity": 0
     },
     "core/engine.py": {
-      "loc": 1625,
-      "longest_function": 829,
-      "max_complexity": 99
+      "loc": 1613,
+      "longest_function": 166,
+      "max_complexity": 20
     },
     "core/event_log.py": {
       "loc": 54,

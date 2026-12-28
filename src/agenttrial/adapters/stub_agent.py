@@ -184,8 +184,7 @@ class StubAgent:
             )
 
         should_write = (
-            request.iteration > task.fail_iterations
-            and turn_index > task.smoke_fail_turns
+            request.iteration > task.fail_iterations and turn_index > task.smoke_fail_turns
         )
         written = 0
         if should_write:

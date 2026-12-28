@@ -53,8 +53,7 @@ def _validate_adapter_config(
     errors = sorted(validator.iter_errors(payload), key=lambda err: list(err.absolute_path))
     if errors:
         joined = "; ".join(
-            f"{'.'.join(str(p) for p in err.absolute_path) or '$'}: {err.message}"
-            for err in errors
+            f"{'.'.join(str(p) for p in err.absolute_path) or '$'}: {err.message}" for err in errors
         )
         msg = f"{contract} adapter {block.type!r} config invalid: {joined}"
         raise AdapterConfigError(msg)

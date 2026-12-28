@@ -371,9 +371,7 @@ def _cmd_validate(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
             }
         )
     elif result.valid:
-        sys.stdout.write(
-            f"VALID: suite_id={result.suite_id} tasks={len(result.task_ids)}\n"
-        )
+        sys.stdout.write(f"VALID: suite_id={result.suite_id} tasks={len(result.task_ids)}\n")
     else:
         sys.stderr.write(f"INVALID: {len(errors)} error(s) in {args.suite_path}\n")
         for err in errors:
@@ -515,9 +513,7 @@ def _cmd_status(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
             if treatment.forked_from is not None
             else set()
         )
-        run_ids = sorted(
-            {e.run_id for e in events if e.arm == arm} or {"run-01"}
-        )
+        run_ids = sorted({e.run_id for e in events if e.arm == arm} or {"run-01"})
         for run_id in run_ids:
             lock_path, state_path = lock_paths(experiment_dir, arm, run_id)
             held = is_lock_held(lock_path)

@@ -249,12 +249,7 @@ class ExperimentNoteEvent:
     details: Mapping[str, Any]
 
 
-RunLogEvent = (
-    TaskStartedEvent
-    | IterationFinishedEvent
-    | TaskFinishedEvent
-    | ExperimentNoteEvent
-)
+RunLogEvent = TaskStartedEvent | IterationFinishedEvent | TaskFinishedEvent | ExperimentNoteEvent
 
 
 @dataclass(frozen=True)

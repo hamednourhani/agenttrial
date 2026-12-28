@@ -53,9 +53,7 @@ class FeedbackFormatter:
         ``showing N of M failures`` line to ``formatted_text``.
         """
         total = len(failures)
-        capped = tuple(
-            self._sanitize_failure(item) for item in failures[: self._max_failures]
-        )
+        capped = tuple(self._sanitize_failure(item) for item in failures[: self._max_failures])
         truncated = (
             FeedbackTruncated(shown=len(capped), total=total) if total > len(capped) else None
         )

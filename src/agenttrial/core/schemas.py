@@ -66,9 +66,7 @@ ParserFn = Callable[[dict[str, Any]], Any]
 _VERSION_FILE_RE = re.compile(r"^v(\d+)\.schema\.json$")
 _REPO_SCHEMAS_DIR = Path(__file__).resolve().parents[3] / "schemas"
 _PACKAGED_SCHEMAS_DIR = Path(__file__).resolve().parents[1] / "_resources" / "schemas"
-_DEFAULT_SCHEMAS_DIR = (
-    _REPO_SCHEMAS_DIR if _REPO_SCHEMAS_DIR.is_dir() else _PACKAGED_SCHEMAS_DIR
-)
+_DEFAULT_SCHEMAS_DIR = _REPO_SCHEMAS_DIR if _REPO_SCHEMAS_DIR.is_dir() else _PACKAGED_SCHEMAS_DIR
 
 
 CURRENT_TREATMENT_SCHEMA_VERSION = "5"
@@ -452,8 +450,10 @@ class SchemaRegistry:
         self._schemas.setdefault(kind, {})[version] = schema
         self._validators.setdefault(kind, {})[version] = Draft202012Validator(schema)
         current_latest = self._latest.get(kind)
-        if is_latest or current_latest is None or (
-            _version_sort_key(version) > _version_sort_key(current_latest)
+        if (
+            is_latest
+            or current_latest is None
+            or (_version_sort_key(version) > _version_sort_key(current_latest))
         ):
             self._latest[kind] = version
 
@@ -532,9 +532,7 @@ class SchemaRegistry:
         if validator is None:
             latest = self._latest[kind]
             upgrade_required = (
-                raw_version.isdigit()
-                and latest.isdigit()
-                and int(raw_version) > int(latest)
+                raw_version.isdigit() and latest.isdigit() and int(raw_version) > int(latest)
             )
             raise UnsupportedSchemaVersionError(
                 kind,
