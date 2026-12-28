@@ -1,6 +1,8 @@
 """Concrete Phase 1 adapter implementations and scripted stub agent."""
 
 from agenttrial.adapters.baseline_git import BASELINE_GIT_CONFIG_SCHEMA, BaselineGitMetrics
+from agenttrial.adapters.direct_api import AGENT_CONFIG_SCHEMA as DIRECT_API_CONFIG_SCHEMA
+from agenttrial.adapters.direct_api import AGENT_CONFIG_VERSION as DIRECT_API_CONFIG_VERSION
 from agenttrial.adapters.direct_api import (
     DEFAULT_TIMEOUT_SECONDS,
     MAX_RETRIES,
@@ -14,6 +16,7 @@ from agenttrial.adapters.direct_api import (
     load_tool_schemas_asset,
     lookup_pricing,
     normalize_base_url,
+    pricing_to_config,
 )
 from agenttrial.adapters.local_git import LocalGitWorkspace
 from agenttrial.adapters.python_ast import PYTHON_AST_CONFIG_SCHEMA, PythonAstMetrics
@@ -25,6 +28,8 @@ from agenttrial.adapters.python_subprocess import (
     PYTHON_SUBPROCESS_CONFIG_SCHEMA,
     PythonSubprocessGate,
 )
+from agenttrial.adapters.stub_agent import AGENT_CONFIG_SCHEMA as STUB_AGENT_CONFIG_SCHEMA
+from agenttrial.adapters.stub_agent import AGENT_CONFIG_VERSION as STUB_AGENT_CONFIG_VERSION
 from agenttrial.adapters.stub_agent import (
     StubAgent,
     StubTaskScript,
@@ -33,6 +38,11 @@ from agenttrial.adapters.stub_agent import (
 )
 
 __all__ = [
+    "DIRECT_API_CONFIG_SCHEMA",
+    "DIRECT_API_CONFIG_VERSION",
+    "STUB_AGENT_CONFIG_SCHEMA",
+    "STUB_AGENT_CONFIG_VERSION",
+    "pricing_to_config",
     "BASELINE_GIT_CONFIG_SCHEMA",
     "DEFAULT_TIMEOUT_SECONDS",
     "MAX_RETRIES",

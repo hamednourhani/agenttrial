@@ -113,6 +113,79 @@ def normalize_base_url(base_url: str) -> tuple[str, str, str]:
     return normalized, host_label, _sha256_bytes(normalized.encode("utf-8"))
 
 
+AGENT_CONFIG_VERSION = "1"
+
+_NULLABLE_SHA256 = {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+
+AGENT_CONFIG_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "direct_api agent_config (v1)",
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "provider": {"type": "string"},
+        "base_url": {"type": "string"},
+        "base_url_label": {"type": "string"},
+        "base_url_sha256": _NULLABLE_SHA256,
+        "api_key_env": {"type": "string"},
+        "temperature": {"type": "number"},
+        "reasoning_effort": {"type": "string", "minLength": 1},
+        "prompt_template_version": {"type": "string"},
+        "prompt_sha256": _NULLABLE_SHA256,
+        "tool_set_version": {"type": "string"},
+        "tool_schema_sha256": _NULLABLE_SHA256,
+        "pricing": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": [
+                "version",
+                "host",
+                "model",
+                "input_uncached_per_1m",
+                "input_cached_per_1m",
+                "output_per_1m",
+            ],
+            "properties": {
+                "version": {"type": "string", "minLength": 1},
+                "host": {"type": "string", "minLength": 1},
+                "model": {"type": "string", "minLength": 1},
+                "input_uncached_per_1m": {"type": "number", "minimum": 0},
+                "input_cached_per_1m": {"type": "number", "minimum": 0},
+                "output_per_1m": {"type": "number", "minimum": 0},
+            },
+        },
+    },
+}
+
+
+def pricing_to_config(pricing: PricingSnapshot | None) -> dict[str, Any] | None:
+    """Serialize a pricing record for ``agent_config.pricing`` (``None`` stays ``None``)."""
+    if pricing is None:
+        return None
+    return {
+        "version": pricing.version,
+        "host": pricing.host,
+        "model": pricing.model,
+        "input_uncached_per_1m": pricing.input_uncached_per_1m,
+        "input_cached_per_1m": pricing.input_cached_per_1m,
+        "output_per_1m": pricing.output_per_1m,
+    }
+
+
+def pricing_from_config(raw: Mapping[str, Any] | None) -> PricingSnapshot | None:
+    """Rebuild the pricing record from ``agent_config.pricing``."""
+    if raw is None:
+        return None
+    return PricingSnapshot(
+        version=str(raw["version"]),
+        host=str(raw["host"]),
+        model=str(raw["model"]),
+        input_uncached_per_1m=float(raw["input_uncached_per_1m"]),
+        input_cached_per_1m=float(raw["input_cached_per_1m"]),
+        output_per_1m=float(raw["output_per_1m"]),
+    )
+
+
 def lookup_pricing(pricing_path: Path, host: str, model: str) -> PricingSnapshot | None:
     """Look up ``(host, model)`` in ``pricing.json``, returning ``None`` when unknown."""
     if not pricing_path.is_file():
@@ -471,6 +544,16 @@ class DirectApiAgent:
             msg = "direct_api requires treatment.model to be set"
             raise ValueError(msg)
         self._treatment = treatment
+        config = treatment.agent_config
+        self._temperature: float | None = config.get("temperature")
+        self._reasoning_effort: str | None = config.get("reasoning_effort")
+        self._pricing = pricing_from_config(config.get("pricing"))
+        if self._pricing is None:
+            logger.warning(
+                "pricing unknown for (%s, %s); reporting cost as n/a",
+                config.get("base_url_label") or "-",
+                treatment.model or "-",
+            )
         self._api_key = api_key
         self._base_url, self._host_label, _ = normalize_base_url(base_url)
         self._timeout = timeout_seconds
@@ -782,10 +865,10 @@ class DirectApiAgent:
                     "max_tokens": request.max_response_tokens,
                     "stream": False,
                 }
-                if self._treatment.temperature is not None:
-                    body["temperature"] = self._treatment.temperature
-                if self._treatment.reasoning_effort is not None:
-                    body["reasoning_effort"] = self._treatment.reasoning_effort
+                if self._temperature is not None:
+                    body["temperature"] = self._temperature
+                if self._reasoning_effort is not None:
+                    body["reasoning_effort"] = self._reasoning_effort
 
                 payload, retries, backoff_ms, err, status = self._post_with_retries(
                     client,
@@ -890,7 +973,7 @@ class DirectApiAgent:
             None
             if usage_missing
             else compute_cost_usd(
-                self._treatment.pricing,
+                self._pricing,
                 input_tokens=total_in,
                 cached_tokens=total_cached,
                 output_tokens=total_out,

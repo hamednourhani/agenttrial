@@ -202,7 +202,7 @@ agenttrial/
 │   ├── suite/v1.schema.json
 │   ├── scenario/v1.schema.json
 │   ├── provenance/v1.schema.json
-│   ├── treatment/v1..v4.schema.json
+│   ├── treatment/v1..v5.schema.json
 │   └── run-log/v1..v2.schema.json
 ├── examples/
 │   └── minimal-v1/             # Toy suite + stub_script.json + AGENTS.md template
@@ -251,7 +251,7 @@ agenttrial/
     ├── reference/              # contracts.md, schemas.md, cli.md, observability.md
     ├── guides/                 # suite-authoring.md, experiments.md
     ├── adapters/               # One focused spec page per adapter
-    ├── adr/                    # Append-only Architecture Decision Records (0001-0010)
+    ├── adr/                    # Append-only Architecture Decision Records (0001-0011)
     └── design/                 # Draft RFCs: proposals, not binding until they become an ADR plus a check
 ```
 

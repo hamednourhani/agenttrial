@@ -181,28 +181,19 @@ def snapshot_context_inputs(
 
 
 def treatment_to_dict(spec: TreatmentSpec) -> dict[str, Any]:
-    """Serialize a ``TreatmentSpec`` dataclass to a ``treatment/v4`` JSON object."""
+    """Serialize a ``TreatmentSpec`` dataclass to a ``treatment/v5`` JSON object."""
     return {
         "schema_version": CURRENT_TREATMENT_SCHEMA_VERSION,
         "experiment_id": spec.experiment_id,
         "arm": spec.arm,
         "description": spec.description,
         "agent": spec.agent,
-        "provider": spec.provider,
-        "base_url": spec.base_url,
-        "base_url_label": spec.base_url_label,
-        "base_url_sha256": spec.base_url_sha256,
-        "api_key_env": spec.api_key_env,
         "model": spec.model,
-        "temperature": spec.temperature,
-        "reasoning_effort": spec.reasoning_effort,
         "max_response_tokens": spec.max_response_tokens,
         "session_mode": spec.session_mode,
-        "prompt_template_version": spec.prompt_template_version,
-        "prompt_sha256": spec.prompt_sha256,
-        "tool_set_version": spec.tool_set_version,
-        "tool_schema_sha256": spec.tool_schema_sha256,
-        "stub_script_sha256": spec.stub_script_sha256,
+        "agent_config_version": spec.agent_config_version,
+        "agent_config": dict(spec.agent_config),
+        "agent_config_sha256": spec.agent_config_sha256,
         "feedback_formatter_version": spec.feedback_formatter_version,
         "context": [
             {
@@ -218,18 +209,6 @@ def treatment_to_dict(spec: TreatmentSpec) -> dict[str, Any]:
             {"label": item.label, "reason": item.reason}
             for item in spec.context_skipped
         ],
-        "pricing": (
-            None
-            if spec.pricing is None
-            else {
-                "version": spec.pricing.version,
-                "host": spec.pricing.host,
-                "model": spec.pricing.model,
-                "input_uncached_per_1m": spec.pricing.input_uncached_per_1m,
-                "input_cached_per_1m": spec.pricing.input_cached_per_1m,
-                "output_per_1m": spec.pricing.output_per_1m,
-            }
-        ),
         "metrics_collectors": list(spec.metrics_collectors),
         "forked_from": (
             None

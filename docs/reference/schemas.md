@@ -214,6 +214,44 @@ Notes on individual fields:
 - `reasoning_effort` (`treatment/v3`): optional non-empty `string | null` set via `--reasoning-effort` (`v1` and `v2` treatments upcast in memory to `null`).
 - `forked_from.experiment_id` (`treatment/v4`): optional `string | null` recording the source experiment for cross-experiment `--fork-from` (`v1`-`v3` treatments upcast in memory to `null` when `forked_from` is non-`null`).
 
+- `agent_config` (`treatment/v5`): an opaque object owned by the agent adapter ([ADR-0011](../adr/0011-adapter-owned-agent-config-and-treatment-v5.md)). `treatment/v5` removes `provider`, `base_url`, `base_url_label`, `base_url_sha256`, `api_key_env`, `temperature`, `reasoning_effort`, `prompt_template_version`, `prompt_sha256`, `tool_set_version`, `tool_schema_sha256`, `stub_script_sha256` and `pricing` from the top level; they live inside `agent_config`. The adapter publishes the JSON Schema and version (`agent_config_version`) of its config, and the engine validates it before the agent is built. `agent_config` never contains `null` values (an absent key means `null`). `agent_config_sha256` is the SHA-256 of its canonical JSON (sorted keys, compact separators). Older treatments (`v1`-`v4`) upcast in memory: every key that is not a core `v5` key moves into `agent_config`, nulls are dropped, `agent_config_version` is `"1"`.
+
+Example `treatment/v5` record (written by `agenttrial` `v0.7.0+`):
+
+```json schema=treatment/v5
+{
+  "schema_version": "5",
+  "experiment_id": "my-trial",
+  "arm": "guided",
+  "description": null,
+  "agent": "direct_api",
+  "model": "example-model",
+  "max_response_tokens": 16384,
+  "session_mode": "cold_per_task",
+  "feedback_formatter_version": "core_feedback/v1",
+  "context": [],
+  "context_skipped": [],
+  "metrics_collectors": ["baseline_git", "python_ast"],
+  "forked_from": null,
+  "agent_config_version": "1",
+  "agent_config": {
+    "provider": "openai-compatible",
+    "base_url": "https://api.example.com/v1",
+    "base_url_label": "api.example.com",
+    "base_url_sha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+    "api_key_env": "MY_PROVIDER_API_KEY",
+    "temperature": 0.0,
+    "prompt_template_version": "direct_api/v1",
+    "prompt_sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+    "tool_set_version": "direct_api_tools/v1",
+    "tool_schema_sha256": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae"
+  },
+  "agent_config_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+}
+```
+
+The field notes above describe the `v1`-`v4` top-level layout; in `v5` the same keys are read from `agent_config` (for `direct_api`: its `agent_config` schema in [../adapters/direct-api.md](../adapters/direct-api.md)).
+
 Example `treatment/v4` record (written by `agenttrial` `v0.5.0+`):
 
 ```json schema=treatment/v4

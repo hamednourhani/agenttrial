@@ -21,10 +21,14 @@ from typing import Any
 from agenttrial import __version__
 from agenttrial.adapters import (
     BASELINE_GIT_CONFIG_SCHEMA,
+    DIRECT_API_CONFIG_SCHEMA,
+    DIRECT_API_CONFIG_VERSION,
     PROMPT_TEMPLATE_VERSION,
     PYTHON_AST_CONFIG_SCHEMA,
     PYTHON_CALLABLE_CONFIG_SCHEMA,
     PYTHON_SUBPROCESS_CONFIG_SCHEMA,
+    STUB_AGENT_CONFIG_SCHEMA,
+    STUB_AGENT_CONFIG_VERSION,
     TOOL_SET_VERSION,
     BaselineGitMetrics,
     DirectApiAgent,
@@ -38,6 +42,7 @@ from agenttrial.adapters import (
     load_tool_schemas_asset,
     lookup_pricing,
     normalize_base_url,
+    pricing_to_config,
 )
 from agenttrial.contracts.defaults import (
     DEFAULT_AUTO_SMOKE_RETRIES,
@@ -208,8 +213,10 @@ def _build_default_registry(
             log_http=log_http,
         )
 
-    registry.register_agent("stub", _make_stub)
-    registry.register_agent("direct_api", _make_direct_api)
+    registry.register_agent("stub", _make_stub, STUB_AGENT_CONFIG_SCHEMA, STUB_AGENT_CONFIG_VERSION)
+    registry.register_agent(
+        "direct_api", _make_direct_api, DIRECT_API_CONFIG_SCHEMA, DIRECT_API_CONFIG_VERSION
+    )
     registry.register_smoke_check(
         "python_callable",
         PythonCallableSmokeCheck,
@@ -647,6 +654,10 @@ def _cmd_report(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
     return 0
 
 
+def _drop_none(values: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in values.items() if v is not None}
+
+
 def _build_treatment_input_from_args(
     args: argparse.Namespace,
 ) -> tuple[TreatmentInput, Path | None, str]:
@@ -687,14 +698,18 @@ def _build_treatment_input_from_args(
             TreatmentInput(
                 agent="stub",
                 model=None,
-                temperature=temperature,
                 max_response_tokens=max_response_tokens,
-                stub_script_sha256=compute_stub_script_sha256(script_path),
+                agent_config=_drop_none(
+                    {
+                        "temperature": temperature,
+                        "reasoning_effort": reasoning_effort,
+                        "stub_script_sha256": compute_stub_script_sha256(script_path),
+                    }
+                ),
                 stub_script_path=script_path,
                 context_paths=context_paths,
                 metrics_collectors=metrics_collectors,
                 description=args.arm_description,
-                reasoning_effort=reasoning_effort,
             ),
             script_path,
             _DEFAULT_BASE_URL,
@@ -748,23 +763,27 @@ def _build_treatment_input_from_args(
     return (
         TreatmentInput(
             agent="direct_api",
-            provider="openai-compatible",
-            base_url=norm_url,
-            base_url_label=host_label,
-            base_url_sha256=url_sha,
-            api_key_env=api_key_env,
             model=str(args.model),
-            temperature=temperature,
             max_response_tokens=max_response_tokens,
-            prompt_template_version=PROMPT_TEMPLATE_VERSION,
-            prompt_sha256=prompt_sha,
-            tool_set_version=TOOL_SET_VERSION,
-            tool_schema_sha256=tools_sha,
+            agent_config=_drop_none(
+                {
+                    "provider": "openai-compatible",
+                    "base_url": norm_url,
+                    "base_url_label": host_label,
+                    "base_url_sha256": url_sha,
+                    "api_key_env": api_key_env,
+                    "temperature": temperature,
+                    "reasoning_effort": reasoning_effort,
+                    "prompt_template_version": PROMPT_TEMPLATE_VERSION,
+                    "prompt_sha256": prompt_sha,
+                    "tool_set_version": TOOL_SET_VERSION,
+                    "tool_schema_sha256": tools_sha,
+                    "pricing": pricing_to_config(pricing),
+                }
+            ),
             context_paths=context_paths,
-            pricing=pricing,
             metrics_collectors=metrics_collectors,
             description=args.arm_description,
-            reasoning_effort=reasoning_effort,
         ),
         None,
         norm_url,
@@ -855,13 +874,14 @@ def _cmd_run(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
             frozen = load_treatment(experiment_dir, arm, schemas)
         except SchemaValidationError as exc:
             return _emit_schema_error(exc, as_json=as_json)
-        env_var = args.api_key_env or frozen.api_key_env
+        frozen_config = frozen.agent_config
+        env_var = args.api_key_env or frozen_config.get("api_key_env")
         if env_var:
             api_key = os.environ.get(env_var)
-        if frozen.base_url:
-            base_url = frozen.base_url
-        elif frozen.base_url_label:
-            base_url = f"https://{frozen.base_url_label}/v1"
+        if frozen_config.get("base_url"):
+            base_url = str(frozen_config["base_url"])
+        elif frozen_config.get("base_url_label"):
+            base_url = f"https://{frozen_config['base_url_label']}/v1"
         if frozen.agent == "stub":
             snap_script = stub_script_snapshot_path(experiment_dir, arm)
             if not snap_script.is_file():
@@ -893,8 +913,9 @@ def _cmd_run(args: argparse.Namespace, schemas: SchemaRegistry) -> int:
                     as_json=as_json,
                 )
             return _emit_error(2, "E_BAD_USAGE", str(exc), as_json=as_json)
-        if treatment_input.api_key_env:
-            api_key = os.environ.get(treatment_input.api_key_env)
+        new_api_key_env = treatment_input.agent_config.get("api_key_env")
+        if new_api_key_env:
+            api_key = os.environ.get(new_api_key_env)
 
     sys.stderr.write(
         f"agenttrial run: experiment_id={experiment_id} arm={arm} run_id={run_id} "

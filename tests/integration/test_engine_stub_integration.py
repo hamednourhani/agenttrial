@@ -151,7 +151,7 @@ def test_happy_path_minimal_v1_end_to_end(tmp_path: Path) -> None:
             treatment_input=TreatmentInput(
                 agent="stub",
                 model=None,
-                stub_script_sha256=compute_stub_script_sha256(STUB_SCRIPT),
+                agent_config={"stub_script_sha256": compute_stub_script_sha256(STUB_SCRIPT)},
             ),
             console_stream=stream,
         )
@@ -193,13 +193,12 @@ def test_no_silent_degradation_retries_infra_overflow_model_pricing_metrics(
             experiment_id="infra-exp",
             arm="arm-a",
             suite_dir=EXAMPLE_DIR,
-            treatment_input=TreatmentInput(agent="stub", model="req-model", pricing=None),
+            treatment_input=TreatmentInput(agent="stub", model="req-model"),
             console_stream=stream,
         )
     )
     out = stream.getvalue()
     assert res.outcome == RunOutcome.INFRA_ERROR
-    assert "pricing unknown" in out
     assert "provider retried 2 time(s)" in out
     assert "served_model 'alt-model' differs from requested model 'req-model'" in out
     assert "infra_error (exit 7)" in out
@@ -614,7 +613,7 @@ def test_cross_experiment_fork_clones_snapshot_and_stays_standalone(tmp_path: Pa
             encoding="utf-8"
         )
     )
-    assert treatment_raw["schema_version"] == "4"
+    assert treatment_raw["schema_version"] == "5"
     assert treatment_raw["forked_from"]["experiment_id"] == "base-exp"
     assert treatment_raw["forked_from"]["arm"] == "ctrl"
     assert treatment_raw["forked_from"]["inherited_task_ids"] == ["task_01"]
@@ -761,9 +760,11 @@ def test_engine_log_http_writes_context_for_every_task_and_scrubs_secrets(tmp_pa
                 treatment_input=TreatmentInput(
                     agent="direct_api",
                     model="mock-model",
-                    base_url="https://api.example.com/v1",
-                    base_url_label="api.example.com",
-                    api_key_env="TEST_KEY",
+                    agent_config={
+                        "base_url": "https://api.example.com/v1",
+                        "base_url_label": "api.example.com",
+                        "api_key_env": "TEST_KEY",
+                    },
                     context_paths=(ctx_file,),
                 ),
                 api_key=api_key,

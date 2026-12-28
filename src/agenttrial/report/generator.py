@@ -295,7 +295,9 @@ def build_report_data(
                 "run_id": run_id,
                 "description": treatment.description if treatment is not None else None,
                 "reasoning_effort": (
-                    treatment.reasoning_effort if treatment is not None else None
+                    treatment.agent_config.get("reasoning_effort")
+                    if treatment is not None
+                    else None
                 ),
                 "agent": treatment.agent if treatment is not None else "unknown",
                 "model": treatment.model if treatment is not None else None,

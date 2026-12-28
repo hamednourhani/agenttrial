@@ -21,6 +21,20 @@ from agenttrial.contracts.types import (
     ExecutionTelemetry,
 )
 
+AGENT_CONFIG_VERSION = "1"
+
+AGENT_CONFIG_SCHEMA: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "stub agent_config (v1)",
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "stub_script_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "temperature": {"type": "number"},
+        "reasoning_effort": {"type": "string", "minLength": 1},
+    },
+}
+
 
 def compute_stub_script_sha256(path: Path) -> str:
     """Return the SHA-256 hex digest of a stub script JSON file."""

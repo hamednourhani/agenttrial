@@ -26,7 +26,6 @@ from agenttrial.contracts.types import (
     FailureClass,
     FailureKind,
     ForkOrigin,
-    PricingSnapshot,
     SessionMode,
     StopReason,
     TaskLimits,
@@ -51,6 +50,15 @@ from agenttrial.core.models import (
     TaskFinishedEvent,
     TaskStartedEvent,
 )
+from agenttrial.core.treatment_upcasters import (
+    canonical_agent_config_sha256 as canonical_agent_config_sha256,
+)
+from agenttrial.core.treatment_upcasters import (
+    upcast_treatment_v1_to_v2,
+    upcast_treatment_v2_to_v3,
+    upcast_treatment_v3_to_v4,
+    upcast_treatment_v4_to_v5,
+)
 
 UpcasterFn = Callable[[dict[str, Any]], dict[str, Any]]
 ParserFn = Callable[[dict[str, Any]], Any]
@@ -63,7 +71,7 @@ _DEFAULT_SCHEMAS_DIR = (
 )
 
 
-CURRENT_TREATMENT_SCHEMA_VERSION = "4"
+CURRENT_TREATMENT_SCHEMA_VERSION = "5"
 CURRENT_RUN_LOG_SCHEMA_VERSION = "2"
 
 
@@ -178,19 +186,6 @@ def _parse_provenance(data: dict[str, Any]) -> ProvenanceSpec:
 
 
 def _parse_treatment(data: dict[str, Any]) -> TreatmentSpec:
-    pricing_raw = data["pricing"]
-    pricing = (
-        None
-        if pricing_raw is None
-        else PricingSnapshot(
-            version=pricing_raw["version"],
-            host=pricing_raw["host"],
-            model=pricing_raw["model"],
-            input_uncached_per_1m=float(pricing_raw["input_uncached_per_1m"]),
-            input_cached_per_1m=float(pricing_raw["input_cached_per_1m"]),
-            output_per_1m=float(pricing_raw["output_per_1m"]),
-        )
-    )
     fork_raw = data["forked_from"]
     forked_from = (
         None
@@ -208,19 +203,9 @@ def _parse_treatment(data: dict[str, Any]) -> TreatmentSpec:
         experiment_id=data["experiment_id"],
         arm=data["arm"],
         agent=data["agent"],
-        provider=data["provider"],
-        base_url_label=data["base_url_label"],
-        base_url_sha256=data["base_url_sha256"],
-        api_key_env=data["api_key_env"],
         model=data["model"],
-        temperature=None if data["temperature"] is None else float(data["temperature"]),
         max_response_tokens=int(data["max_response_tokens"]),
         session_mode=cast(SessionMode, data["session_mode"]),
-        prompt_template_version=data["prompt_template_version"],
-        prompt_sha256=data["prompt_sha256"],
-        tool_set_version=data["tool_set_version"],
-        tool_schema_sha256=data["tool_schema_sha256"],
-        stub_script_sha256=data["stub_script_sha256"],
         feedback_formatter_version=data["feedback_formatter_version"],
         context=tuple(
             ContextBlock(
@@ -236,12 +221,12 @@ def _parse_treatment(data: dict[str, Any]) -> TreatmentSpec:
             ContextSkipped(label=item["label"], reason=item["reason"])
             for item in data["context_skipped"]
         ),
-        pricing=pricing,
         metrics_collectors=tuple(data["metrics_collectors"]),
         forked_from=forked_from,
-        base_url=data.get("base_url"),
+        agent_config=copy.deepcopy(data["agent_config"]),
+        agent_config_version=data["agent_config_version"],
+        agent_config_sha256=data["agent_config_sha256"],
         description=data.get("description"),
-        reasoning_effort=data.get("reasoning_effort"),
     )
 
 
@@ -388,31 +373,6 @@ def _parse_run_log_event(data: dict[str, Any]) -> RunLogEvent:
     raise SchemaValidationError("run-log", data.get("schema_version"), (f"unknown event: {event}",))
 
 
-def _upcast_treatment_v1_to_v2(data: dict[str, Any]) -> dict[str, Any]:
-    upgraded = copy.deepcopy(data)
-    upgraded["schema_version"] = "2"
-    upgraded.setdefault("description", None)
-    return upgraded
-
-
-def _upcast_treatment_v2_to_v3(data: dict[str, Any]) -> dict[str, Any]:
-    upgraded = copy.deepcopy(data)
-    upgraded["schema_version"] = "3"
-    upgraded.setdefault("reasoning_effort", None)
-    return upgraded
-
-
-def _upcast_treatment_v3_to_v4(data: dict[str, Any]) -> dict[str, Any]:
-    upgraded = copy.deepcopy(data)
-    upgraded["schema_version"] = "4"
-    fork_raw = upgraded.get("forked_from")
-    if isinstance(fork_raw, dict):
-        fork_copy = dict(fork_raw)
-        fork_copy.setdefault("experiment_id", None)
-        upgraded["forked_from"] = fork_copy
-    return upgraded
-
-
 def _upcast_run_log_v1_to_v2(data: dict[str, Any]) -> dict[str, Any]:
     upgraded = copy.deepcopy(data)
     upgraded["schema_version"] = "2"
@@ -425,9 +385,10 @@ def _upcast_run_log_v1_to_v2(data: dict[str, Any]) -> dict[str, Any]:
 
 
 DEFAULT_UPCASTERS: tuple[tuple[str, str, str, UpcasterFn], ...] = (
-    ("treatment", "1", "2", _upcast_treatment_v1_to_v2),
-    ("treatment", "2", "3", _upcast_treatment_v2_to_v3),
-    ("treatment", "3", "4", _upcast_treatment_v3_to_v4),
+    ("treatment", "1", "2", upcast_treatment_v1_to_v2),
+    ("treatment", "2", "3", upcast_treatment_v2_to_v3),
+    ("treatment", "3", "4", upcast_treatment_v3_to_v4),
+    ("treatment", "4", "5", upcast_treatment_v4_to_v5),
     ("run-log", "1", "2", _upcast_run_log_v1_to_v2),
 )
 

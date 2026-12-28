@@ -7,5 +7,6 @@
   "schemas/treatment/v1.schema.json": "2e079accd6573504c7f30c66b42c8e1a62e032263b698493105f6ad4bfe9411a",
   "schemas/treatment/v2.schema.json": "9c9eb514bb2ddc2dbb01588180b51ae7352e46884edb0fa897d6d53ae8fbd17c",
   "schemas/treatment/v3.schema.json": "b6b7f6291fcc1142db36f6c32bbf4cf2942164bbc46ac810eecc4c8094326170",
-  "schemas/treatment/v4.schema.json": "12cdcdbda48242d5ef47163a31352d1e2587e0d08b4eaa65c0934b9eb6c8501d"
+  "schemas/treatment/v4.schema.json": "12cdcdbda48242d5ef47163a31352d1e2587e0d08b4eaa65c0934b9eb6c8501d",
+  "schemas/treatment/v5.schema.json": "e87b2bfd5739672be315092c4dc8671ecb7e07e9147105acfe3323c6c79e3162"
 }

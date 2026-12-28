@@ -617,33 +617,8 @@
         "has_default": false
       },
       {
-        "name": "provider",
-        "type": "str | None",
-        "has_default": false
-      },
-      {
-        "name": "base_url_label",
-        "type": "str | None",
-        "has_default": false
-      },
-      {
-        "name": "base_url_sha256",
-        "type": "str | None",
-        "has_default": false
-      },
-      {
-        "name": "api_key_env",
-        "type": "str | None",
-        "has_default": false
-      },
-      {
         "name": "model",
         "type": "str | None",
-        "has_default": false
-      },
-      {
-        "name": "temperature",
-        "type": "float | None",
         "has_default": false
       },
       {
@@ -654,31 +629,6 @@
       {
         "name": "session_mode",
         "type": "SessionMode",
-        "has_default": false
-      },
-      {
-        "name": "prompt_template_version",
-        "type": "str | None",
-        "has_default": false
-      },
-      {
-        "name": "prompt_sha256",
-        "type": "str | None",
-        "has_default": false
-      },
-      {
-        "name": "tool_set_version",
-        "type": "str | None",
-        "has_default": false
-      },
-      {
-        "name": "tool_schema_sha256",
-        "type": "str | None",
-        "has_default": false
-      },
-      {
-        "name": "stub_script_sha256",
-        "type": "str | None",
         "has_default": false
       },
       {
@@ -697,11 +647,6 @@
         "has_default": false
       },
       {
-        "name": "pricing",
-        "type": "PricingSnapshot | None",
-        "has_default": false
-      },
-      {
         "name": "metrics_collectors",
         "type": "tuple[str, ...]",
         "has_default": false
@@ -712,17 +657,22 @@
         "has_default": false
       },
       {
-        "name": "base_url",
-        "type": "str | None",
-        "has_default": true
+        "name": "agent_config",
+        "type": "Mapping[str, Any]",
+        "has_default": false
+      },
+      {
+        "name": "agent_config_version",
+        "type": "str",
+        "has_default": false
+      },
+      {
+        "name": "agent_config_sha256",
+        "type": "str",
+        "has_default": false
       },
       {
         "name": "description",
-        "type": "str | None",
-        "has_default": true
-      },
-      {
-        "name": "reasoning_effort",
         "type": "str | None",
         "has_default": true
       }

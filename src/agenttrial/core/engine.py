@@ -14,7 +14,7 @@ import shutil
 import threading
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
@@ -39,7 +39,6 @@ from agenttrial.contracts.types import (
     FailureClass,
     ForkOrigin,
     GateResult,
-    PricingSnapshot,
     SmokeResult,
     StopReason,
     TaskLimits,
@@ -67,6 +66,7 @@ from agenttrial.core.schemas import (
     CURRENT_RUN_LOG_SCHEMA_VERSION,
     SchemaRegistry,
     SchemaValidationError,
+    canonical_agent_config_sha256,
 )
 from agenttrial.core.scrubber import PathScrubber
 from agenttrial.core.snapshot import Snapshotter, SuiteResolver
@@ -112,28 +112,20 @@ class TaskRangeError(ValueError):
 
 @dataclass(frozen=True)
 class TreatmentInput:
-    """Treatment parameters supplied only when creating a new arm or forked arm."""
+    """Treatment parameters supplied only when creating a new arm or forked arm.
+
+    ``agent_config`` is the adapter-owned settings mapping (ADR-0011); ``None`` values are
+    dropped before it is validated, hashed, and frozen.
+    """
 
     agent: str
-    provider: str | None = None
-    base_url: str | None = None
-    base_url_label: str | None = None
-    base_url_sha256: str | None = None
-    api_key_env: str | None = None
     model: str | None = None
-    temperature: float | None = 0.0
     max_response_tokens: int = DEFAULT_MAX_RESPONSE_TOKENS
-    prompt_template_version: str | None = None
-    prompt_sha256: str | None = None
-    tool_set_version: str | None = None
-    tool_schema_sha256: str | None = None
-    stub_script_sha256: str | None = None
+    agent_config: Mapping[str, Any] = field(default_factory=dict)
     stub_script_path: Path | None = None
     context_paths: tuple[Path, ...] = ()
-    pricing: PricingSnapshot | None = None
     metrics_collectors: tuple[str, ...] | None = None
     description: str | None = None
-    reasoning_effort: str | None = None
 
 
 @dataclass(frozen=True)
@@ -546,32 +538,24 @@ class ExperimentEngine:
             cleaned_desc = inp.description.strip()
             if cleaned_desc:
                 description = scrubber.scrub(cleaned_desc)
+        agent_config = {k: v for k, v in inp.agent_config.items() if v is not None}
+        self._adapters.validate_agent_config(inp.agent, agent_config)
         spec = TreatmentSpec(
             experiment_id=config.experiment_id,
             arm=config.arm,
             agent=inp.agent,
-            provider=inp.provider,
-            base_url_label=inp.base_url_label,
-            base_url_sha256=inp.base_url_sha256,
-            api_key_env=inp.api_key_env,
             model=inp.model,
-            temperature=inp.temperature,
             max_response_tokens=inp.max_response_tokens,
             session_mode="cold_per_task",
-            prompt_template_version=inp.prompt_template_version,
-            prompt_sha256=inp.prompt_sha256,
-            tool_set_version=inp.tool_set_version,
-            tool_schema_sha256=inp.tool_schema_sha256,
-            stub_script_sha256=inp.stub_script_sha256,
             feedback_formatter_version=FEEDBACK_FORMATTER_VERSION,
             context=context_blocks,
             context_skipped=context_skipped,
-            pricing=inp.pricing,
             metrics_collectors=collectors,
             forked_from=fork_origin,
-            base_url=inp.base_url,
+            agent_config=agent_config,
+            agent_config_version=self._adapters.agent_config_version(inp.agent),
+            agent_config_sha256=canonical_agent_config_sha256(agent_config),
             description=description,
-            reasoning_effort=inp.reasoning_effort,
         )
         if inp.agent == "stub" and inp.stub_script_path is not None:
             copy_stub_script_snapshot(inp.stub_script_path, experiment_dir, config.arm)
@@ -964,14 +948,6 @@ class ExperimentEngine:
             if treatment.context_skipped:
                 skipped_labels = ", ".join(s.label for s in treatment.context_skipped)
                 logger.warning("skipped --context entries: %s", skipped_labels)
-            if treatment.pricing is None and not (
-                treatment.agent == "stub" and treatment.model is None
-            ):
-                logger.warning(
-                    "pricing unknown for (%s, %s); reporting cost as n/a",
-                    treatment.base_url_label or "-",
-                    treatment.model or "-",
-                )
 
             agent = self._adapters.create_agent(treatment.agent, treatment, config.api_key)
             smoke_check = self._adapters.create_smoke_check(suite.smoke_check)
