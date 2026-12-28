@@ -1,6 +1,6 @@
 # RFC-0001: Contract-Boundary & Acceptance Testing Strategy
 
-> **Status:** Draft
+> **Status:** Draft (largely implemented; see [section 7](#7-implementation-status))
 > **Date:** 2026-12-27
 > **Baseline:** `main` @ `66baee6` (after #35, `134` tests)
 > **Related:** [RFC-0003](0003-agent-context-and-governance.md) (architecture fitness checks) · [architecture.md](../architecture.md) · [contracts.md](../reference/contracts.md)
@@ -95,3 +95,44 @@ Both are offline, deterministic, and fast (target under 5 seconds), with zero ne
 1. **Sequencing:** build Layer 1 + Layer 3 + section 5 items 1-3 **before** the next engine feature wave. They are the safety net for the engine stage refactor proposed in [RFC-0003](0003-agent-context-and-governance.md).
 2. **Fake Kit location:** `src/agenttrial/testing/` (shipped) rather than `tests/fakes.py`.
 3. **Default gate membership:** Layer 1, Layer 3, and the canary run in `scripts/check.sh` with enforced time budgets. Mutation testing and trend reports run outside the per-PR gate.
+
+---
+
+## 7. Implementation status
+
+As of 2026-12-28 (the hardening pass before the v0.6.1 release). This section records what exists, where, and what was deliberately left out. It is a progress note, not a rule: the binding rules are the ADRs, `docs/reference/`, and `AGENTS.md`.
+
+**Layer 1 (`tests/acceptance/`), all seven requirements of section 3 are in place** (PRs #45 to #49):
+
+| Section 3 item | Where |
+| --- | --- |
+| 1. Shared Fake Kit | `tests/fakekit/` (kept in `tests/`, see open decision 2 below); the contract tests run the kit too |
+| 2. Turn-result state matrix | `test_turn_result_state_matrix.py` (every row of the architecture.md section 3 table) |
+| 3. Blind delivery and frozen context | `test_blind_delivery.py`, `test_context_blocks.py`, `test_feedback_blind_delivery.py` (gate-feedback turns) |
+| 4. Multi-arm and multi-run isolation, `--tasks` | `test_arm_and_run_isolation.py` |
+| 5. Crash recovery and cost accounting | `test_resume_and_recovery.py` |
+| 6. Snapshot tamper and fork rollback | `test_snapshot_integrity_and_forks.py` |
+| 7. Privacy and report determinism | `test_privacy_and_report_determinism.py` |
+
+The isolation rule is enforced by `tests/architecture/test_acceptance_isolation.py` (it also covers `tests/fakekit/` and `tests/canary/`).
+
+**Layer 3 (`tests/wiring/`)** is in place (PR #44): the real executable, and a loopback `direct_api` endpoint on 127.0.0.1.
+
+**Section 5 (extendability):**
+
+| Item | Status |
+| --- | --- |
+| 1. Canary out-of-tree adapter | Done, `tests/canary/` (PR #50). It found that the engine always requests a collector named `baseline_git` (tracked in RFC-0003 section 2, item 2). |
+| 2. Shipped contract kit | Not done. Decision: the kit stays in `tests/` for now; ship it as `src/agenttrial/testing/` when outside adapter authors need it. |
+| 3. Backward-compatibility corpus | Done, `tests/compat/` (PR #50): real runs from every release `v0.1.0` to `v0.6.0`, plus per-release `direct_api` runs against a loopback fake provider. Frozen by a hash manifest; add a tag when the saved format changes, never edit or delete one. |
+| 4. Engine mutation testing | Not automated. Every acceptance and compat PR was mutation-checked by hand (break the engine, confirm a named test fails, revert). Run an automated tool after the engine stage refactor. |
+| 5. Enforced time budgets | Not done. `scripts/check.sh` takes about two minutes (267 tests); the wiring tests alone add about 17s against the 5s target in section 4. Add a budget when the suite passes about 2.5 minutes. |
+
+**Known gaps** (none block the refactors):
+- Layer 2: the per-adapter contract suites run the kit, but this RFC has not been re-audited to confirm every real adapter is parametrized alongside it.
+- The corpus has no run where a provider error ended a task, no crashed or resumed attempt, and no treatment with context files.
+- The blind-delivery assertions use string markers, not the full text of real scenarios or hooks.
+- Wheel packaging (`_resources/`) and exit codes 1, 6 and 7 through the real executable are not exercised.
+- The placeholders `<TMP>` and `<WORKSPACE>` are not asserted to appear in scrubbed output (the privacy tests assert that the raw values are gone).
+
+**Open decisions (section 6), resolved:** 1. Sequencing: followed (Layer 1, Layer 3, and section 5 items 1 and 3 landed before any engine refactor). 2. Fake Kit location: `tests/fakekit/`, not shipped. 3. Gate membership: Layer 1, Layer 3, the compat corpus and the canary run in `scripts/check.sh`; mutation testing and time budgets are not in the gate yet.
