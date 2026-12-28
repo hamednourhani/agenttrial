@@ -1,5 +1,7 @@
 # Flow v1: draft YAML schemas and examples
 
+> **Out of date.** These drafts were written before the access model changed to three folders per stage with explicit wiring in the flow ([ADR-0015](../../v1/adr/0015-access-enforcement.md)). They are rewritten in step 2, after the ADRs are agreed. Do not review them for access rules yet.
+
 Part of [RFC-0004](../0004-flow-runner-and-stage-model.md). **Drafts for review, not rules.** Nothing here is loaded by the tool yet. The schemas are written in YAML (JSON Schema vocabulary, written as YAML), and so are the examples; JSON is no longer used for new schemas.
 
 ## What is here

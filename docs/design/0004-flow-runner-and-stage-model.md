@@ -5,6 +5,8 @@
 - **Baseline:** `agenttrial` v0.7.0
 - **Related:** [RFC-0003](0003-agent-context-and-governance.md), [ADR-0011](../adr/0011-adapter-owned-agent-config-and-treatment-v5.md), [ADR-0012](../adr/0012-language-neutral-command-adapters.md)
 
+> **Update (access model):** after this RFC was written, access changed from per-stage `reads` and `exposes` lists to three folders per stage (`<stage>-read`, `<stage>-write`, `<stage>-result`) with the **flow wiring** what is passed to what, and a plan shown for confirmation before a run. Where sections 3.3, 3.6 and 4 (rule 1) differ, [ADR-0015](../v1/adr/0015-access-enforcement.md) and decision 28 below win.
+
 This RFC records a long design discussion: what we want to change, **why**, which options were rejected, and the rules that must survive every later change. It is a proposal, not a rule. Nothing here is binding until it becomes ADRs plus enforcing checks. The work happens on a long-lived integration branch and is **not merged until it is complete and tested** (see section 9).
 
 ## 1. Why this RFC
@@ -285,6 +287,7 @@ Each entry: the question, what was considered, what was chosen, and why. Rejecte
 | 25 | Retries | Retry as a flow decision; retry as a stage attribute applied by the runner | A `retry` attribute on the stage, default none, only for `error` and `timeout`, applied by the runner | Retrying an infrastructure problem is not a decision about the result. A `fail` is an answer and is never retried. |
 | 26 | Who stops a runaway loop or a slow task? | The stages themselves; blind brakes in the runner | Blind brakes in the runner (a clock now, a round limit with loops in phase 2) | A broken stage cannot be trusted to stop itself. The runner only counts and watches time; it never reads results. |
 | 27 | Where does run state live? | Derived from the logs; an explicit state file | An explicit `FlowState` file plus attempt folders; logs are observability only and may be off | Resume must not depend on something that can be turned off or changed. Attempts are counted before they start so a crash cannot loop forever. |
+| 28 | How is access granted? | Each stage lists `reads` and `exposes`; reader and owner both list each other; owner lists readers; three folders per stage by naming convention with the flow wiring explicitly | Three folders per stage (`<stage>-read`, `-write`, `-result`), the flow lists what is passed to what, stage files grant nothing, and the plan is shown and confirmed before the run | One place grants access, and it is frozen with the suite, so editing a stage file cannot leak hidden tests. The folder names are a convention, the wiring is explicit, and the user sees the data flow before any spend. Supersedes the `reads`/`exposes` design and the earlier "both sides must agree" proposal. |
 
 ## 9. Delivery plan
 
