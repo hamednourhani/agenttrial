@@ -96,6 +96,25 @@ properties:
               description: Maximum number of items shown to the readers (for example failures).
               type: integer
               minimum: 1
+      retry:
+        description: >-
+          Applied by the RUNNER, never seen by the stage. Re-runs the same stage
+          with the same inputs when it could not run properly. A `fail` result is
+          never retried (it is an answer, not an error). Default: no retry.
+          Every attempt is recorded. Beware of stages with side effects.
+        type: object
+        additionalProperties: false
+        required: [max_attempts]
+        properties:
+          max_attempts: {type: integer, minimum: 1, default: 1}
+          when:
+            description: >-
+              Which outcomes are retried. The key is not named `on` because
+              YAML 1.1 reads a bare `on` as true.
+            type: array
+            items: {enum: [error, timeout]}
+            uniqueItems: true
+            default: [error, timeout]
       unenforced:
         description: >-
           Explicit, recorded opt-out for scopes the environment cannot enforce.

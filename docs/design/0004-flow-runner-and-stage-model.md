@@ -157,6 +157,28 @@ The report is a stage file like any other: any script in any image (for example 
 5. Everything is recorded verbatim, including skipped stages (rule 3).
 6. On resume, the frozen hash must match (rule 4).
 
+### 3.10 Retries, limits and state
+
+**Two kinds of "try again".** A *retry* re-runs the same stage with the same inputs because it could not run properly (crash, timeout, daemon down). A *loop* runs earlier stages again with new input (feedback) because a stage ran and said `fail`. Retries are phase 1; loops are phase 2.
+
+- **`retry`** is an attribute of the stage file: `retry: {max_attempts: 3, when: [error, timeout]}`. The default is no retry. The **runner** applies it; the stage never sees it. A `fail` result is never retried (it is an answer, not an error). Every attempt is recorded. Retrying a stage with side effects (a database write) may repeat them, which is why the default is no retry.
+- **Blind brakes.** The runner counts and watches a clock but never reads results. In phase 1 the brake is `limits.task_timeout_seconds` in the flow (active time per task). Phase 2 adds the round limit for loops. A tripped brake ends the task with the reason recorded (`stop_reason`), never as a `fail` label.
+- **Who decides where to go next** (back to the agent, or forward) is the flow and the stages (phase 2). A stage alone can never be the only thing that stops a loop, because a broken stage is exactly the case where it would not. That is why the brakes live in the runner.
+
+**State is explicit and separate from the logs.** Logs are for observing a run; they may be off, changed or deleted. The runner keeps its own state file (`FlowState`) and attempt folders, and resume reads those, never the logs:
+
+```
+ <run>/state.yaml                              what the runner needs to continue (authoritative)
+ <run>/<task>/<stage>/attempt-N/out/...        each attempt's outputs, including result.json
+ <run>/logs/                                   the narrative; optional
+```
+
+- Written **atomically** (temp file, then rename).
+- Written **before** a stage starts (`attempt N started`) and after it ends. If the runner dies mid-stage, the attempt still counts on resume, so a stage that crashes the runner cannot be retried forever.
+- The task clock is **active time**, so time while a run was stopped does not count.
+- Downstream stages read the **last** attempt's outputs only. Earlier attempts stay on disk.
+- The state holds the frozen hash; a resume with a different hash is refused (rule 4).
+
 ## 4. The four rules the runner always enforces
 
 Everything else about a flow is the author's choice. These four hold for every stage in every flow.
@@ -260,6 +282,9 @@ Each entry: the question, what was considered, what was chosen, and why. Rejecte
 | 22 | Schema versions of existing kinds | Restart every YAML kind at v1; continue the old numbers | Existing kinds bump their number once (`suite` v1 to v2, `treatment` v5 to v6); new kinds start at v1 | Less ambiguity for readers of old and new files. |
 | 23 | What the first flow runner contains | A runner with the gate and the loop built in; a blind runner with stub stages | A blind runner: names only, stubs for every stage, no deciding stages, no loops | Prove the runner, the rules, the ADRs, the documents and the tests first. Real stages are added step by step, first those that support the current experiments, then blueprints for others. |
 | 24 | How is a stage configured? | A settings file the stage reads; arguments and environment variables only | Arguments and environment variables only; a wrapper in the image acts on them | One channel is easier to document and test, keeps settings out of extra files, and works the same inside or outside a container. |
+| 25 | Retries | Retry as a flow decision; retry as a stage attribute applied by the runner | A `retry` attribute on the stage, default none, only for `error` and `timeout`, applied by the runner | Retrying an infrastructure problem is not a decision about the result. A `fail` is an answer and is never retried. |
+| 26 | Who stops a runaway loop or a slow task? | The stages themselves; blind brakes in the runner | Blind brakes in the runner (a clock now, a round limit with loops in phase 2) | A broken stage cannot be trusted to stop itself. The runner only counts and watches time; it never reads results. |
+| 27 | Where does run state live? | Derived from the logs; an explicit state file | An explicit `FlowState` file plus attempt folders; logs are observability only and may be off | Resume must not depend on something that can be turned off or changed. Attempts are counted before they start so a crash cannot loop forever. |
 
 ## 9. Delivery plan
 
@@ -282,6 +307,7 @@ Each entry: the question, what was considered, what was chosen, and why. Rejecte
 
 ## 10. Open items and later topics
 
+- The YAML parser. YAML 1.1 (PyYAML) reads a bare `on`, `off`, `yes` and `no` as booleans; a draft retry key named `on` was silently turned into `true` while drafting. The loader must follow YAML 1.2, or be strict enough to reject such keys and values. Part of the YAML dependency ADR.
 - The exact stage interface fields (own ADR) and how the agent's turn loop with gate feedback maps onto container calls.
 - How API keys reach containers (named env vars; the scrubber registers the names).
 - Uniform logs across the engine and components (component name, reporter), and a future exporter adapter for a standard telemetry format. Nothing built now may make this hard.

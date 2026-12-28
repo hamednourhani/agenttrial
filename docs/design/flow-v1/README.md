@@ -14,7 +14,9 @@ flow-v1/
     environment-container.schema.yaml  what the container component checks about its own spec
     treatment.schema.yaml              one arm: per-stage changes and extra stages (version v6)
     stage-result.schema.yaml           what a stage writes to /out/result.json
+    flow-state.schema.yaml             the runner's own state file (separate from the logs)
   examples/orders-go/                  a small suite with three arms: plain, model-b, with-judge
+  examples/state/state.yaml            a sample runner state file
 ```
 
 Every file has the same outer shape: `kind`, `version`, `name`, `spec`. Core checks that envelope only. The inside of `spec` belongs to the component that owns it (golden rule G3).
@@ -79,6 +81,7 @@ All four example arms and all broken variants behave as expected.
 - **The report is an ordinary stage** that can be turned off and can run any script in any image.
 - **Versions:** existing kinds bump once (Suite v2, Treatment v6); new kinds start at v1.
 - **First runner:** blind, stubs for everything, no deciding stages, no loops (phase 1).
+- **Retries and limits:** a `retry` attribute on the stage (default none, only for `error` and `timeout`) and a task time limit in the flow, both applied by the runner. The runner keeps its own `FlowState` file and attempt folders; logs are optional.
 - **Configuration:** a stage is configured only through command arguments and environment variables (`run.env` for fixed values, `run.pass_env` for names whose values come from the host). No settings file. A wrapper in the image acts on them.
 
 ## Still open

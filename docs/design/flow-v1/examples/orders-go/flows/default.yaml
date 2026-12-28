@@ -3,4 +3,5 @@ version: v1
 name: default
 spec:
   task: [write, build-check, acceptance]
+  limits: {task_timeout_seconds: 600}
   finish: [report]
