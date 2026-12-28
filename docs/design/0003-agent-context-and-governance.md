@@ -1,6 +1,6 @@
 # RFC-0003: Agent Context & Architecture Governance
 
-> **Status:** Draft
+> **Status:** Draft (governance checks implemented, refactors open; see [section 7](#7-implementation-status-and-where-to-resume))
 > **Date:** 2026-12-27
 > **Baseline:** `main` @ `66baee6`
 > **Related:** [RFC-0001](0001-testing-strategy.md) · [RFC-0002](0002-capability-roadmap.md) · [AGENTS.md](../../AGENTS.md) · [ADR index](../adr/README.md)
@@ -139,3 +139,29 @@ Three alert levels:
 5. Engine stage refactor behind Layer 1, before Pillar A features.
 6. Move `hooks.py` validation out of core before new languages.
 7. Hooks, contributor skills, and the reviewer step once the checks exist for them to call.
+
+---
+
+## 7. Implementation status and where to resume
+
+As of 2026-12-28. A progress note, not a rule.
+
+**Done:**
+- Stale docs fixed (section 3; PR #40), and the doc-facts test added so they stay fixed (`tests/architecture/test_doc_facts.py`, PR #43).
+- Invariant-style `AGENTS.md`, folder-level `AGENTS.md` files, the gatekeeper skill and agent (ADR-0010).
+- Architecture fitness checks (section 4): ratchets, ADR and invariant name resolution, doc facts (PR #43, `tests/architecture/`).
+- The safety net the refactors rely on: RFC-0001 Layer 1, Layer 3, the compatibility corpus and the canary adapter (see RFC-0001 section 7).
+- Leak 6 (adapter independence) fixed by ADR-0010.
+
+**Open, in the order to do them** (each behind the tests above, small PRs, an ADR first where a `Protocol`, schema or invariant changes):
+1. **`agent_config` split (leak 1, `treatment/v5`).** ADR first. The compat corpus must keep reading every older treatment through an in-memory upcaster; add a corpus tag for the release that introduces v5.
+2. **Engine stage refactor (leak 4) together with leak 2.** Make the stages explicit; move adapter names and defaults (`stub`, `local_git`, and the always-requested `baseline_git` collector) to the composition root or to adapter capabilities. Success check: the canary registers no `baseline_git` stand-in and the Layer 1 suite is unchanged.
+3. **Move `hooks.py` validation out of core (leak 3).** Success check: a non-Python suite validates with no Python assumption, and `tests/architecture/baseline.json` ratchet values go down.
+4. **Typed adapter configs (leak 5)**, with the same adapter-owned schema pattern as item 1.
+
+**Governance polish, not started:**
+- A CI job that requires an ADR citation on PRs touching `contracts/` or `schemas/`.
+- An ADR that makes the architecture checks formally binding (ADR-0011).
+- ADR-0010 still says INV-07 has no automated check; it is append-only history, so correct it with a later ADR note, not an edit.
+
+**Release marker:** the hardening pass ends at the v0.6.1 release; its git tag is the "before the refactors" baseline. To compare behavior across the refactors, diff the corpus and acceptance results against that tag.
