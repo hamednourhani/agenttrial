@@ -202,7 +202,7 @@ agenttrial/
 │   ├── suite/v1.schema.json
 │   ├── scenario/v1.schema.json
 │   ├── provenance/v1.schema.json
-│   ├── treatment/v1..v4.schema.json
+│   ├── treatment/v1..v5.schema.json
 │   └── run-log/v1..v2.schema.json
 ├── examples/
 │   └── minimal-v1/             # Toy suite + stub_script.json + AGENTS.md template

@@ -12,6 +12,7 @@ import pytest
 
 from agenttrial.cli import main
 from agenttrial.core import EventLogger, IterationFinishedEvent, PathScrubber, RunLock
+from agenttrial.core.schemas import canonical_agent_config_sha256
 from agenttrial.report import (
     build_report_data,
     compute_mttr_episodes,
@@ -66,7 +67,7 @@ def test_offline_quickstart_end_to_end_and_byte_identical_report(
         "run-log": ["1", "2"],
         "scenario": ["1"],
         "suite": ["1"],
-        "treatment": ["1", "2", "3", "4"],
+        "treatment": ["1", "2", "3", "4", "5"],
     }
 
     assert main(["schemas", "show", "suite"]) == 0
@@ -814,8 +815,8 @@ def test_custom_base_url_persisted_and_reused_on_resume_and_key_redacted(
                 encoding="utf-8"
             )
         )
-        assert treatment["base_url"] == f"http://127.0.0.1:{port}/custom/v2"
-        assert "ignored=1" not in treatment["base_url"]
+        assert treatment["agent_config"]["base_url"] == f"http://127.0.0.1:{port}/custom/v2"
+        assert "ignored=1" not in treatment["agent_config"]["base_url"]
 
         # Resume must hit the exact same custom /custom/v2/chat/completions path!
         rc2 = main(
@@ -1276,29 +1277,28 @@ def test_cli_request_timeout_and_provider_retries_flags(
         request_timeout=240.0,
         provider_retries=5,
     )
+    agent_config = {
+        "provider": "openai-compatible",
+        "base_url_label": "api.example.com",
+        "base_url_sha256": "0" * 64,
+        "api_key_env": "TEST_API_KEY",
+        "temperature": 0.0,
+    }
     spec = TreatmentSpec(
         experiment_id=exp_id,
         arm="baseline",
         agent="direct_api",
-        provider="openai-compatible",
-        base_url_label="api.example.com",
-        base_url_sha256="0" * 64,
-        api_key_env="TEST_API_KEY",
         model="example-model",
-        temperature=0.0,
         max_response_tokens=8192,
         session_mode="cold_per_task",
-        prompt_template_version="direct_api/v1",
-        prompt_sha256="0" * 64,
-        tool_set_version="direct_api_tools/v1",
-        tool_schema_sha256="0" * 64,
-        stub_script_sha256=None,
         feedback_formatter_version="core_feedback/v1",
         context=(),
         context_skipped=(),
-        pricing=None,
         metrics_collectors=("baseline_git",),
         forked_from=None,
+        agent_config=agent_config,
+        agent_config_version="1",
+        agent_config_sha256=canonical_agent_config_sha256(agent_config),
     )
     agent = reg.create_agent("direct_api", spec, "dummy-key")
     assert isinstance(agent, DirectApiAgent)
@@ -1563,8 +1563,8 @@ def test_arm_description_scrubbing_freeze_and_reporting(
             encoding="utf-8"
         )
     )
-    assert treatment_raw["schema_version"] == "4"
-    assert treatment_raw["reasoning_effort"] is None
+    assert treatment_raw["schema_version"] == "5"
+    assert "reasoning_effort" not in treatment_raw["agent_config"]
     assert str(tmp_path) not in treatment_raw["description"]
     assert "Guided | checklist" in treatment_raw["description"]
 
@@ -1637,10 +1637,42 @@ def test_mixed_v1_and_v2_experiment_backward_and_forward_compatibility(
 
     exp_dir = runs_root / exp_id
     t1_path = exp_dir / "treatments" / "arm-v1" / "treatment.json"
-    t1_raw = json.loads(t1_path.read_text(encoding="utf-8"))
-    t1_raw["schema_version"] = "1"
-    t1_raw.pop("description", None)
-    t1_raw.pop("reasoning_effort", None)
+    current = json.loads(t1_path.read_text(encoding="utf-8"))
+    config = current["agent_config"]
+    # Rewrite the saved treatment as a genuine treatment/v1 document (all agent settings
+    # at the top level, no description or reasoning_effort).
+    t1_raw = {
+        key: current[key]
+        for key in (
+            "experiment_id",
+            "arm",
+            "agent",
+            "model",
+            "max_response_tokens",
+            "session_mode",
+            "feedback_formatter_version",
+            "context",
+            "context_skipped",
+            "metrics_collectors",
+            "forked_from",
+        )
+    }
+    t1_raw.update(
+        {
+            "schema_version": "1",
+            "provider": None,
+            "base_url_label": None,
+            "base_url_sha256": None,
+            "api_key_env": None,
+            "temperature": config.get("temperature"),
+            "prompt_template_version": None,
+            "prompt_sha256": None,
+            "tool_set_version": None,
+            "tool_schema_sha256": None,
+            "stub_script_sha256": config.get("stub_script_sha256"),
+            "pricing": None,
+        }
+    )
     t1_path.write_text(json.dumps(t1_raw, indent=2) + "\n", encoding="utf-8")
 
     log_path = exp_dir / "run-log.jsonl"
@@ -1710,7 +1742,7 @@ def test_mixed_v1_and_v2_experiment_backward_and_forward_compatibility(
     )
     assert json.loads(t1_path.read_text(encoding="utf-8"))["schema_version"] == "1"
     t2_path = exp_dir / "treatments" / "arm-v2" / "treatment.json"
-    assert json.loads(t2_path.read_text(encoding="utf-8"))["schema_version"] == "4"
+    assert json.loads(t2_path.read_text(encoding="utf-8"))["schema_version"] == "5"
 
     # Status and report work seamlessly on mixed v1+v2 experiment.
     assert main(["status", exp_id, "--runs-root", str(runs_root), "--json"]) == 0
@@ -1727,12 +1759,12 @@ def test_mixed_v1_and_v2_experiment_backward_and_forward_compatibility(
     md = (exp_dir / "REPORT.md").read_text(encoding="utf-8")
     assert "New v2 sibling arm" in md
 
-    # 4. Forward-compatibility check: inject a future v4 sibling treatment and confirm fail-fast.
+    # 4. Forward-compatibility check: inject a future v6 sibling treatment and confirm fail-fast.
     future_dir = exp_dir / "treatments" / "arm-future"
     future_dir.mkdir(parents=True)
     future_t = json.loads(t2_path.read_text(encoding="utf-8"))
     future_t["arm"] = "arm-future"
-    future_t["schema_version"] = "5"
+    future_t["schema_version"] = "6"
     (future_dir / "treatment.json").write_text(json.dumps(future_t), encoding="utf-8")
 
     log_before = log_path.read_text(encoding="utf-8")
@@ -1761,7 +1793,7 @@ def test_mixed_v1_and_v2_experiment_backward_and_forward_compatibility(
         assert "Upgrade agenttrial" in err_payload["error"]["hint"]
     assert log_path.read_text(encoding="utf-8") == log_before
 
-    # Remove v4 treatment and append a future v3 line to run-log.jsonl -> fails without mutating.
+    # Remove the future treatment and append a future v3 line to run-log.jsonl: fails, no change.
     (future_dir / "treatment.json").unlink()
     future_dir.rmdir()
     v3_event = dict(raw_events[-1])
@@ -1864,8 +1896,8 @@ def test_reasoning_effort_cli_persists_freezes_and_reports(
             encoding="utf-8"
         )
     )
-    assert treatment_raw["schema_version"] == "4"
-    assert treatment_raw["reasoning_effort"] == "low"
+    assert treatment_raw["schema_version"] == "5"
+    assert treatment_raw["agent_config"]["reasoning_effort"] == "low"
 
     # Passing --reasoning-effort on resume is rejected as E_TREATMENT_FROZEN.
     assert (

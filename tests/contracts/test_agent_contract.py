@@ -19,6 +19,7 @@ from agenttrial.adapters import (
     load_tool_schemas_asset,
     lookup_pricing,
     normalize_base_url,
+    pricing_to_config,
 )
 from agenttrial.contracts import (
     AgentRequest,
@@ -27,6 +28,7 @@ from agenttrial.contracts import (
     TreatmentSpec,
 )
 from agenttrial.core.engine import _merge_telemetry
+from agenttrial.core.schemas import canonical_agent_config_sha256
 from fakekit import ScriptedAgent
 
 _PINNED_PROMPT_SHA256 = "a95c3eb2016c0791da8be75dd4fdf1d67be2d307f7cd41571ece57a22e84b723"
@@ -40,30 +42,37 @@ def _make_treatment(
     reasoning_effort: str | None = None,
     pricing: PricingSnapshot | None = None,
 ) -> TreatmentSpec:
+    agent_config: dict[str, object] = {
+        "provider": "openai-compatible",
+        "base_url_label": "api.example.com",
+        "base_url_sha256": "0" * 64,
+        "api_key_env": "TEST_API_KEY",
+        "prompt_template_version": "direct_api/v1",
+        "prompt_sha256": _PINNED_PROMPT_SHA256,
+        "tool_set_version": "direct_api_tools/v1",
+        "tool_schema_sha256": _PINNED_TOOLS_SHA256,
+    }
+    if temperature is not None:
+        agent_config["temperature"] = temperature
+    if reasoning_effort is not None:
+        agent_config["reasoning_effort"] = reasoning_effort
+    if pricing is not None:
+        agent_config["pricing"] = pricing_to_config(pricing)
     return TreatmentSpec(
         experiment_id="agent-test",
         arm="a",
         agent="direct_api",
-        provider="openai-compatible",
-        base_url_label="api.example.com",
-        base_url_sha256="0" * 64,
-        api_key_env="TEST_API_KEY",
         model=model,
-        temperature=temperature,
         max_response_tokens=1024,
         session_mode="cold_per_task",
-        prompt_template_version="direct_api/v1",
-        prompt_sha256=_PINNED_PROMPT_SHA256,
-        tool_set_version="direct_api_tools/v1",
-        tool_schema_sha256=_PINNED_TOOLS_SHA256,
-        stub_script_sha256=None,
         feedback_formatter_version="core_feedback/v1",
         context=(),
         context_skipped=(),
-        pricing=pricing,
         metrics_collectors=("baseline_git",),
         forked_from=None,
-        reasoning_effort=reasoning_effort,
+        agent_config=agent_config,
+        agent_config_version="1",
+        agent_config_sha256=canonical_agent_config_sha256(agent_config),
     )
 
 
@@ -341,9 +350,7 @@ def test_direct_api_retries_context_overflow_step_cap_and_token_cap(tmp_path: Pa
     c_rec.close()
 
     # Exhausted 503 -> infra_error.
-    c_inf = httpx.Client(
-        transport=httpx.MockTransport(lambda _r: httpx.Response(503, text="down"))
-    )
+    c_inf = httpx.Client(transport=httpx.MockTransport(lambda _r: httpx.Response(503, text="down")))
     a_inf = DirectApiAgent(
         _make_treatment(),
         "key",
@@ -646,12 +653,8 @@ def test_direct_api_records_truncated_responses_and_merges(
         res_trunc = a_trunc.run_turn(_make_request(ws))
     assert res_trunc.stop_reason == "completed"
     assert res_trunc.telemetry.extensions["direct_api"]["truncated_responses"] == 2
-    assert res_trunc.telemetry.extensions["direct_api"]["tool_calls_by_name"] == {
-        "list_files": 1
-    }
-    trunc_warnings = [
-        r for r in caplog.records if "finish_reason=length" in r.getMessage()
-    ]
+    assert res_trunc.telemetry.extensions["direct_api"]["tool_calls_by_name"] == {"list_files": 1}
+    trunc_warnings = [r for r in caplog.records if "finish_reason=length" in r.getMessage()]
     assert len(trunc_warnings) == 2
     c_trunc.close()
 
@@ -962,9 +965,7 @@ def test_normalize_tool_path_and_counter_cap(tmp_path: Path) -> None:
         "failed_tool_calls_by_name": {},
     }
     for i in range(FILE_STATS_MAX_PATHS + 5):
-        record_tool_file_stats(
-            stats, "read_file", {"path": f"f{i}.py"}, {"ok": True}, tmp_path
-        )
+        record_tool_file_stats(stats, "read_file", {"path": f"f{i}.py"}, {"ok": True}, tmp_path)
     assert len(stats["files_read"]) == FILE_STATS_MAX_PATHS + 1
     assert stats["files_read"][OTHER_PATH_KEY] == 5
     # Non-dict arguments only count as a failed call.
@@ -1074,3 +1075,25 @@ def test_merge_telemetry_enforces_map_key_cap() -> None:
     merged2_reads = _merge_telemetry(merged, extra2).extensions["direct_api"]["files_read"]
     assert len(merged2_reads) == FILE_STATS_MAX_PATHS + 1
     assert merged2_reads[OTHER_PATH_KEY] == 209
+
+
+def test_direct_api_warns_when_pricing_is_unknown(caplog: pytest.LogCaptureFixture) -> None:
+    import logging
+
+    with caplog.at_level(logging.WARNING, logger="agenttrial.adapters.direct_api"):
+        DirectApiAgent(_make_treatment(pricing=None), "key", base_url="https://api.example.com/v1")
+    assert "pricing unknown for (api.example.com, example-model)" in caplog.text
+    caplog.clear()
+    priced = PricingSnapshot(
+        version="1",
+        host="api.example.com",
+        model="example-model",
+        input_uncached_per_1m=1.0,
+        input_cached_per_1m=0.5,
+        output_per_1m=2.0,
+    )
+    with caplog.at_level(logging.WARNING, logger="agenttrial.adapters.direct_api"):
+        DirectApiAgent(
+            _make_treatment(pricing=priced), "key", base_url="https://api.example.com/v1"
+        )
+    assert "pricing unknown" not in caplog.text

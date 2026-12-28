@@ -28,6 +28,10 @@ Settings that make a run repeatable, and the checks that stop them drifting sile
 - **Committed prompt & tool schema assets:** The `direct_api/v1` preamble and tool JSON schemas live as versioned asset files under `src/agenttrial/adapters/assets/`. Their SHA-256 digests (`prompt_sha256`, `tool_schema_sha256`) are recorded in `treatment.json` and pinned by a CI test so silent edits without a version bump fail CI.
 - **`step_cap`** (default `150` model responses plus their tool calls per turn) lives on `task_started.limits`.
 
+### Frozen settings (`agent_config`)
+
+`direct_api` owns its settings. They are stored in `treatments/<arm>/treatment.json` under `agent_config` (version `1`, [ADR-0011](../adr/0011-adapter-owned-agent-config-and-treatment-v5.md)): `provider`, `base_url`, `base_url_label`, `base_url_sha256`, `api_key_env`, `temperature`, `reasoning_effort`, `prompt_template_version`, `prompt_sha256`, `tool_set_version`, `tool_schema_sha256` and `pricing`. The registry validates them against the adapter's schema (`AGENT_CONFIG_SCHEMA` in `direct_api.py`) before the agent is built; a bad key or type fails with `E_VALIDATION_FAILED`. `model` and `max_response_tokens` stay in the core treatment.
+
 ## 3. Normative System Prompt & `--context` Assembly Order
 
 This section fixes exactly what the model sees, so every arm gets the same structure.

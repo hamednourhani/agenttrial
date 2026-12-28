@@ -233,30 +233,24 @@ class ForkOrigin:
 
 @dataclass(frozen=True)
 class TreatmentSpec:
-    """Canonical frozen treatment identity loaded from ``treatments/<arm>/treatment.json``."""
+    """Canonical frozen treatment identity loaded from ``treatments/<arm>/treatment.json``.
+
+    Agent-specific settings live in ``agent_config``, an opaque mapping owned by the agent
+    adapter (ADR-0011). Core and contracts never read keys inside it.
+    """
 
     experiment_id: str
     arm: str
     agent: str
-    provider: str | None
-    base_url_label: str | None
-    base_url_sha256: str | None
-    api_key_env: str | None
     model: str | None
-    temperature: float | None
     max_response_tokens: int
     session_mode: SessionMode
-    prompt_template_version: str | None
-    prompt_sha256: str | None
-    tool_set_version: str | None
-    tool_schema_sha256: str | None
-    stub_script_sha256: str | None
     feedback_formatter_version: str
     context: tuple[ContextBlock, ...]
     context_skipped: tuple[ContextSkipped, ...]
-    pricing: PricingSnapshot | None
     metrics_collectors: tuple[str, ...]
     forked_from: ForkOrigin | None
-    base_url: str | None = None
+    agent_config: Mapping[str, Any]
+    agent_config_version: str
+    agent_config_sha256: str
     description: str | None = None
-    reasoning_effort: str | None = None

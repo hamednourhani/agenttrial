@@ -3,33 +3,33 @@
   "terms": {
     "core": {
       "direct_api": 0,
-      "stub": 25,
+      "stub": 17,
       "local_git": 1,
       "baseline_git": 4,
       "python_ast": 0,
       "python_callable": 0,
       "python_subprocess": 0,
-      "base_url": 22,
-      "api_key": 13,
-      "temperature": 8,
-      "reasoning": 38,
+      "base_url": 0,
+      "api_key": 8,
+      "temperature": 0,
+      "reasoning": 31,
       "http": 48,
-      "provider": 39
+      "provider": 32
     },
     "contracts": {
       "direct_api": 0,
-      "stub": 1,
+      "stub": 0,
       "local_git": 0,
       "baseline_git": 0,
       "python_ast": 0,
       "python_callable": 0,
       "python_subprocess": 0,
-      "base_url": 3,
-      "api_key": 1,
-      "temperature": 1,
-      "reasoning": 2,
+      "base_url": 0,
+      "api_key": 0,
+      "temperature": 0,
+      "reasoning": 1,
       "http": 1,
-      "provider": 3
+      "provider": 2
     }
   },
   "modules": {
@@ -39,9 +39,9 @@
       "max_complexity": 0
     },
     "core/engine.py": {
-      "loc": 1649,
-      "longest_function": 837,
-      "max_complexity": 104
+      "loc": 1625,
+      "longest_function": 829,
+      "max_complexity": 99
     },
     "core/event_log.py": {
       "loc": 54,
@@ -69,12 +69,12 @@
       "max_complexity": 0
     },
     "core/registry.py": {
-      "loc": 196,
+      "loc": 194,
       "longest_function": 20,
       "max_complexity": 6
     },
     "core/schemas.py": {
-      "loc": 638,
+      "loc": 599,
       "longest_function": 131,
       "max_complexity": 12
     },
@@ -89,7 +89,7 @@
       "max_complexity": 11
     },
     "core/treatment.py": {
-      "loc": 299,
+      "loc": 278,
       "longest_function": 86,
       "max_complexity": 11
     },
@@ -114,7 +114,7 @@
       "max_complexity": 1
     },
     "contracts/types.py": {
-      "loc": 262,
+      "loc": 256,
       "longest_function": 0,
       "max_complexity": 0
     }
