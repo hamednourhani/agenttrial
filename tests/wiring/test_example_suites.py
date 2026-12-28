@@ -1,8 +1,9 @@
-"""Layer 3: the Go and Java example suites run end to end with the stub agent.
+"""Layer 3: every example suite that needs a real toolchain runs end to end with the stub agent.
 
-These use the real toolchains (``go``, ``javac``, ``java``) through the language-neutral
-``command`` adapters (ADR-0012). A machine without them fails here on purpose: that is what
-proves core stays language-agnostic. CI installs both.
+The suites are listed in ``_SUITES``; adding a language means adding its folder name there.
+They use the real toolchains (for example ``go``, ``javac``, ``java``) through the
+language-neutral ``command`` adapters (ADR-0012). A machine without them fails here on purpose:
+that is what proves core stays language-agnostic. CI installs them.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+_SUITES = ["minimal-go", "minimal-java"]
 _LOCAL_PATH_RE = re.compile(r"/(?:home|Users)/[A-Za-z0-9._-]+")
 
 
@@ -29,7 +31,7 @@ def _run(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
-@pytest.mark.parametrize("suite", ["minimal-go", "minimal-java"])
+@pytest.mark.parametrize("suite", _SUITES)
 def test_the_stub_agent_passes_both_tasks_with_the_real_toolchain(
     suite: str, tmp_path: Path
 ) -> None:
