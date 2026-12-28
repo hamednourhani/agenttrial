@@ -1,0 +1,24 @@
+# ADR-0014: Stage Interface and Configuration
+
+- **Status:** Proposed
+- **Date:** 2026-12-28
+- **Enforced by:** planned: a stage-result schema test, run-time checks for missing or invalid output, a conformance test with stub stages.
+- **Design record:** [RFC-0004](../../design/0004-flow-runner-and-stage-model.md), sections 3.3 and 3.6.
+
+## Context
+If every stage is an image (or a host command) plus a command, the runner needs one small contract with the stage, independent of language, model or provider.
+
+## Decision
+1. **A stage is configured only through command arguments and environment variables.** `run.env` holds fixed, non-secret values; `run.pass_env` holds names whose values come from the host (secrets such as an API key). There is no settings file and no other channel. If a program needs its own config, a small wrapper inside the image reads the arguments and variables and acts on them. The wrapper belongs to the image and the blueprints, not to core.
+2. **Files in, files out.** The runner mounts the declared inputs read-only at `/in/<name>` (suite or arm data) and `/in/<stage>/<data>` (another stage's output). A stage writes `/out/<data>` for each thing it exposes and one `/out/result.json`.
+3. **Result:** `{status: pass|fail|error|skipped, summary, details?, usage?}`. `usage` (tokens, cost, steps) is optional and self-reported; reports label it so. A stage that omits it is recorded as `usage: not reported`, never silently blank and never a failure.
+4. **Run-time checks:** an invalid or missing `result.json` is `error`; a declared exposure that was not produced is `error`; outputs that were not declared are not passed on and are counted as a finding; a crash or timeout is an infrastructure `error`, never a task failure.
+5. **Who limits what:** the runner enforces wall time, CPU and memory. Step and token caps are the stage's own job.
+
+## Consequences & Trade-Offs
+- **Pros:** any language and any tool can be a stage; no library to install in the image; easy to test with stubs; no model schema in core.
+- **Cons:** cost and token numbers are self-reported and cannot be checked by the runner; a stage that skips the interface loses them. Blueprints bake the interface in.
+- **Open (decided in the walking skeleton, then added here):** how the workspace carries over between tasks (the next task must start from the previous task's result); how the agent's turn loop with feedback maps onto stage calls (phase 2).
+
+## Revisit When
+A second input channel is really needed, or usage must be verified rather than self-reported.

@@ -1,0 +1,40 @@
+# 1.0.0 work area (proposed)
+
+Everything for the 1.0.0 rewrite is built in **new folders** (this one, and `docs/design/flow-v1/`) so the existing docs stay untouched as the reference until the end. Nothing here is binding. On the merge day, what is accepted replaces the old folders in one step.
+
+## Where things are
+
+| What | Where | Status |
+| --- | --- | --- |
+| Design record: golden rules, decisions with reasons, rejected options, plan | [RFC-0004](../design/0004-flow-runner-and-stage-model.md) | Draft |
+| **Proposed ADRs** (step 1, for review) | [adr/](adr/README.md) | Proposed |
+| Draft YAML schemas and an example suite (step 2) | [flow-v1](../design/flow-v1/README.md) | Draft, will be revised after the ADRs are agreed |
+| Core and contracts with stub stages, tests (step 3) | not started | |
+
+## How to review the ADRs
+
+Read them in order. Each says what is decided, what it costs, and which invariants it touches.
+
+| ADR | What you decide here | Invariants touched |
+| --- | --- | --- |
+| [0013](adr/0013-flow-runner-and-stage-model.md) | The flow knows only names; stages describe themselves; phase 1 is blind; the five role protocols go away | INV-01 restated, INV-03 strengthened, INV-04 changed |
+| [0014](adr/0014-stage-interface-and-configuration.md) | A stage is configured only by arguments and env vars; files in, `result.json` out; usage is self-reported | |
+| [0015](adr/0015-access-enforcement.md) | Every stage declares reads and exposes; both sides agree; enforced by the environment; explicit opt-out | INV-07 re-expressed |
+| [0016](adr/0016-recording-rules.md) | Scrub everything and record findings (never values); record verbatim | INV-08 strengthened, INV-09 and INV-10 kept |
+| [0017](adr/0017-environments-containers-and-requirements.md) | Environment kind and contract; container rules; mandatory requirements and preflight; CI with no skip | INV-02 kept (adapters import only contracts) |
+| [0018](adr/0018-arms-and-freeze.md) | A treatment changes stages; the whole arm is frozen and hashed | INV-06 kept |
+| [0019](adr/0019-runner-state-retries-and-brakes.md) | State lives in its own file, not the logs; retry attribute; blind brakes | |
+| [0020](adr/0020-yaml-schemas-and-multi-file-suites.md) | YAML multi-file suites compiled into one frozen form; YAML schemas; a new parser dependency | INV-12 changed, INV-05 touched |
+| [0021](adr/0021-release-1-0-0-and-deprecation.md) | 1.0.0, old runs recognized and refused, suite upgrade path, deprecation | INV-05 restated |
+
+## Things I need you to look at
+
+1. **Workspace carry-over.** The agent's workspace must carry from one task to the next (task 2 continues the code of task 1). The data model has not shown how yet. ADR-0014 lists it as open and the walking skeleton will settle it.
+2. **The `Environment` contract** is described in prose in ADR-0017 (`requirements()`, `capabilities()`, `run(request)`). Exact fields are fixed in the skeleton and added to the ADR, as the project rules ask for an ADR before a protocol changes.
+3. **INV-05** is rewritten in ADR-0021, and the frozen compatibility corpus needs your hands. Both are deliberate edits of a protected area.
+4. **The YAML library** is not chosen. ADR-0020 states the requirement (YAML 1.2, or strict enough to reject the 1.1 surprises).
+5. **Phase 2** (deciding stage, loops, ask-fix judge, today's agent loop as a blueprint) has no ADR yet. It arrives before the merge and is the biggest remaining design step.
+
+## Next after your review
+
+Step 2: revise the draft schemas to match the agreed ADRs and review them together. Step 3: the walking skeleton. I will not start either before you say so.
