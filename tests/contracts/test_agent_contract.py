@@ -11,6 +11,7 @@ import pytest
 
 from agenttrial.adapters import (
     DirectApiAgent,
+    PricingSnapshot,
     StubAgent,
     assemble_system_prompt,
     compute_cost_usd,
@@ -24,7 +25,6 @@ from agenttrial.adapters import (
 from agenttrial.contracts import (
     AgentRequest,
     ExecutionTelemetry,
-    PricingSnapshot,
     TreatmentSpec,
 )
 from agenttrial.core.engine import _merge_telemetry

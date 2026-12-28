@@ -468,41 +468,6 @@
       }
     ]
   },
-  "PricingSnapshot": {
-    "kind": "dataclass",
-    "fields": [
-      {
-        "name": "version",
-        "type": "str",
-        "has_default": false
-      },
-      {
-        "name": "host",
-        "type": "str",
-        "has_default": false
-      },
-      {
-        "name": "model",
-        "type": "str",
-        "has_default": false
-      },
-      {
-        "name": "input_uncached_per_1m",
-        "type": "float",
-        "has_default": false
-      },
-      {
-        "name": "input_cached_per_1m",
-        "type": "float",
-        "has_default": false
-      },
-      {
-        "name": "output_per_1m",
-        "type": "float",
-        "has_default": false
-      }
-    ]
-  },
   "SessionMode": {
     "kind": "alias",
     "origin": "Literal",

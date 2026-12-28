@@ -208,18 +208,6 @@ class ContextSkipped:
 
 
 @dataclass(frozen=True)
-class PricingSnapshot:
-    """Frozen USD-per-1M-token pricing rates captured at arm creation time."""
-
-    version: str
-    host: str
-    model: str
-    input_uncached_per_1m: float
-    input_cached_per_1m: float
-    output_per_1m: float
-
-
-@dataclass(frozen=True)
 class ForkOrigin:
     """Origin record stored when an arm is created via ``--fork-from``."""
 

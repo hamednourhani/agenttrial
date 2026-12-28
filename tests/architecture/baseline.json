@@ -99,7 +99,7 @@
       "max_complexity": 25
     },
     "contracts/__init__.py": {
-      "loc": 75,
+      "loc": 73,
       "longest_function": 0,
       "max_complexity": 0
     },
@@ -114,7 +114,7 @@
       "max_complexity": 1
     },
     "contracts/types.py": {
-      "loc": 256,
+      "loc": 244,
       "longest_function": 0,
       "max_complexity": 0
     }
