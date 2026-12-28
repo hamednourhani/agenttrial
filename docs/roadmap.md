@@ -37,7 +37,7 @@ Phase 1 includes:
 Do not build any of the following during Phase 1:
 - **External CLI agent adapters:** `claude_code` CLI, `codex` CLI, `opencode` CLI (accepting `--model` via CLI and native agent tools/telemetry).
 - **Cohesive Agent Bundles / Profiles:** Group an `Agent` adapter with its native telemetry parser and optional richer metric collector(s) (e.g., `claude`, `codex` bundles) while keeping universal core telemetry and per-component overrides.
-- **Additional language & gate adapters:** `shell_command` smoke check, `http_blackbox` / `cli_subprocess` gates, `ts_ast` / `go_ast` metrics.
+- **Additional language & gate adapters:** `http_blackbox` gates for servers and GUIs, `ts_ast` / `go_ast` metrics. (The language-neutral `command` smoke check and gate for programs that read and write JSON lines already shipped, see [ADR-0012](adr/0012-language-neutral-command-adapters.md).)
 - **Remote git `SuiteResolver`:** Optional `git+https://...@sha#subdir=...` resolver caching fetched suites locally.
 - **Vendor-specific skill packaging and richer skills:** The vendor-agnostic `suite-design` and `run-experiment` playbooks ship in Phase 1. Phase 2 may add vendor wrappers and an installer command if real usage shows demand.
 

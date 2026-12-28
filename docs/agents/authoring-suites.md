@@ -18,7 +18,7 @@ Work through these steps in order:
 
 ## 2. Understand the `handle()` Contract
 
-The system under test is driven through a single `handle()` method. These points apply to `python_callable` + `python_subprocess`:
+The system under test is driven through a single `handle()` method. These points apply to `python_callable` + `python_subprocess`; for other languages the `command` gate sends the same requests as JSON lines instead ([../adapters/command.md](../adapters/command.md)):
 - `target()` (`module:callable`) returns a fresh system object per scenario (shared across steps inside that scenario).
 - Object must expose `handle(request: dict) -> {"ok": bool, "data": Any, "error": {"code": str, "message": str}}`.
 - `ok` is a strict `bool`; failing calls (`ok: false`) include `error` with `code`.
