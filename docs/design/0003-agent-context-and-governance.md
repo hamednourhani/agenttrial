@@ -153,11 +153,16 @@ As of 2026-12-28. A progress note, not a rule.
 - The safety net the refactors rely on: RFC-0001 Layer 1, Layer 3, the compatibility corpus and the canary adapter (see RFC-0001 section 7).
 - Leak 6 (adapter independence) fixed by ADR-0010.
 
+**Done in the refactor pass (merged 2026-12-28):**
+- `agent_config` split (leak 1): [ADR-0011](../adr/0011-adapter-owned-agent-config-and-treatment-v5.md), `treatment/v5` with an in-memory upcaster for `v1` to `v4`, pricing and cost moved into the `direct_api` adapter.
+- Language-neutral `command` smoke check and gate ([ADR-0012](../adr/0012-language-neutral-command-adapters.md)) with Go, Java and TypeScript example suites, each run end to end by the stub agent and by a real model.
+- Engine stage refactor (leak 4, first part): `ExperimentEngine.run` is split into stage functions; the longest function went from 829 to 166 lines.
+
 **Open, in the order to do them** (each behind the tests above, small PRs, an ADR first where a `Protocol`, schema or invariant changes):
-1. **`agent_config` split (leak 1, `treatment/v5`).** ADR first ([ADR-0011](../adr/0011-adapter-owned-agent-config-and-treatment-v5.md), proposed). The compat corpus must keep reading every older treatment through an in-memory upcaster; add a corpus tag for the release that introduces v5.
-2. **Engine stage refactor (leak 4) together with leak 2.** Make the stages explicit; move adapter names and defaults (`stub`, `local_git`, and the always-requested `baseline_git` collector) to the composition root or to adapter capabilities. Success check: the canary registers no `baseline_git` stand-in and the Layer 1 suite is unchanged.
-3. **Move `hooks.py` validation out of core (leak 3).** Success check: a non-Python suite validates with no Python assumption, and `tests/architecture/baseline.json` ratchet values go down.
-4. **Typed adapter configs (leak 5)**, with the same adapter-owned schema pattern as item 1.
+1. **Adapter names and defaults out of core (leak 2).** Move `stub`, `local_git` and the always-requested `baseline_git` collector to the composition root or to adapter capabilities. Success check: the canary registers no `baseline_git` stand-in and the Layer 1 suite is unchanged.
+2. **Move `hooks.py` validation out of core (leak 3).** Success check: a non-Python suite validates with no Python assumption, and `tests/architecture/baseline.json` ratchet values go down.
+3. **Typed adapter configs (leak 5)**, with the same adapter-owned schema pattern as `agent_config`.
+4. **Finish the engine split (leak 4, rest):** `run` is still about 165 lines (target about 100).
 
 **Governance polish, not started:**
 - A CI job that requires an ADR citation on PRs touching `contracts/` or `schemas/`.

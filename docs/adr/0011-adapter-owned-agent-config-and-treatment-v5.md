@@ -1,6 +1,6 @@
 # ADR-0011: Adapter-Owned `agent_config` and `treatment/v5`
 
-- **Status:** Proposed (written by the unattended refactor session; the user accepts it by merging)
+- **Status:** Accepted (merged 2026-12-28)
 - **Date:** 2026-12-28
 - **Enforced by:** `tests/compat/test_published_runs_stay_readable.py`, `tests/schemas/test_schema_forward_backward.py`, `tests/architecture/test_core_ratchets.py`, `test_a_new_language_runs_a_whole_experiment_through_public_contracts`. The PR that implements this ADR adds three more tests, named under Decision item 11.
 

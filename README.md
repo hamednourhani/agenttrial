@@ -21,7 +21,7 @@ flowchart LR
     S["Suite Snapshot<br/>(frozen once)"] --> W["Isolated Workspace<br/>(local_git)"]
     W --> A["Agent Turn<br/>(direct_api / stub)"]
     A --> K["Auto Smoke Check<br/>(bounded retries)"]
-    K --> G["Black-Box Gate<br/>(python_subprocess)"]
+    K --> G["Black-Box Gate<br/>(python_subprocess / command)"]
     G --> M["Optional Metrics<br/>(baseline_git, python_ast)"]
     M --> L["run-log.jsonl & REPORT.md"]
 ```
@@ -74,7 +74,7 @@ Results are written to `./agenttrial_runs/quickstart-demo/`.
 
 ## Run a Real Experiment
 
-> **Supported adapters today:** `agenttrial` currently ships with the **`direct_api`** agent adapter for **OpenAI-compatible APIs** (so you need a provider **`--base-url`**, **`--model`**, and an API key in an env var named by **`--api-key-env`**), plus the offline **`stub`** adapter above. Suites use Python black-box gates (`python_subprocess`) and smoke checks (`python_callable`), or the language-neutral `command` gate and smoke check for any language with a command-line toolchain (Go and Java examples ship with the repo). Additional agent adapters (such as CLI coding agents) and container isolation are planned for upcoming releases - see the [roadmap](docs/roadmap.md).
+> **Supported adapters today:** `agenttrial` currently ships with the **`direct_api`** agent adapter for **OpenAI-compatible APIs** (so you need a provider **`--base-url`**, **`--model`**, and an API key in an env var named by **`--api-key-env`**), plus the offline **`stub`** adapter above. Suites use Python black-box gates (`python_subprocess`) and smoke checks (`python_callable`), or the language-neutral `command` gate and smoke check for any language with a command-line toolchain (Go, Java and TypeScript examples ship with the repo). Additional agent adapters (such as CLI coding agents) and container isolation are planned for upcoming releases - see the [roadmap](docs/roadmap.md).
 
 Quick checklist before running:
 1. Install `agenttrial` (see [Install](#install)).
@@ -208,7 +208,7 @@ Start at the top for everyday usage and work downward for suite authoring and in
 **Internals & extensibility**
 - [Schemas & Path Privacy Reference](docs/reference/schemas.md): Versioned file formats, backward-compatible upcasting, and path-privacy rules.
 - [Contracts & Adapter Registry](docs/reference/contracts.md): Typed boundaries and plugin interfaces between the core engine and adapters.
-- [OpenAI-Compatible Agent](docs/adapters/direct-api.md) · [Local Git Workspace](docs/adapters/local-git.md) · [Python Smoke Check](docs/adapters/python-callable-smoke.md) · [Python Subprocess Gate](docs/adapters/python-subprocess-gate.md) · [Metrics Collectors](docs/adapters/metrics-collectors.md): Built-in adapter specifications.
+- [OpenAI-Compatible Agent](docs/adapters/direct-api.md) · [Local Git Workspace](docs/adapters/local-git.md) · [Python Smoke Check](docs/adapters/python-callable-smoke.md) · [Python Subprocess Gate](docs/adapters/python-subprocess-gate.md) · [Command Smoke Check and Gate](docs/adapters/command.md) · [Metrics Collectors](docs/adapters/metrics-collectors.md): Built-in adapter specifications.
 - [Architecture](docs/architecture.md): Execution pipeline, lifecycle rules, threat model, and repository layout.
 - [Architecture Decision Records](docs/adr/README.md) · [Roadmap](docs/roadmap.md): Permanent design rationale and planned future milestones.
 

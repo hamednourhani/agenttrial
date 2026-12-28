@@ -50,7 +50,7 @@ Say what you want to find out, for example: "I want to see whether giving the mo
 **Why:** one variable and one outcome make a result readable.
 **Do:**
 - Ask for the goal only if it is missing. Restate it silently as a hypothesis with one variable (a guide, facts, a prompt or skill text, a model, or a limit) and one primary outcome. Default outcome: scenarios passed, plus iterations and tokens.
-- **Check fit.** Phase 1 tests a Python system whose `handle(request)` returns a response dict, built by the agent. If the goal needs another kind of system, an answer graded as free text, or another agent, say so in one line and offer the nearest supported design. For example, a fact question becomes a system that returns one word per question, so exact matching grades it.
+- **Check fit.** Today agenttrial tests a system whose `handle(request)` returns a response dict, built by the agent: a Python package (`python_subprocess` gate), or a program in any language with a command-line toolchain that reads one JSON request per line on stdin and writes one JSON response per line on stdout (the `command` gate, see `docs/adapters/command.md` and `examples/minimal-go`). If the goal needs another kind of system, an answer graded as free text, or another agent, say so in one line and offer the nearest supported design. For example, a fact question becomes a system that returns one word per question, so exact matching grades it.
 - Map the goal to measures with `references/experiment-design.md`.
 
 **Done when:** hypothesis, variable, outcome, and fit are recorded in `EXPERIMENT.md` (kept in the conversation until the location is known).

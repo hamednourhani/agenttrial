@@ -1,6 +1,6 @@
 # ADR-0012: Language-Neutral `command` Smoke Check and Gate
 
-- **Status:** Proposed (written by the unattended refactor session; the user accepts it by merging)
+- **Status:** Accepted (merged 2026-12-28)
 - **Date:** 2026-12-28
 - **Enforced by:** `tests/contracts/test_command_adapters.py`, `tests/architecture/test_core_ratchets.py`, `test_a_new_language_runs_a_whole_experiment_through_public_contracts`, and the Go and Java engine tests added with the example suites.
 

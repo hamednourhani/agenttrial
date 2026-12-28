@@ -28,7 +28,9 @@ From here on, every command and file path is relative to `b2b-demo/`. Only `suit
 
 Put the public contract here. Every arm sees this file before every task, so include **only** the interface and neutral ground rules - never hints about file layout, design patterns, or hidden tests.
 
-For the Phase 1 Python gate (`python_subprocess`), the agent builds a package exposing a factory function (`create_system()`) that returns a fresh object with a `handle(request: dict)` method.
+For the Python gate (`python_subprocess`), the agent builds a package exposing a factory function (`create_system()`) that returns a fresh object with a `handle(request: dict)` method.
+
+For any other language (Go, Java, TypeScript, ...), use the `command` smoke check and gate instead: the agent builds a program that reads one JSON request per line on stdin and writes one JSON response per line on stdout, and the suite names the build and run commands. The scenario files are the same. See [../adapters/command.md](../adapters/command.md) and the `examples/minimal-go`, `examples/minimal-java` and `examples/minimal-typescript` suites.
 
 **Create file:** `suite/standing_brief.md`
 
