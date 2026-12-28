@@ -4,6 +4,8 @@ title: Flow (v1, draft)
 description: >-
   An ordered list of stage NAMES in three phases. A flow knows no types, no
   commands and no adapters. What a stage does is written in the stage's own file.
+  Phase 1 has no loops and no decisions: every stage runs once, in order, and
+  its result is recorded verbatim. Loops and deciding stages are phase 2.
 type: object
 additionalProperties: false
 required: [kind, version, name, spec]
@@ -27,16 +29,6 @@ properties:
         type: array
         minItems: 1
         items: {$ref: "#/$defs/stage_name"}
-      repeat:
-        description: >-
-          Repeat the `task` list until the named stage returns pass, or until
-          max_iterations is reached. Without it the list runs once per task.
-        type: object
-        additionalProperties: false
-        required: [until, max_iterations]
-        properties:
-          until: {$ref: "#/$defs/stage_name"}
-          max_iterations: {type: integer, minimum: 1}
       finish:
         description: Stage names run once, after the last task.
         type: array

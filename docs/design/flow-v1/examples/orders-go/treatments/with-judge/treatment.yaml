@@ -2,7 +2,7 @@ kind: Treatment
 version: v6
 name: with-judge
 spec:
-  description: Plain, plus a judge that rejects and asks the agent to fix (up to two turns).
+  description: Plain, plus a judge that only reports (the ask-fix mode needs loops, phase 2).
   data_to:
     task: [judge]                     # extra readers for suite data, recorded in the arm's hash
   add_stages:
@@ -10,9 +10,7 @@ spec:
       insert: {phase: task, before: acceptance}
   stages:
     write:
-      reads_add: [judge.feedback]     # the agent may read what the judge exposed to it
       exposes_add:
-        - {data: workspace, to: [judge]}   # the judge may read the code (both sides agree)
-      settings: {max_fix_turns: 2}
+        - {data: workspace, to: [judge]}   # the owner exposes the code to the judge (both sides agree)
     report:
       reads_add: [judge.result]

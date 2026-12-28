@@ -1,6 +1,6 @@
 $schema: https://json-schema.org/draft/2020-12/schema
-$id: urn:agenttrial:schema:suite:v1
-title: Suite (v1, draft)
+$id: urn:agenttrial:schema:suite:v2
+title: Suite (v2, draft)
 description: >-
   The frozen measuring stick of an experiment: tasks, the default flow, and the
   named data that stages may read. Treatments never live here.
@@ -9,7 +9,7 @@ additionalProperties: false
 required: [kind, version, name, spec]
 properties:
   kind: {const: Suite}
-  version: {const: v1}
+  version: {const: v2}
   name:
     type: string
     pattern: "^[a-z0-9][a-z0-9_-]{0,62}$"

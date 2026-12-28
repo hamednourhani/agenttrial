@@ -3,7 +3,7 @@ $id: urn:agenttrial:schema:stage:v1
 title: Stage (v1, draft)
 description: >-
   One step of a flow, described by its own file: what to run, where, what it
-  reads, what it exposes, and whether it decides the task. Core never looks
+  reads and what it exposes. Core never looks
   inside `settings`; the component that runs the stage validates them.
 type: object
 additionalProperties: false
@@ -84,7 +84,7 @@ properties:
           properties:
             data: {type: string}
             to:
-              description: Stage names, or `report`.
+              description: Names of stages that may read it.
               type: array
               items: {type: string}
               uniqueItems: true
@@ -92,12 +92,6 @@ properties:
               description: Maximum number of items shown to the readers (for example failures).
               type: integer
               minimum: 1
-      decides:
-        description: >-
-          This stage's status decides whether the task passed. At most one stage
-          per flow may decide. No deciding stage means observe-only.
-        type: boolean
-        default: false
       unenforced:
         description: >-
           Explicit, recorded opt-out for scopes the environment cannot enforce.

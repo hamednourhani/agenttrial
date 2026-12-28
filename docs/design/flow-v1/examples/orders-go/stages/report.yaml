@@ -2,9 +2,11 @@ kind: Stage
 version: v1
 name: report
 spec:
-  description: Writes the report. Reads only what other stages exposed to it.
+  description: >-
+    An ordinary stage, nothing built in. It may run any script in any image
+    (here: one that draws a picture from the results). A treatment can turn it off.
   run:
-    command: [agenttrial-report]    # a host stage; see unenforced
-  reads: [build-check.result, acceptance.result, write.workspace]
+    environment: report-image
+    command: [python, /gate/make_report.py]
+  reads: [build-check.result, acceptance.result, write.workspace, report-script]
   exposes: []
-  unenforced: [reads]               # host cannot enforce reads; printed and recorded

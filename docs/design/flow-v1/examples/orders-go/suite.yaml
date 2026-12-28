@@ -1,5 +1,5 @@
 kind: Suite
-version: v1
+version: v2
 name: orders-go
 spec:
   description: Two small tasks. The agent writes a Go program; hidden scenarios decide.
@@ -13,3 +13,4 @@ spec:
     task:       {source: task, to: [write]}   # an arm that adds a judge must also be allowed to read it (see treatment)
     scenarios:  {path: gate-files/scenarios, to: [acceptance]}
     run-script: {path: gate-files/run-all.sh, to: [acceptance]}
+    report-script: {path: gate-files/make_report.py, to: [report]}

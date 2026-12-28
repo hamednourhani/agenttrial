@@ -2,12 +2,10 @@ kind: Stage
 version: v1
 name: acceptance
 spec:
-  description: Hidden scenarios. This stage decides the task.
+  description: Hidden scenarios. In phase 1 it only records its result.
   run:
     environment: go-image
     command: [sh, /gate/run-all.sh]
   reads: [write.workspace, scenarios, run-script]
   exposes:
-    - {data: result,   to: [report]}
-    - {data: feedback, to: [write], cap: 5}
-  decides: true
+    - {data: result, to: [report]}

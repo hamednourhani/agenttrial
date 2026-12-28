@@ -12,6 +12,6 @@ spec:
     model: model-a
     prompt_file: prompts/write.md
     max_steps: 40
-  reads: [task, acceptance.feedback, build-check.summary]
+  reads: [task]
   exposes:
     - {data: workspace, to: [build-check, acceptance, report]}   # others read it as write.workspace

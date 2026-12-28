@@ -49,7 +49,7 @@ The goal is a **generic experiment runner**: the flow is data, defined per suite
 
 Files carry `kind` and `version` as separate fields (the shape familiar from container orchestration configs): `Suite`, `Flow`, `Stage`, `Environment`, `Treatment`. A fixed outer envelope (`kind`, `version`, `name`, `spec`) never changes; all details live in `spec`, owned and validated by the component.
 
-Words like "gate", "smoke check" and "judge" are **not kinds and not types**. They are just stages. A stage with `decides: true` is the measuring stick for a task.
+Words like "gate", "smoke check" and "judge" are **not kinds and not types**. They are just stages. In phase 1 the runner has no notion of deciding a task (see 3.7); a stage that decides is a phase 2 addition.
 
 **Why not a kind per role.** A new role would then need a new kind, a validator and a core release. Roles are behaviors of stages, so they belong in stage settings (G1, G2, G3).
 
@@ -65,11 +65,9 @@ spec:
     command: [./run-all.sh]
     env: []                      # names of env vars passed in (values stay on the host)
     network: none                # plain pass-through to the engine
-  reads:   [workspace, scenarios]
+  reads:   [write.workspace, scenarios]
   exposes:
-    - { data: result,   to: [report] }
-    - { data: feedback, to: [write], cap: 5 }
-  decides: true
+    - { data: result, to: [report] }
 ```
 
 The flow only lists names (`stages: [write, build-check, judge, acceptance, report]`). Adding 100 stages means writing 100 small files and listing their names. No code, no registry entry. A model-calling stage is also just an image plus a command; the runner never knows what a model is (see 3.6).
@@ -116,6 +114,44 @@ A stage runs as an image plus a command. The runner hands it inputs as files and
 
 **Why files and not a protocol.** No library to install in the image, any language works, and the contract is easy to test.
 
+### 3.7 Phase 1 and phase 2: the first runner is blind
+
+The first version of the runner knows **only names**. It runs the stages of a flow, once each, in order, for every task, and it records what each stage returned, verbatim. It does not know what a gate is, does not interpret `pass` or `fail`, does not loop, and does not decide anything.
+
+| | Phase 1 (build first) | Phase 2 (added later, one step at a time, before the merge) |
+| --- | --- | --- |
+| Flow | names in order, three phases (setup, task, finish) | loops (`repeat`) and feedback to earlier stages |
+| Result | recorded verbatim, never interpreted | a stage that decides a task (`decides`) |
+| Stages | **stubs for everything** that log, read, write and return a result; real stages only as far as the current experiments need them | more real stages and blueprints (agent, command, judge ask-fix, ...) |
+| Focus | the runner itself, the four rules, the ADRs, the documents and the tests | behavior on top of a proven runner |
+
+Phase 2 items are additive and arrive before the merge, so nothing is released half-defined. The `decides` and `repeat` fields are therefore **not** in the phase 1 schemas.
+
+### 3.8 The report is an ordinary stage
+
+The report is a stage file like any other: any script in any image (for example one that draws a picture from the results), in any environment. Nothing about it is built in, and an arm can turn it off (`enabled: false`). The **run log** is different: the runner always writes it (rule 3), and no stage can turn that off.
+
+### 3.9 Catching problems: at compile time and at run time
+
+**Compile time** (`validate`, before any model call or spend). The flow is compiled into one frozen form; these checks run on it:
+
+1. Every file matches its kind's schema. Core checks the envelope; the component that owns `spec` checks the inside.
+2. Names: the flow lists only stages that exist, no stage twice, a file's `name` matches its file name, every environment name exists.
+3. Wiring: every `reads` entry has a producer **earlier** in the flow, and the owner exposes it to that reader (both sides agree). Exposing to an unknown stage is an error. Turning off a stage that another stage reads is an error.
+4. Access: each stage's declared scope against what its environment can enforce, unless `unenforced` says so explicitly.
+5. Arm changes refer to stages, data and insert points that exist.
+6. Requirements of all components, all problems listed at once.
+7. The compiled form is hashed and frozen.
+
+**Run time** (every stage, every task):
+
+1. Before a stage: hand it only the declared inputs. A declared input that does not exist is an error and the stage does not run.
+2. The stage runs under its time, CPU and memory limits. A crash or timeout is an infrastructure `error`, never a task failure.
+3. After a stage: `result.json` must be valid, or the result is `error`. Every declared exposure must exist, or it is an error ("declared but not produced"). Outputs that were not declared are not passed on and are counted as a finding.
+4. All outputs are scrubbed and findings recorded (rule 2).
+5. Everything is recorded verbatim, including skipped stages (rule 3).
+6. On resume, the frozen hash must match (rule 4).
+
 ## 4. The four rules the runner always enforces
 
 Everything else about a flow is the author's choice. These four hold for every stage in every flow.
@@ -142,7 +178,7 @@ Every output of every stage is scrubbed (local paths and secrets) before it reac
 
 ### Rule 3: Verbatim recording
 
-Every stage result is written exactly as returned. No averages, no invented labels such as "mostly OK", no hidden failures. Failure kinds stay distinct (`fail`, `error`/infrastructure, `timeout`, stall). A skipped stage is recorded as `skipped` with a reason. The runner never decides what counts as "passed" for a task; the stage with `decides: true` does.
+Every stage result is written exactly as returned. No averages, no invented labels such as "mostly OK", no hidden failures. Failure kinds stay distinct (`fail`, `error`/infrastructure, `timeout`, stall). A skipped stage is recorded as `skipped` with a reason. The runner never decides what counts as "passed" for a task. Decision semantics are phase 2 (see 3.7).
 
 **Rationale.** A reader must be able to tell "did not run" from "ran and passed" and "crashed" from "failed".
 
@@ -179,6 +215,8 @@ Every component **must** declare its requirements (a binary and version, a runni
 
 ## 7. Judge and extra stages
 
+> Phase note: the report-only judge works in phase 1. The ask-fix mode needs loops and feedback, so it arrives in phase 2.
+
 - An LLM judge is just a stage, placed wherever the flow puts it (typically before the stage that decides). It is a normal image plus command that implements the stage interface.
 - **Two modes**, chosen per arm: report only (a metric that does not change the run), or reject and ask the agent to fix (the judge's output is exposed to the agent, like smoke feedback, with a cap on fix turns). They differ in `exposes` only. Arms can also run without a judge, or with a different judge model or provider.
 - A judge that alone decides pass or fail is possible (the `decides` stage is the flow author's choice) but is not the starting point. Without any deciding stage, a run is "observe only": everything is recorded and nothing is labeled.
@@ -213,13 +251,16 @@ Each entry: the question, what was considered, what was chosen, and why. Rejecte
 | 18 | Config format | JSON; YAML single file; YAML multi-file | YAML, multi-file, compiled into one frozen snapshot; schemas also in YAML | Commands read better, files split by concern, small diffs. A safe YAML parser becomes a runtime dependency (allow-list change, ADR). Accepted as a breaking change. |
 | 19 | Delivery | Many PRs to `main`; a long-lived integration branch | Integration branch, merged only when complete and tested; major release 1.0.0 | The change is cross-cutting; half of it on `main` would leave users with a half-built tool. |
 | 20 | Old runs after 1.0.0 | Keep upcasters for all old runs; deprecate | Deprecate: no upcasters kept for old runs. The new version recognizes an old run, says which version created it, and says it cannot be resumed or forked by the new version. Suites get an upgrade path. People mid-work keep using 0.7.x. | A mess kept only for old runs is not worth it. Needs an ADR (it changes INV-05) and handling of the frozen compatibility corpus tests. |
+| 21 | Is the report a special thing? | A built-in reader named `report`; an ordinary stage | An ordinary stage that can be turned off and can run any script in any image | Experiments may want anything reported (a picture from a script, for example). The run log stays runner-owned and cannot be turned off. |
+| 22 | Schema versions of existing kinds | Restart every YAML kind at v1; continue the old numbers | Existing kinds bump their number once (`suite` v1 to v2, `treatment` v5 to v6); new kinds start at v1 | Less ambiguity for readers of old and new files. |
+| 23 | What the first flow runner contains | A runner with the gate and the loop built in; a blind runner with stub stages | A blind runner: names only, stubs for every stage, no deciding stages, no loops | Prove the runner, the rules, the ADRs, the documents and the tests first. Real stages are added step by step, first those that support the current experiments, then blueprints for others. |
 
 ## 9. Delivery plan
 
 1. **Branch.** All work happens on `next/v1`. No pull request to `main` until the end. `main` is merged into it regularly to avoid drift. Drafts, blueprints and guides live here too, so that on the merge day the blueprints reproduce what runs today.
 2. **Order of work.**
    1. Review the draft YAML schemas and examples together (in [flow-v1/](flow-v1/README.md)), then the ADRs: flow model and the four rules; environment and mandatory requirements; stage interface; YAML and schema format; deprecation of old runs.
-   2. **Walking skeleton first.** Build the core and its contracts with **stub stages only**, and prove that the components connect: a stage reads declared inputs, writes its result, other stages read what was exposed to them, and the full flow runs end to end (loops, decides, skipped stages, errors, freeze and hash, scrub findings, verbatim recording) **before any real agent or gate is implemented**. The stub stages are the tests of the contracts.
+   2. **Walking skeleton first (phase 1, section 3.7).** Build the core and its contracts with **stub stages only**, and prove that the components connect: several stages run in order, each reads only its declared inputs, writes its outputs and returns a result, other stages read what was exposed to them, and the full flow runs end to end (skipped stages, errors, missing or undeclared outputs, invalid results, timeouts, freeze and hash, scrub findings, verbatim recording, resume) **before any real agent or gate is implemented**. The stub stages are the tests of the contracts. Every compile-time and run-time check in 3.9 gets a test.
    3. Mandatory requirements method and preflight.
    4. Container environment and CI.
    5. Finish the engine split and make today's loop the default flow on the new runner.
@@ -240,7 +281,7 @@ Each entry: the question, what was considered, what was chosen, and why. Rejecte
 - Uniform logs across the engine and components (component name, reporter), and a future exporter adapter for a standard telemetry format. Nothing built now may make this hard.
 - HTTP-type scenarios, private registry login, several images per stage, rubric format and repeated judge calls, cost caps.
 - Which Go, Java, TypeScript and Rust blueprints ship first.
-- Whether the gate may be absent (experiments where a judge or nobody decides) in the first version of the flow runner.
+- Phase 2: deciding stages, loops with feedback, and how the agent's turn loop maps onto them. Which real stages come first (those that support the current experiments), then blueprints.
 
 ## 11. Implementation status
 

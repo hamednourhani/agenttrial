@@ -2,7 +2,7 @@ kind: Stage
 version: v1
 name: judge
 spec:
-  description: Reads the task and the code. Answers a fixed rubric with yes or no.
+  description: Reads the task and the code. Answers a fixed rubric with yes or no. Report only.
   run:
     environment: agent-image
     command: [judge-run]
@@ -11,8 +11,7 @@ spec:
   settings:
     model: model-c
     rubric_file: judge-files/rubric.yaml
-    on_no: ask_fix                   # change to `report` for the report-only mode
+    on_no: report                    # `ask_fix` needs loops and arrives in phase 2
   reads: [task, write.workspace]
   exposes:
-    - {data: result,   to: [report]}
-    - {data: feedback, to: [write], cap: 3}   # remove this line for report-only mode
+    - {data: result, to: [report]}

@@ -1,0 +1,12 @@
+kind: Environment
+version: v1
+name: report-image
+spec:
+  type: container
+  image: example.invalid/python@sha256:2222222222222222222222222222222222222222222222222222222222222222
+  mounts:
+    - {source: in,   target: /in,   mode: ro}
+    - {source: gate, target: /gate, mode: ro}
+    - {source: out, target: /out, mode: rw}
+  network: none
+  limits: {cpus: 1, memory: 1g, timeout_seconds: 60}
