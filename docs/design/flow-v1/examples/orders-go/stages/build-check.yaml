@@ -1,0 +1,12 @@
+kind: Stage
+version: v1
+name: build-check
+spec:
+  description: Does it build? A failure is shown to the agent as a one-line summary.
+  run:
+    environment: go-image
+    command: [go, build, ./...]
+  reads: [write.workspace]
+  exposes:
+    - {data: result,  to: [report]}
+    - {data: summary, to: [write], cap: 1}

@@ -1,0 +1,8 @@
+kind: Treatment
+version: v6
+name: model-b
+spec:
+  description: Same as plain, but another model for the agent stage.
+  stages:
+    write:
+      settings: {model: model-b}

@@ -1,0 +1,97 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: urn:agenttrial:schema:treatment:v6
+title: Treatment (v6, draft)
+description: >-
+  One arm: its name plus changes to stages and the extra stages it adds. It has
+  no model, prompt or context fields of its own; those are settings of a stage.
+type: object
+additionalProperties: false
+required: [kind, version, name]
+properties:
+  kind: {const: Treatment}
+  version: {const: v6}
+  name:
+    type: string
+    pattern: "^[a-z0-9][a-z0-9_-]{0,62}$"
+  spec:
+    type: object
+    additionalProperties: false
+    properties:
+      description: {type: string}
+      stages:
+        description: Changes to stages that the suite already has, keyed by stage name.
+        type: object
+        additionalProperties:
+          type: object
+          additionalProperties: false
+          properties:
+            enabled:
+              description: false skips the stage and records it as skipped with a reason.
+              type: boolean
+            reads_add:
+              description: >-
+                Extra data this stage may read in this arm (for example the output
+                of a stage the arm adds). Part of the arm's frozen, hashed treatment.
+              type: array
+              items: {type: string}
+              uniqueItems: true
+            exposes_add:
+              description: >-
+                Extra exposures of this stage in this arm (for example to let an
+                added stage read its output). Same shape as `exposes` in a stage.
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [data, to]
+                properties:
+                  data: {type: string}
+                  to:
+                    type: array
+                    items: {type: string}
+                    uniqueItems: true
+                  cap: {type: integer, minimum: 1}
+            settings:
+              description: Merged over the stage's own settings (objects merge, other values replace).
+              type: object
+      data_to:
+        description: >-
+          Extra readers for suite data in this arm (data name to stage names). The
+          suite itself is not changed.
+        type: object
+        additionalProperties:
+          type: array
+          items: {type: string}
+          uniqueItems: true
+      add_stages:
+        description: >-
+          Stage names this arm adds. Their files live in the arm's own `stages/`
+          folder. Where they run is given by `insert`.
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [name, insert]
+          properties:
+            name: {type: string}
+            insert:
+              type: object
+              additionalProperties: false
+              required: [phase]
+              properties:
+                phase: {enum: [setup, task, finish]}
+                before: {type: string}
+                after: {type: string}
+              not:
+                required: [before, after]
+      canaries:
+        description: >-
+          Runner-made fake secrets planted for this arm. A stage sees one only if
+          it lists the label in `reads`. Findings are recorded by label (rule 2).
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [label]
+          properties:
+            label: {type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,62}$"}

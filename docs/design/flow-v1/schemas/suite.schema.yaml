@@ -1,0 +1,63 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: urn:agenttrial:schema:suite:v1
+title: Suite (v1, draft)
+description: >-
+  The frozen measuring stick of an experiment: tasks, the default flow, and the
+  named data that stages may read. Treatments never live here.
+type: object
+additionalProperties: false
+required: [kind, version, name, spec]
+properties:
+  kind: {const: Suite}
+  version: {const: v1}
+  name:
+    type: string
+    pattern: "^[a-z0-9][a-z0-9_-]{0,62}$"
+  spec:
+    type: object
+    additionalProperties: false
+    required: [tasks, flow]
+    properties:
+      description: {type: string}
+      flow:
+        description: Name of the default flow (a file in flows/ or an inline flow).
+        type: string
+      tasks:
+        description: Ordered tasks. Later tasks are never shown to the agent.
+        type: array
+        minItems: 1
+        items:
+          type: object
+          additionalProperties: false
+          required: [id, file]
+          properties:
+            id: {type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,62}$"}
+            file: {type: string, description: Path inside the suite folder.}
+      data:
+        description: >-
+          Named data that stages can read. A stage may read an entry only if its
+          own name is listed in `to` (both sides must agree: rule 1).
+        type: object
+        additionalProperties:
+          type: object
+          additionalProperties: false
+          required: [to]
+          properties:
+            source:
+              description: "`task` means the text of the current task."
+              enum: [task]
+            path: {type: string, description: Path inside the suite folder.}
+            to:
+              type: array
+              items: {type: string}
+          oneOf:
+            - required: [source]
+            - required: [path]
+      inline:
+        description: Optional inline flows, stages and environments (small suites).
+        type: object
+        additionalProperties: false
+        properties:
+          flows: {type: object}
+          stages: {type: object}
+          environments: {type: object}

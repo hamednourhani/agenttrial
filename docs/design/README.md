@@ -19,5 +19,6 @@ Each proposal starts with a status block: `Status`, `Date`, `Baseline` (the `age
 | [0001](0001-testing-strategy.md) | Contract-Boundary & Acceptance Testing Strategy | Draft |
 | [0002](0002-capability-roadmap.md) | Capability Roadmap: Four Pillars & Release Waves | Draft |
 | [0003](0003-agent-context-and-governance.md) | Agent Context & Architecture Governance | Draft |
+| [0004](0004-flow-runner-and-stage-model.md) | Flow Runner and Stage Model (the road to 1.0.0) | Draft |
 
 Progress notes live in each RFC's "Implementation status" section (RFC-0001 section 7, RFC-0003 section 7). A `Draft` here can be largely implemented; it stays `Draft` until it becomes an ADR.

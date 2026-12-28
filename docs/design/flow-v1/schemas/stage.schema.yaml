@@ -1,0 +1,107 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: urn:agenttrial:schema:stage:v1
+title: Stage (v1, draft)
+description: >-
+  One step of a flow, described by its own file: what to run, where, what it
+  reads, what it exposes, and whether it decides the task. Core never looks
+  inside `settings`; the component that runs the stage validates them.
+type: object
+additionalProperties: false
+required: [kind, version, name, spec]
+properties:
+  kind: {const: Stage}
+  version: {const: v1}
+  name:
+    type: string
+    pattern: "^[a-z0-9][a-z0-9_-]{0,62}$"
+  spec:
+    type: object
+    additionalProperties: false
+    required: [run, reads, exposes]
+    properties:
+      description: {type: string}
+      run:
+        type: object
+        additionalProperties: false
+        required: [command]
+        properties:
+          environment:
+            description: >-
+              A name (an Environment file) or an inline environment spec.
+              Omitted means the host.
+            oneOf:
+              - type: string
+              - type: object
+          command:
+            description: Argument list. Never a shell string.
+            type: array
+            minItems: 1
+            items: {type: string}
+          env:
+            description: >-
+              Names of environment variables passed in. Values stay on the host.
+              The scrubber registers these names (rule 2).
+            type: array
+            items: {type: string, pattern: "^[A-Z_][A-Z0-9_]*$"}
+            uniqueItems: true
+          network:
+            description: Passed unchanged to the environment's engine. Default is `none`.
+            type: string
+          timeout_seconds: {type: integer, minimum: 1}
+          limits:
+            type: object
+            additionalProperties: false
+            properties:
+              cpus: {type: number, exclusiveMinimum: 0}
+              memory: {type: string, pattern: "^[0-9]+[kmgKMG]?$"}
+      settings:
+        description: >-
+          Free-form settings of this stage (for example a model name or a prompt
+          file). Written to /in/settings.json for the stage. A treatment may
+          override them per arm. Validated by the component, never by core.
+        type: object
+      reads:
+        description: >-
+          Data this stage may read. Required, may be empty. A read is allowed only
+          if the owner of that data lists this stage in its `to`.
+        type: array
+        items:
+          description: >-
+            Suite data by its name (`scenarios`), or stage data as `<stage>.<data>`
+            (`write.workspace`), so two stages can both expose a `result`.
+          type: string
+          pattern: "^[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)?$"
+        uniqueItems: true
+      exposes:
+        description: >-
+          Data this stage produces and who may read it. Required, may be empty.
+          Data is a file or folder written under /out/<data> by the stage.
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [data, to]
+          properties:
+            data: {type: string}
+            to:
+              description: Stage names, or `report`.
+              type: array
+              items: {type: string}
+              uniqueItems: true
+            cap:
+              description: Maximum number of items shown to the readers (for example failures).
+              type: integer
+              minimum: 1
+      decides:
+        description: >-
+          This stage's status decides whether the task passed. At most one stage
+          per flow may decide. No deciding stage means observe-only.
+        type: boolean
+        default: false
+      unenforced:
+        description: >-
+          Explicit, recorded opt-out for scopes the environment cannot enforce.
+          Printed by validate and written to the run log and the report.
+        type: array
+        items: {enum: [reads, exposes, network]}
+        uniqueItems: true

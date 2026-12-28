@@ -1,0 +1,7 @@
+kind: Flow
+version: v1
+name: default
+spec:
+  task: [write, build-check, acceptance]
+  repeat: {until: acceptance, max_iterations: 5}
+  finish: [report]

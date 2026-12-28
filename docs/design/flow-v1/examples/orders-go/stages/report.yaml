@@ -1,0 +1,10 @@
+kind: Stage
+version: v1
+name: report
+spec:
+  description: Writes the report. Reads only what other stages exposed to it.
+  run:
+    command: [agenttrial-report]    # a host stage; see unenforced
+  reads: [build-check.result, acceptance.result, write.workspace]
+  exposes: []
+  unenforced: [reads]               # host cannot enforce reads; printed and recorded

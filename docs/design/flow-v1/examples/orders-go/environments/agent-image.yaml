@@ -1,0 +1,12 @@
+kind: Environment
+version: v1
+name: agent-image
+spec:
+  type: container
+  image: example.invalid/agent-runner@sha256:0000000000000000000000000000000000000000000000000000000000000000
+  mounts:
+    - {source: in,        target: /in,   mode: ro}
+    - {source: workspace, target: /work, mode: rw}
+    - {source: out,       target: /out,  mode: rw}
+  network: bridge          # the stage calls a model API
+  limits: {cpus: 2, memory: 4g, timeout_seconds: 900}

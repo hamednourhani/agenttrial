@@ -1,0 +1,17 @@
+kind: Stage
+version: v1
+name: write
+spec:
+  description: The agent. Runs a model against the workspace.
+  run:
+    environment: agent-image
+    command: [agent-run]
+    env: [MODEL_API_KEY]            # name only; the value stays on the host
+    network: bridge
+  settings:                          # free-form; validated by the agent image, not by core
+    model: model-a
+    prompt_file: prompts/write.md
+    max_steps: 40
+  reads: [task, acceptance.feedback, build-check.summary]
+  exposes:
+    - {data: workspace, to: [build-check, acceptance, report]}   # others read it as write.workspace
