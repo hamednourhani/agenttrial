@@ -5,4 +5,4 @@ spec:
   description: Same as plain, but another model for the agent stage.
   stages:
     write:
-      settings: {model: model-b}
+      env: {MODEL: model-b}

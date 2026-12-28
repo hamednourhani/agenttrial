@@ -6,12 +6,12 @@ spec:
   run:
     environment: agent-image
     command: [judge-run]
-    env: [JUDGE_API_KEY]
+    env:
+      MODEL: model-c
+      RUBRIC_FILE: /in/rubric/rubric.yaml
+      ON_NO: report                  # `ask_fix` needs loops and arrives in phase 2
+    pass_env: [JUDGE_API_KEY]
     network: bridge
-  settings:
-    model: model-c
-    rubric_file: judge-files/rubric.yaml
-    on_no: report                    # `ask_fix` needs loops and arrives in phase 2
-  reads: [task, write.workspace]
+  reads: [task, write.workspace, rubric]
   exposes:
     - {data: result, to: [report]}

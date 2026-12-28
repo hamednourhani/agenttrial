@@ -3,6 +3,8 @@ version: v6
 name: with-judge
 spec:
   description: Plain, plus a judge that only reports (the ask-fix mode needs loops, phase 2).
+  data:
+    rubric: {path: judge-files, to: [judge]}   # a rubric that lives in this arm's folder
   data_to:
     task: [judge]                     # extra readers for suite data, recorded in the arm's hash
   add_stages:

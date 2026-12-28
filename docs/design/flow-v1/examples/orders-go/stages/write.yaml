@@ -6,12 +6,12 @@ spec:
   run:
     environment: agent-image
     command: [agent-run]
-    env: [MODEL_API_KEY]            # name only; the value stays on the host
+    env:                             # fixed, non-secret; a wrapper in the image reads them
+      MODEL: model-a
+      MAX_STEPS: "40"
+      PROMPT_FILE: /in/prompts/write.md
+    pass_env: [MODEL_API_KEY]        # name only; the value stays on the host
     network: bridge
-  settings:                          # free-form; validated by the agent image, not by core
-    model: model-a
-    prompt_file: prompts/write.md
-    max_steps: 40
-  reads: [task]
+  reads: [task, prompts]
   exposes:
     - {data: workspace, to: [build-check, acceptance, report]}   # others read it as write.workspace

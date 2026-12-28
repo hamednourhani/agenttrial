@@ -9,7 +9,7 @@ flow-v1/
   schemas/
     suite.schema.yaml                  the frozen measuring stick: tasks, default flow, named data
     flow.schema.yaml                   stage NAMES in three phases (setup, task, finish)
-    stage.schema.yaml                  a self-describing step: run, settings, reads, exposes
+    stage.schema.yaml                  a self-describing step: run (command, env), reads, exposes
     environment.schema.yaml            a named place to run; only the envelope is checked by core
     environment-container.schema.yaml  what the container component checks about its own spec
     treatment.schema.yaml              one arm: per-stage changes and extra stages (version v6)
@@ -79,11 +79,11 @@ All four example arms and all broken variants behave as expected.
 - **The report is an ordinary stage** that can be turned off and can run any script in any image.
 - **Versions:** existing kinds bump once (Suite v2, Treatment v6); new kinds start at v1.
 - **First runner:** blind, stubs for everything, no deciding stages, no loops (phase 1).
+- **Configuration:** a stage is configured only through command arguments and environment variables (`run.env` for fixed values, `run.pass_env` for names whose values come from the host). No settings file. A wrapper in the image acts on them.
 
 ## Still open
 
 1. **Qualified data names** (`write.workspace`). Needed because two stages both expose a `result`. OK?
 2. **Both sides must agree** adds lines when an arm adds a stage (`data_to`, `reads_add`, `exposes_add`). It is explicit and hashed, but verbose. Blueprints can hide the typing. Keep it strict?
-3. **`settings`** is written to `/in/settings.json` for the stage. Is a file the right channel, or should settings also be passed as environment variables?
-4. **Phase 2 design:** how a stage gets feedback from an earlier iteration, how a long agent session fits one call, and how a deciding stage and `repeat` look. Own design step.
-5. **Image placeholders.** The examples use clearly fake image references (`example.invalid`) so no real image is implied.
+3. **Phase 2 design:** how a stage gets feedback from an earlier iteration, how a long agent session fits one call, and how a deciding stage and `repeat` look. Own design step.
+4. **Image placeholders.** The examples use clearly fake image references (`example.invalid`) so no real image is implied.

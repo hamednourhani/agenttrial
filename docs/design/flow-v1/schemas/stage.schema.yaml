@@ -3,8 +3,8 @@ $id: urn:agenttrial:schema:stage:v1
 title: Stage (v1, draft)
 description: >-
   One step of a flow, described by its own file: what to run, where, what it
-  reads and what it exposes. Core never looks
-  inside `settings`; the component that runs the stage validates them.
+  reads and what it exposes. The program is configured only through its command
+  arguments and environment variables. Core never interprets their values.
 type: object
 additionalProperties: false
 required: [kind, version, name, spec]
@@ -39,8 +39,18 @@ properties:
             items: {type: string}
           env:
             description: >-
-              Names of environment variables passed in. Values stay on the host.
-              The scrubber registers these names (rule 2).
+              Fixed, non-secret environment variables given to the program. This
+              and the command arguments are the ONLY ways a stage is configured
+              (no settings file). A wrapper inside the image may turn them into
+              whatever the program needs. A treatment may override them per arm.
+            type: object
+            propertyNames: {pattern: "^[A-Z_][A-Z0-9_]*$"}
+            additionalProperties: {type: string}
+          pass_env:
+            description: >-
+              Names of environment variables whose values come from the host
+              (secrets such as an API key). Values never appear in a file. The
+              scrubber registers these names (rule 2).
             type: array
             items: {type: string, pattern: "^[A-Z_][A-Z0-9_]*$"}
             uniqueItems: true
@@ -54,12 +64,6 @@ properties:
             properties:
               cpus: {type: number, exclusiveMinimum: 0}
               memory: {type: string, pattern: "^[0-9]+[kmgKMG]?$"}
-      settings:
-        description: >-
-          Free-form settings of this stage (for example a model name or a prompt
-          file). Written to /in/settings.json for the stage. A treatment may
-          override them per arm. Validated by the component, never by core.
-        type: object
       reads:
         description: >-
           Data this stage may read. Required, may be empty. A read is allowed only

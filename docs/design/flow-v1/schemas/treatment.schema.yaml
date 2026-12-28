@@ -51,9 +51,30 @@ properties:
                     items: {type: string}
                     uniqueItems: true
                   cap: {type: integer, minimum: 1}
-            settings:
-              description: Merged over the stage's own settings (objects merge, other values replace).
+            env:
+              description: Environment variables merged over the stage's own `run.env` (same name replaces).
               type: object
+              propertyNames: {pattern: "^[A-Z_][A-Z0-9_]*$"}
+              additionalProperties: {type: string}
+            command:
+              description: Replaces the stage's whole command (argument list).
+              type: array
+              minItems: 1
+              items: {type: string}
+      data:
+        description: >-
+          Data this arm brings (for example a rubric file that lives in the arm's
+          own folder). Same shape as suite data; `to` lists the stages that may read it.
+        type: object
+        additionalProperties:
+          type: object
+          additionalProperties: false
+          required: [path, to]
+          properties:
+            path: {type: string, description: Path inside the arm's folder.}
+            to:
+              type: array
+              items: {type: string}
       data_to:
         description: >-
           Extra readers for suite data in this arm (data name to stage names). The

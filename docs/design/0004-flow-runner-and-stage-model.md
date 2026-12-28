@@ -63,7 +63,8 @@ spec:
   run:
     environment: go-image        # a name; omit for host
     command: [./run-all.sh]
-    env: []                      # names of env vars passed in (values stay on the host)
+    env: { MODEL: model-a }      # fixed, non-secret values
+    pass_env: [MODEL_API_KEY]    # names only; values stay on the host
     network: none                # plain pass-through to the engine
   reads:   [write.workspace, scenarios]
   exposes:
@@ -71,6 +72,8 @@ spec:
 ```
 
 The flow only lists names (`stages: [write, build-check, judge, acceptance, report]`). Adding 100 stages means writing 100 small files and listing their names. No code, no registry entry. A model-calling stage is also just an image plus a command; the runner never knows what a model is (see 3.6).
+
+**A stage is configured only through its command arguments and environment variables.** There is no settings file and no other channel. If a program needs its own config file or format, a small wrapper inside the image reads the arguments and variables and acts on them; that wrapper belongs to the image (and to the blueprints), not to core.
 
 ### 3.4 Suite layout (YAML, multi-file)
 
@@ -88,11 +91,13 @@ The reader loads `suite.yaml`, follows names, and **compiles** everything into o
 
 ### 3.5 Treatments (arms)
 
-A treatment is the arm's **name plus changes to stages** and the extra stages the arm adds. Model, prompt and context are settings of a stage, never fields of a treatment.
+A treatment is the arm's **name plus changes to stages** and the extra stages the arm adds. Model, prompt and context are values of a stage's environment variables or arguments, never fields of a treatment.
 
 ```
  stage file (default)  +  the arm's changes  =  the stage as this arm runs it
 ```
+
+An arm can override a stage's environment variables (same name replaces) or replace its command, turn it off, add readers and exposures, add stages, and bring its own data (for example a rubric file in the arm's folder).
 
 An arm can also bring its own stage file (for example a judge that exists only in that arm). The report shows, per arm, exactly which stage settings differ.
 
@@ -247,13 +252,14 @@ Each entry: the question, what was considered, what was chosen, and why. Rejecte
 | 14 | Visibility rule | Default to nothing; default to everything; required declaration | Required declaration of `reads` and `exposes`, enforced mechanically, with an explicit recorded `unenforced` opt-out | One forgotten default would leak hidden tests. Strict-only was rejected because it would lock out machines where a container engine is not possible. |
 | 15 | Scrubber behavior | Silent redaction; redaction plus recorded findings | Redaction plus findings, no opt-out, no secret values in logs | Lets experiments study unsafe behavior. A canary secret can be planted as an arm setting. |
 | 16 | Can an experiment change its measuring stick? | Forbid; allow with a warning; keep today's model | Keep today's model (suite frozen per experiment, treatment per arm) | The current setup works. Extra rules (copy an arm, narrow versus wide exams, fork into a new experiment) were dropped as complexity. |
-| 17 | What is in a treatment? | Model, prompt and context fields; only per-stage changes | Name plus per-stage changes and extra stages | Model and prompt are settings of the stage that uses them. |
+| 17 | What is in a treatment? | Model, prompt and context fields; only per-stage changes | Name plus per-stage changes and extra stages | Model and prompt are environment variables or arguments of the stage that uses them. |
 | 18 | Config format | JSON; YAML single file; YAML multi-file | YAML, multi-file, compiled into one frozen snapshot; schemas also in YAML | Commands read better, files split by concern, small diffs. A safe YAML parser becomes a runtime dependency (allow-list change, ADR). Accepted as a breaking change. |
 | 19 | Delivery | Many PRs to `main`; a long-lived integration branch | Integration branch, merged only when complete and tested; major release 1.0.0 | The change is cross-cutting; half of it on `main` would leave users with a half-built tool. |
 | 20 | Old runs after 1.0.0 | Keep upcasters for all old runs; deprecate | Deprecate: no upcasters kept for old runs. The new version recognizes an old run, says which version created it, and says it cannot be resumed or forked by the new version. Suites get an upgrade path. People mid-work keep using 0.7.x. | A mess kept only for old runs is not worth it. Needs an ADR (it changes INV-05) and handling of the frozen compatibility corpus tests. |
 | 21 | Is the report a special thing? | A built-in reader named `report`; an ordinary stage | An ordinary stage that can be turned off and can run any script in any image | Experiments may want anything reported (a picture from a script, for example). The run log stays runner-owned and cannot be turned off. |
 | 22 | Schema versions of existing kinds | Restart every YAML kind at v1; continue the old numbers | Existing kinds bump their number once (`suite` v1 to v2, `treatment` v5 to v6); new kinds start at v1 | Less ambiguity for readers of old and new files. |
 | 23 | What the first flow runner contains | A runner with the gate and the loop built in; a blind runner with stub stages | A blind runner: names only, stubs for every stage, no deciding stages, no loops | Prove the runner, the rules, the ADRs, the documents and the tests first. Real stages are added step by step, first those that support the current experiments, then blueprints for others. |
+| 24 | How is a stage configured? | A settings file the stage reads; arguments and environment variables only | Arguments and environment variables only; a wrapper in the image acts on them | One channel is easier to document and test, keeps settings out of extra files, and works the same inside or outside a container. |
 
 ## 9. Delivery plan
 

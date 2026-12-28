@@ -14,3 +14,4 @@ spec:
     scenarios:  {path: gate-files/scenarios, to: [acceptance]}
     run-script: {path: gate-files/run-all.sh, to: [acceptance]}
     report-script: {path: gate-files/make_report.py, to: [report]}
+    prompts:    {path: prompts, to: [write]}
