@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-28
+
 ### Added
 
 - Canary out-of-tree adapter (`tests/canary/`): an `Agent`, `SmokeCheck`, `Gate` and `Metrics` for a made-up non-Python language, written with only the public contracts and the `AdapterRegistry`, running a full experiment through the real engine (cumulative gate, gate feedback, smoke fix turn, adapter-owned config validation, report). If adding a language ever needs a change in `core/`, these tests fail. `tests/architecture/test_acceptance_isolation.py` now covers the canary too. Finding: the engine always requests a collector named `baseline_git` (documented as always-on), so an outside adapter set must register one under that name.
