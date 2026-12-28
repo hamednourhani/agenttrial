@@ -2,7 +2,7 @@
 
 These use the real toolchains (``go``, ``javac``, ``java``, ``node``) through the language-neutral
 ``command`` adapters (ADR-0012). A machine without them fails here on purpose: that is what
-proves core stays language-agnostic. CI installs both.
+proves core stays language-agnostic. CI installs all of them.
 """
 
 from __future__ import annotations

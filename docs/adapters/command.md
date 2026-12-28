@@ -41,7 +41,7 @@ The program and the build run with an allow-listed environment only: `PATH`, `HO
 
 ## Examples
 
-`examples/minimal-go`, `examples/minimal-java` and `examples/minimal-typescript` use the same two tasks and scenario files as `examples/minimal-v1`; the agent writes a Go or Java program that reads JSON lines on stdin and writes JSON lines on stdout. Both stay offline-runnable with the `stub` agent.
+`examples/minimal-go`, `examples/minimal-java` and `examples/minimal-typescript` use the same two tasks and scenario files as `examples/minimal-v1`; the agent writes a Go, Java or TypeScript program that reads JSON lines on stdin and writes JSON lines on stdout. All stay offline-runnable with the `stub` agent.
 
 ## Toolchains
 

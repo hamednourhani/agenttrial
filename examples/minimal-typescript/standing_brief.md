@@ -16,4 +16,4 @@ Implement a TypeScript command-line program that works as a tiny in-memory syste
 
 - TypeScript run directly by Node.js 24 or newer, standard library only (no npm packages, no network, no build step, no `package.json` needed).
 - Node strips types, so use only erasable TypeScript: type annotations, `type`, `interface` and generics are fine; do NOT use `enum`, `namespace` or constructor parameter properties. Imports of your own files must include the `.ts` extension.
-- The entry point is `src/main.ts`. The program is started as `node src/main.ts` from the project root, and read lines from standard input (for example with `node:readline`).
+- The entry point is `src/main.ts`. The program is started as `node src/main.ts` from the project root, and reads lines from standard input (for example with `node:readline`).
