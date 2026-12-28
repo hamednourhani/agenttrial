@@ -14,6 +14,8 @@ uv run lint-imports
 
 echo "==> validate minimal-v1"
 uv run agenttrial validate examples/minimal-v1
+uv run agenttrial validate examples/minimal-go
+uv run agenttrial validate examples/minimal-java
 
 echo "==> pytest"
 uv run pytest

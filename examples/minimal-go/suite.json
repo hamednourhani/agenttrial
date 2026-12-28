@@ -1,0 +1,42 @@
+{
+  "schema_version": "1",
+  "suite_id": "minimal-go",
+  "title": "Minimal toy fixture suite (Go)",
+  "standing_brief": "standing_brief.md",
+  "tasks": {
+    "dir": "tasks",
+    "order": "natural"
+  },
+  "smoke_check": {
+    "type": "command",
+    "command": [
+      "go",
+      "build",
+      "-o",
+      "{out}/app",
+      "."
+    ],
+    "timeout_seconds": 120
+  },
+  "gate": {
+    "type": "command",
+    "build_command": [
+      "go",
+      "build",
+      "-o",
+      "{out}/app",
+      "."
+    ],
+    "command": [
+      "{out}/app"
+    ],
+    "scenarios_dir": "scenarios",
+    "timeout_seconds": 120,
+    "step_timeout_seconds": 10
+  },
+  "metrics": [
+    {
+      "type": "baseline_git"
+    }
+  ]
+}
