@@ -5,4 +5,4 @@ title: Report (any script, any image)
 spec:
   run:
     environment: report-image
-    command: [python, /workspace/gate/make_report.py]
+    command: [python, /workspace/scripts/make_report.py]

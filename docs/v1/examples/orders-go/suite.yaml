@@ -10,6 +10,6 @@ spec:
     - {id: task_02, file: tasks/task_02.md}
   files:                             # placed in the workspace before the first task
     - {from: prompts,                to: prompts}
-    - {from: gate-files/scenarios,   to: scenarios}
-    - {from: gate-files/run-all.sh,  to: gate/run-all.sh}
-    - {from: gate-files/make_report.py, to: gate/make_report.py}
+    - {from: files/scenarios,   to: scenarios}
+    - {from: files/run-all.sh,  to: scripts/run-all.sh}
+    - {from: files/make_report.py, to: scripts/make_report.py}

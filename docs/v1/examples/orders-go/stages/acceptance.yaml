@@ -5,5 +5,5 @@ title: Hidden scenarios
 spec:
   run:
     environment: go-image
-    command: [sh, /workspace/gate/run-all.sh]
+    command: [sh, /workspace/scripts/run-all.sh]
   retry: {max_attempts: 2, when: [error, timeout]}   # applied by the runner; the stage never sees it
