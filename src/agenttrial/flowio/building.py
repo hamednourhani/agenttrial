@@ -1,9 +1,10 @@
 """`agenttrial build`: make an experiment ready to run, and say what was done.
 
 Steps, in order: read the suite and its blueprint, check them together, freeze the snapshot,
-create the arm, prepare the environments (for a container: build or find the image), check
-this machine. Nothing is created until the suite and blueprint have been checked together.
-Repeating the command on identical inputs continues where it stopped and changes nothing else.
+prepare every environment the flow can use (for a container: build or find the image), check
+this machine. An experiment is built once; arms are made later, by `run`. Nothing is created
+until the suite and blueprint have been checked together. Repeating the command on identical
+inputs continues where it stopped and changes nothing else.
 """
 
 from __future__ import annotations
@@ -15,8 +16,8 @@ from pathlib import Path
 from agenttrial.flow import CompileError, Problem, compile_flow, preflight, render_plan
 from agenttrial.flow.environment import PrepareStep
 from agenttrial.flow.model import CompiledFlow, EnvDef
-from agenttrial.flowio.armgen import ensure_arm
-from agenttrial.flowio.bundle import SNAPSHOT_BLUEPRINT, LoadError, read_arm, read_bundle
+from agenttrial.flow.process import NOT_SET
+from agenttrial.flowio.bundle import SNAPSHOT_BLUEPRINT, LoadError, read_bundle
 from agenttrial.flowio.experiment import (
     Experiment,
     ExperimentError,
@@ -32,8 +33,7 @@ STEPS = (
     ("read", "read the suite and its blueprint"),
     ("check", "check the suite against its blueprint"),
     ("freeze", "freeze the snapshot"),
-    ("arm", "create the arm"),
-    ("prepare", "prepare the environments"),
+    ("prepare", "prepare the environments of every stage"),
     ("machine", "check this machine"),
 )
 
@@ -44,8 +44,6 @@ class BuildRequest:
     experiment_id: str
     suite: Path
     blueprint: Path
-    arm: str
-    treatment: Path | None = None
 
 
 @dataclass
@@ -113,16 +111,26 @@ def build(req: BuildRequest, say: Callable[[StepResult], None] | None = None) ->
     plan = render_plan(flow, default_registry()) if built and isinstance(flow, CompiledFlow) else ""
     nxt = (
         f"agenttrial run --runs-root {req.runs_root} --experiment {req.experiment_id} "
-        f"--arm {req.arm}"
+        f"--arm {_first_arm(req, state)}"
         if built
         else ""
     )
     return BuildOutcome(exit_code, built, results, plan, nxt)
 
 
+def _first_arm(req: BuildRequest, state: dict[str, object]) -> str:
+    """An arm the suite ships, if any; else a placeholder with the --treatment flag."""
+    exp = state.get("exp")
+    shipped = (
+        sorted(p.name for p in (exp.snapshot / "treatments").iterdir() if p.is_dir())
+        if isinstance(exp, Experiment) and (exp.snapshot / "treatments").is_dir()
+        else []
+    )
+    return shipped[0] if shipped else "<arm> --treatment <arm folder>"
+
+
 def _read(req: BuildRequest, state: dict[str, object]) -> str:
     check_id("experiment id", req.experiment_id)
-    check_id("arm", req.arm)
     bundle = read_bundle(req.suite, req.blueprint)
     state["bundle"] = bundle
     suite, blueprint = bundle.get("suite") or {}, bundle.get("blueprint") or {}
@@ -132,19 +140,8 @@ def _read(req: BuildRequest, state: dict[str, object]) -> str:
 def _check(req: BuildRequest, state: dict[str, object]) -> str:
     bundle = state["bundle"]
     assert isinstance(bundle, dict)
-    source = req.treatment or req.suite / "treatments" / req.arm
-    if req.treatment is None and not source.is_dir():
-        why = (
-            f"arm '{req.arm}' does not exist; give --treatment <folder> or put the arm in the "
-            "suite's treatments/ folder"
-        )
-        raise _Stop(2, why, [])
-    if not (source / "treatment.yaml").is_file():
-        why = f"'{source.name}' has no treatment.yaml: a treatment folder holds that file"
-        raise _Stop(2, why, [])
-    bundle["arms"] = {req.arm: read_arm(source, req.arm)}
-    flow = compile_flow(bundle, req.arm)
-    return f"{len(flow.tasks)} tasks, {len(flow.stages)} stages, arm '{req.arm}' applies"
+    flow = compile_flow(bundle, None)
+    return f"{len(flow.tasks)} tasks, {len(flow.stages)} stages"
 
 
 def _freeze(req: BuildRequest, state: dict[str, object]) -> str:
@@ -163,18 +160,11 @@ def _freeze(req: BuildRequest, state: dict[str, object]) -> str:
     return f"experiment '{req.experiment_id}' created"
 
 
-def _arm(req: BuildRequest, state: dict[str, object]) -> str:
-    exp = state["exp"]
-    assert isinstance(exp, Experiment)
-    done = ensure_arm(exp, req.arm, req.treatment)
-    return f"arm '{req.arm}' {done}"
-
-
 def _prepare(req: BuildRequest, state: dict[str, object]) -> str:
     exp = state["exp"]
     assert isinstance(exp, Experiment)
     _, prov = open_experiment(exp.root)
-    flow = compile_flow(assemble_bundle(exp, prov, req.arm), req.arm)
+    flow = compile_flow(assemble_bundle(exp, prov, None), None)
     state["flow"] = flow
     registry = default_registry(exp.snapshot / SNAPSHOT_BLUEPRINT)
     used: dict[str, list[EnvDef]] = {}
@@ -198,19 +188,23 @@ def _machine(req: BuildRequest, state: dict[str, object]) -> str:
     assert isinstance(flow, CompiledFlow)
     exp = state["exp"]
     assert isinstance(exp, Experiment)
-    problems = preflight(flow, default_registry(exp.snapshot / SNAPSHOT_BLUEPRINT))
+    # Keys a stage takes from the shell are checked by `run`, per arm: an arm may drop them.
+    problems = [
+        p
+        for p in preflight(flow, default_registry(exp.snapshot / SNAPSHOT_BLUEPRINT))
+        if NOT_SET not in p.message
+    ]
     if problems:
         raise _Stop(
             _machine_code(problems), f"{len(problems)} problem(s)", [str(p) for p in problems]
         )
-    return "container engine, images, keys and tools are ready"
+    return "container engine, images and tools are ready (keys are checked when an arm runs)"
 
 
 _STEP: dict[str, Callable[[BuildRequest, dict[str, object]], str]] = {
     "read": _read,
     "check": _check,
     "freeze": _freeze,
-    "arm": _arm,
     "prepare": _prepare,
     "machine": _machine,
 }

@@ -21,7 +21,7 @@ Every file is a **kind** with a version and the same envelope (`kind`, `version`
 | `Flow` | The order of the stages, per task and once per run, and which folders each stage may read and write. A `loop` repeats stages until a deciding stage passes. |
 | `Stage` | One step: the command to run, its environment variables, its timeout. |
 | `Environment` | Where a stage runs: `host` (no isolation: nothing is enforced, it only warns and proposes a container), `container` (Docker), `stub` (tests). |
-| `Treatment` | What one arm changes: stage settings, extra files, an added stage. |
+| `Treatment` | What one arm changes: stage settings, which stages are off, extra files. Never the stages themselves or their order. |
 | `FlowState`, `Provenance` | What the runner writes about a run and an experiment. |
 
 ## 3. The runner

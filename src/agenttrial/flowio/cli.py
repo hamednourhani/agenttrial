@@ -45,8 +45,6 @@ def _build(args: argparse.Namespace) -> int:
         experiment_id=args.experiment,
         suite=Path(args.suite),
         blueprint=Path(args.blueprint),
-        arm=args.arm,
-        treatment=Path(args.treatment) if args.treatment else None,
     )
     out = build(req, None if args.json else _say)
     steps = [
@@ -56,7 +54,8 @@ def _build(args: argparse.Namespace) -> int:
     if out.built:
         text = (
             f"\n{out.plan}\n\nbuilt: ready to run.\nNext: {out.next_command}\n"
-            "(add --yes to skip the confirmation question)"
+            "(an arm is made the first time it runs: give --treatment <folder>, or use an arm "
+            "the suite ships; add --yes to skip the confirmation question)"
         )
     else:
         text = (
@@ -105,6 +104,7 @@ def _run(args: argparse.Namespace) -> int:
         runs_root=Path(args.runs_root),
         experiment_id=args.experiment,
         arm=args.arm,
+        treatment=Path(args.treatment) if args.treatment else None,
         run_id=args.run_id,
         tasks=args.tasks,
         fork_from=args.fork_from,
@@ -189,8 +189,6 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--blueprint", required=True, help="the root folder of one blueprint")
     b.add_argument("--runs-root", required=True)
     b.add_argument("--experiment", required=True)
-    b.add_argument("--arm", required=True)
-    b.add_argument("--treatment")
     b.set_defaults(fn=_build)
     for name, fn in (("status", _status), ("report", _report)):
         s = sub.add_parser(name)
@@ -201,6 +199,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--runs-root", required=True)
     r.add_argument("--experiment", required=True)
     r.add_argument("--arm", required=True)
+    r.add_argument("--treatment")
     r.add_argument("--run-id", default="run-01")
     r.add_argument("--tasks")
     r.add_argument("--fork-from")

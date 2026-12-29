@@ -32,8 +32,8 @@ flowchart LR
 1. **Install** `agenttrial` (`pip install agenttrial`, or `uv sync` in a clone).
 2. **Pick a blueprint:** the machinery of one kind of experiment (flow, stages, environments, programs, images). Real ones are in the [agenttrial-blueprints](https://github.com/hamednourhani/agenttrial-blueprints) catalog; you can write your own. This repository ships only a dummy, [`starter`](blueprints/starter/README.md), to try the tool. `agenttrial` itself knows no blueprint and no stage.
 3. **Write or pick a suite:** the content (tasks, hidden checks, brief). A suite names its blueprint and holds nothing about how it runs. Example suites are in the blueprints catalog and in [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites).
-4. **Build:** `agenttrial build` checks the suite against the blueprint, freezes a snapshot of both, prepares the environments (a container environment builds its image) and checks your machine. It says what it did, what failed, and what to run next.
-5. **Run:** `agenttrial run` only runs what was built.
+4. **Build once:** `agenttrial build` checks the suite against the blueprint, freezes a snapshot of both, builds the images of every stage and checks your machine. It says what it did, what failed, and what to run next. One experiment is built once.
+5. **Run the arms:** `agenttrial run --arm <name>` runs one arm (a setup you compare). The first run of an arm freezes its folder; the experiment is not built again.
 
 ## Quick start (free, about five minutes, no Docker)
 
@@ -46,11 +46,11 @@ uv sync
 
 uv run agenttrial validate examples/starter --blueprint blueprints/starter
 uv run agenttrial build --suite examples/starter --blueprint blueprints/starter \
-  --runs-root ~/runs --experiment try-01 --arm stub
+  --runs-root ~/runs --experiment try-01
 uv run agenttrial run --runs-root ~/runs --experiment try-01 --arm stub --yes
 ```
 
-`build` ends with the exact `run` command to use. The run ends with `done: 2 task(s) finished`; the `stub` arm needs no model and no key. The dummy blueprint runs on your machine without isolation (the plan says so). For a real experiment pick a blueprint from the catalog, which runs stages in containers.
+`build` ends with the `run` command to use. The suite ships the `stub` arm, so no folder is needed. The run ends with `done: 2 task(s) finished`; the `stub` arm needs no model and no key. The dummy blueprint runs on your machine without isolation (the plan says so). For a real experiment pick a blueprint from the catalog, which runs stages in containers.
 
 ## Run with a model
 
@@ -60,12 +60,13 @@ An arm is a folder with a `treatment.yaml`; it says what differs in this run (he
 cp -r <blueprint>/treatment-templates/model arms/control   # then edit MODEL, BASE_URL and `name`
 export AGENT_API_KEY="$MY_KEY"     # the stage reads this name; the value stays in your shell
 uv run agenttrial build --suite my-suite --blueprint <blueprint-folder> \
-  --runs-root ~/runs --experiment exp-01 --arm control --treatment arms/control
-uv run agenttrial run --runs-root ~/runs --experiment exp-01 --arm control --tasks task_01..task_01 --yes
+  --runs-root ~/runs --experiment exp-01
+uv run agenttrial run --runs-root ~/runs --experiment exp-01 --arm control \
+  --treatment arms/control --tasks task_01..task_01 --yes
 uv run agenttrial report --runs-root ~/runs --experiment exp-01
 ```
 
-Any OpenAI-compatible endpoint works. Run the same `run` command again to resume. A second arm is a second folder (for example the same one plus a `context` guide), built into the same experiment with another `build`; see [running experiments](docs/guides/experiments.md).
+Any OpenAI-compatible endpoint works. Run the same `run` command again to resume (the arm folder is only needed the first time). A second arm is a second folder (for example the same one plus a `context` guide): run it with its own `--arm` and `--treatment`, with no new `build`; see [running experiments](docs/guides/experiments.md).
 
 ## Make your own suite
 
@@ -86,8 +87,8 @@ Results and `--json` go to standard output; logs to standard error. Exit codes `
 
 - `validate <suite> --blueprint <folder>`: read and compile a suite with its blueprint; every problem is listed.
 - `inspect <suite> --blueprint <folder>`: print the plan (access matrix, networks, warnings).
-- `build`: get an experiment ready: check the suite against its blueprint, freeze a snapshot of both, create the arm (a treatment folder), prepare the environments and check the machine. Always before `run`.
-- `run`: run what was built, or resume; fork with `--fork-from`. The runner has no flag that changes a stage: stages are changed in their files and in the arm.
+- `build`: get an experiment ready, once: check the suite against its blueprint, freeze a snapshot of both, build the images of every stage and check the machine. Always before `run`.
+- `run`: run an arm of a built experiment (the first run of an arm freezes its treatment folder), or resume; fork with `--fork-from`. The runner has no flag that changes a stage: stages are changed in their files and in the arm.
 - `status`: one line per run (`created`, `running`, `partial`, `interrupted`, `stalled`, `finished`).
 - `report`: write `REPORT.md` for every run.
 

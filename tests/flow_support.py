@@ -91,7 +91,6 @@ def bundle() -> dict[str, Any]:
             "prompts/write.md": "Write the program.",
             "files/scenarios/t1.json": '{"hidden": true}',
             "files/run-all.sh": "echo run",
-            "judge-files/rubric.md": "Be fair.",
         },
         "arms": {
             "plain": {"treatment": doc("Treatment", "v6", "plain", {})},
@@ -108,27 +107,17 @@ def bundle() -> dict[str, Any]:
                     "Treatment", "v6", "off", {"stages": {"build-check": {"enabled": False}}}
                 )
             },
-            "with-judge": {
+            "with-rubric": {
                 "treatment": doc(
                     "Treatment",
                     "v6",
-                    "with-judge",
+                    "with-rubric",
                     {
-                        "files": [{"from": "judge-files", "to": "rubric"}],
-                        "add_stages": [
-                            {
-                                "stage": "judge",
-                                "phase": "task",
-                                "before": "acceptance",
-                                "read": ["task.md", "src", "rubric"],
-                                "write": ["judge"],
-                            }
-                        ],
-                        "stages": {"report": {"read_add": ["judge"]}},
+                        "files": [{"from": "rubric-files", "to": "rubric"}],
+                        "stages": {"acceptance": {"read_add": ["rubric"]}},
                     },
                 ),
-                "stages": {"judge": stage("judge")},
-                "files": {"judge-files/rubric.md": "Be fair."},
+                "files": {"rubric-files/rubric.md": "Be fair."},
             },
             "with-canary": {
                 "treatment": doc(

@@ -92,31 +92,32 @@ def treatment_folder(folder: Path, arm: str, note: str = "") -> Path:
     return folder
 
 
-def build(
+def build(runs: Path, suite: Path, blueprint: Path, *extra: str, exp: str = "e") -> int:
+    """Build the experiment once (suite + blueprint). Arms are made by `run`."""
+    argv = ["build", "--runs-root", str(runs), "--experiment", exp]
+    argv += ["--suite", str(suite), "--blueprint", str(blueprint)]
+    return main([*argv, *extra])
+
+
+def run(
     runs: Path,
-    suite: Path,
-    blueprint: Path,
     *extra: str,
     arm: str = "a",
     exp: str = "e",
     treatment: Path | str | None = "default",
 ) -> int:
-    argv = ["build", "--runs-root", str(runs), "--experiment", exp, "--arm", arm]
-    argv += ["--suite", str(suite), "--blueprint", str(blueprint)]
+    """Run an arm. Its folder is given the first time (a default one is made when asked)."""
+    argv = ["run", "--runs-root", str(runs), "--experiment", exp, "--arm", arm, "--yes"]
     if treatment == "default":
-        treatment = treatment_folder(runs.parent / f"treat-{arm}", arm)
+        folder = runs.parent / f"treat-{arm}"
+        treatment = folder if folder.is_dir() else treatment_folder(folder, arm)
     if treatment is not None:
         argv += ["--treatment", str(treatment)]
     return main([*argv, *extra])
 
 
-def run(runs: Path, *extra: str, arm: str = "a", exp: str = "e") -> int:
-    argv = ["run", "--runs-root", str(runs), "--experiment", exp, "--arm", arm, "--yes"]
-    return main([*argv, *extra])
-
-
 def built(tmp_path: Path, tasks: int = 3) -> tuple[Path, Path, Path]:
-    """Build arm `a` of experiment `e`; return (runs, suite, blueprint)."""
+    """Build experiment `e`; return (runs, suite, blueprint). No arm exists yet."""
     suite, blueprint = make_suite(tmp_path, tasks)
     runs = tmp_path / "runs"
     assert build(runs, suite, blueprint) == 0

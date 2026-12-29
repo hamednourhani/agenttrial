@@ -55,13 +55,14 @@ In the flow this is a `loop` group (ADR-0022): `loop: {max_rounds: 5, decides: t
 State says `tests: attempts: 1, status: running`. Resume reads the state file (not the logs), counts that attempt as used, and continues after checking the frozen hash.
 **Verdict: Works.** A stage with side effects may have half-run; the docs say so.
 
-## S7. A judge before the gate, in three arms
+## S7. A judge before the gate, in two arms
 
-- `plain`: no judge.
-- `judge-report`: a judge stage is added before `tests`: `{read: [task.md, src], write: [judge]}`; the report reads `judge`.
-- `judge-fix`: the same judge, and the agent also reads `judge/` (needs loops, phase 2).
+The blueprint's flow lists a `judge` stage before `tests`: `{read: [task.md, src], write: [judge]}`; the report reads `judge`. An arm cannot add it, so the flow has it from the start.
 
-The plan for each arm shows the judge and its access. Hashes differ; the report lists the difference.
+- `judged`: nothing changes; the judge runs.
+- `plain`: `stages: {judge: {enabled: false}}`; the judge is recorded as skipped.
+
+The plan for each arm shows which stages run. Hashes differ; the report lists the difference. An ask-and-fix judge (the agent reads `judge/`) needs loops (S4).
 **Verdict: Works** for report-only. **Hole (phase 2)** for ask-fix (S4).
 
 ## S8. Comparing two models

@@ -42,7 +42,7 @@ CORE_KEYS = {
     # stage file
     "environment", "run", "timeout_seconds", "retry", "max_attempts", "when", "unenforced",
     # treatment
-    "treatment", "arm", "arms", "enabled", "results_add", "add_stages", "before", "after",
+    "treatment", "arm", "arms", "enabled", "results_add",
     # what a stage returns: only `status` and `summary` are read, the others are carried
     "status", "summary", "details", "usage",
     # the compiled form and the frozen document

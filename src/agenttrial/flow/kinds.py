@@ -256,20 +256,10 @@ def check_treatment(doc: Any, where: str, p: Problems) -> bool:
     if not envelope(doc, "Treatment", ("v6",), where, p):
         return False
     spec, start = doc["spec"], len(p.items)
-    if not _keys(
-        spec, f"{where}.spec", (), ("description", "stages", "add_stages", "files", "canaries"), p
-    ):
+    if not _keys(spec, f"{where}.spec", (), ("description", "stages", "files", "canaries"), p):
         return False
     for name, ch in spec.get("stages", {}).items():
         _treatment_stage(name, ch, f"{where}.spec.stages.{name}", p)
-    for i, a in enumerate(spec.get("add_stages", [])):
-        w = f"{where}.spec.add_stages[{i}]"
-        if _keys(a, w, ("stage", "phase", "read", "write"), ("before", "after", "results"), p):
-            if a["phase"] not in ("setup", "task", "finish"):
-                p.add(SHAPE, f"{w}.phase: must be setup, task or finish")
-            if "before" in a and "after" in a:
-                p.add(SHAPE, f"{w}: give before or after, not both")
-            _entry({k: a[k] for k in ("stage", "read", "write", "results") if k in a}, w, p)
     for i, f in enumerate(spec.get("files", [])):
         if _keys(f, f"{where}.spec.files[{i}]", ("from", "to"), (), p) and not is_valid_path(
             f["to"]

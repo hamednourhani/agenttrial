@@ -23,17 +23,17 @@ uv run agenttrial inspect examples/starter --blueprint blueprints/starter    # t
 
 The plan is the important part. In this suite the stage that writes the answers can read the task and the brief but **not** the checks; the stage that judges can read the checks. That is how the checks stay hidden. The runner knows nothing about those roles: it enforces the lists in the flow. The starter runs on your machine (the `host` environment), which enforces nothing, so the plan warns about it; real blueprints run stages in containers.
 
-## 3. Build, then run, for free
+## 3. Build once, then run an arm, for free
 
 An **arm** is a folder with a `treatment.yaml`: what differs in this run. The suite ships two, in `examples/starter/treatments/`: `stub` (answers right) and `wrong` (never gets task 1 right, so the loop stalls on purpose).
 
 ```bash
 uv run agenttrial build --suite examples/starter --blueprint blueprints/starter \
-  --runs-root ~/runs --experiment try-01 --arm stub
+  --runs-root ~/runs --experiment try-01
 uv run agenttrial run --runs-root ~/runs --experiment try-01 --arm stub --yes
 ```
 
-`build` prints one line per step (read, check, freeze the snapshot, create the arm, prepare the environments, check this machine), says what failed if anything did, and ends with the `run` command to use next. If it fails, fix the problem and run the same `build` again: it continues where it stopped. `run` only runs what was built; it refuses an arm that was not built.
+`build` prints one line per step (read, check, freeze the snapshot, prepare the environments of every stage, check this machine), says what failed if anything did, and ends with the `run` command to use next. An experiment is built once. If a step fails, fix the problem and run the same `build` again: it continues where it stopped. `run` runs one arm; the first run of an arm freezes its folder (here from the suite's own `treatments/stub/`), and later runs of it need no folder. `run` refuses an experiment that was never built.
 
 The run ends with `done: 2 task(s) finished`. The frozen snapshot of the suite and the blueprint is in `~/runs/try-01/snapshot/`, so the run does not need either folder any more.
 
@@ -46,14 +46,14 @@ cp -r <blueprint-folder>/treatment-templates/model arms/control
 # edit arms/control/treatment.yaml: set `name: control`, MODEL, BASE_URL (and the optional PRICE_* values)
 export AGENT_API_KEY="$MY_KEY"   # the stage reads this name; the value stays in your shell
 uv run agenttrial build --suite <suite> --blueprint <blueprint-folder> \
-  --runs-root ~/runs --experiment exp-01 --arm control --treatment arms/control
+  --runs-root ~/runs --experiment exp-01
 uv run agenttrial run --runs-root ~/runs --experiment exp-01 --arm control \
-  --tasks task_01..task_01 --yes
+  --treatment arms/control --tasks task_01..task_01 --yes
 ```
 
-`build` builds the blueprint's Docker images (needs Docker running). `--tasks task_01..task_01` runs one task: a cheap first look. A cost appears in the report only if the treatment sets all three `PRICE_*` values; otherwise it shows `n/a`.
+`build` builds the images of every stage of the blueprint (needs Docker running); it does this once, for all arms. `--tasks task_01..task_01` runs one task: a cheap first look. A cost appears in the report only if the treatment sets all three `PRICE_*` values; otherwise it shows `n/a`.
 
-**Resume:** if a run stops (exit 6 or 7) or you used `--tasks`, run the same `run` command again. A finished `--tasks` range is refused so nothing is paid for twice; give the next range or drop `--tasks`. The arm never changes after it is built: to test something else, build a new `--arm`.
+**Resume:** if a run stops (exit 6 or 7) or you used `--tasks`, run the same `run` command again (the `--treatment` folder is only needed the first time). A finished `--tasks` range is refused so nothing is paid for twice; give the next range or drop `--tasks`. An arm never changes once it has run: to test something else, use a new `--arm`.
 
 ## 5. Look at the result
 
@@ -76,7 +76,7 @@ A suite never holds a flow, stages or environments. If you need another flow, wr
 
 ## Advanced options
 
-- **Compare setups:** a second arm folder in the same experiment, built with another `build` (for example the first one plus a context guide listed under `files:`); arms never share a workspace. See [running experiments](experiments.md).
+- **Compare setups:** a second arm folder in the same experiment, run with its own `--arm` and `--treatment` and no new `build` (for example the first one plus a context guide listed under `files:`); arms never share a workspace. See [running experiments](experiments.md).
 - **Fork:** `--fork-from other-arm:run-01@task_05 --run-id run-02` starts from another run's code after `task_05`; `--fork-from other-experiment/arm:run-01@task_05` takes it from another experiment built from the same suite and blueprint.
 - **Limits:** `--max-rounds` (rounds per task; `--max-iters` still works). A stage's own budget (the Python agent's `MAX_TASK_TOKENS`) is set in its `run.env`.
 - **Your own flow, stages or language:** write or copy a blueprint (see the [starter README](../../blueprints/starter/README.md)), or read [the schemas](../../schemas/README.md) and [ADR-0013](../adr/0013-flow-runner-and-stage-model.md).

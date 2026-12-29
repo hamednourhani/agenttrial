@@ -52,6 +52,14 @@ def parse_process_run(run: Mapping[str, Any]) -> ProcessRun:
     )
 
 
+NOT_SET = "from the host, but it is not set"
+
+
+def unset_message(stage: str, name: str) -> str:
+    """The one wording for "a stage takes this variable from the shell and it is not set"."""
+    return f"stage '{stage}' takes {name} {NOT_SET}"
+
+
 def unset_names(run: Mapping[str, Any]) -> list[str]:
     """Names the stage takes from the shell that are not set there."""
     return [n for n in run.get("pass_env", ()) if n not in os.environ]

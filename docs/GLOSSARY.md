@@ -18,7 +18,7 @@ This page defines the terms used in the code, schemas, CLI and docs. Check it wh
 | **Stall** | A loop used all its rounds without a pass, or a stage error stopped it. The run keeps everything and resumes with the same command (exit 6). |
 | **Infrastructure error** | A stage that crashed, timed out, wrote no valid result, or a machine problem (Docker, git, image). Never counted as a task failure (exit 7). |
 | **Brake** | A limit on a task (tokens, time) that stops it and notes why. Not a fail. |
-| **Treatment** | What one arm changes about the flow, written in a folder (`treatment.yaml` plus its files): stage settings, extra files (a guide), an added stage. Given with `--treatment` or shipped in the suite's `treatments/<arm>/`; frozen with the arm. There is no command-line flag for any of it. |
+| **Treatment** | What one arm changes about the flow, written in a folder (`treatment.yaml` plus its files): stage settings, which stages are off, extra files (a guide). It never adds a stage. Given with `--treatment` or shipped in the suite's `treatments/<arm>/`; frozen with the arm. There is no command-line flag for any of it. |
 | **Arm** | A named setup inside an experiment: the flow plus one treatment, frozen and hashed when created. |
 | **Run** | One replicate of an arm (`run-01`, `run-02`, ...). Reports list runs separately, with no averaging. |
 | **Experiment** | One folder under the runs root: a frozen suite snapshot plus its arms and runs. |

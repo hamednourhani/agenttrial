@@ -45,7 +45,7 @@ Everything the runner records passes through the scrubber. Local paths are repla
 
 Three families. A code is stable; the wording may be improved.
 
-**Suite compile (`validate`, exit 3).** `SHAPE` (a file does not match its kind; also a duplicate task id), `NAME_MISMATCH`, `FLOW_UNKNOWN`, `STAGE_UNKNOWN`, `STAGE_TWICE`, `ENV_UNKNOWN`, `FILE_MISSING`, `DATA_OVERLAP`, `READ_UNPROVIDED`, `WRITE_OVERLAPS_SUITE`, `RESULTS_NOT_EARLIER`, `ARM_UNKNOWN`, `ARM_STAGE_UNKNOWN`, `ARM_INSERT_POINT`, `ARM_STAGE_EXISTS`, `ARM_STAGE_MISSING`, `LOOP_DECIDER`.
+**Suite compile (`validate`, exit 3).** `SHAPE` (a file does not match its kind; also a duplicate task id), `NAME_MISMATCH`, `FLOW_UNKNOWN`, `STAGE_UNKNOWN`, `STAGE_TWICE`, `ENV_UNKNOWN`, `FILE_MISSING`, `DATA_OVERLAP`, `READ_UNPROVIDED`, `WRITE_OVERLAPS_SUITE`, `RESULTS_NOT_EARLIER`, `ARM_UNKNOWN`, `ARM_STAGE_UNKNOWN`, `LOOP_DECIDER`.
 
 **Preflight (before the first stage).** `ENV_TYPE_MISSING`, `UNENFORCED`, `REQUIREMENT` (for example a missing image or engine, or a variable a stage takes from the host that is not set), `RUN_INVALID` (a stage's `run` block is not accepted by its environment), `GIT_MISSING`.
 

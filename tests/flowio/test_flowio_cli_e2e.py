@@ -62,10 +62,10 @@ def test_a_treatment_never_changes_after_the_arm_exists(tmp_path: Path) -> None:
     runs, suite, blueprint = built(tmp_path)
     assert run(runs, "--tasks", "task_01") == 0
     other = treatment_folder(tmp_path / "other", "a", "something else")
-    assert build(runs, suite, blueprint, treatment=other) == 5
+    assert run(runs, treatment=other) == 5  # a frozen arm never takes another folder
     same = tmp_path / "treat-a"
-    assert build(runs, suite, blueprint, treatment=same) == 0  # the same folder is no change
-    assert run(runs) == 0
+    assert run(runs, treatment=same) == 0  # the same folder is no change
+    assert run(runs, treatment=None) == 0  # and later runs need no folder at all
 
 
 def test_the_same_build_again_changes_nothing_and_a_changed_suite_is_refused(
@@ -76,7 +76,7 @@ def test_the_same_build_again_changes_nothing_and_a_changed_suite_is_refused(
     assert build(runs, suite, blueprint) == 0  # same inputs: nothing to do
     assert run(runs) == 0  # and the run continues
     (suite / "tasks" / "task_01.md").write_text("changed", encoding="utf-8")
-    assert build(runs, suite, blueprint, arm="b") == 5
+    assert build(runs, suite, blueprint) == 5
     assert not (runs / "e/arms/b").exists()
 
 
@@ -94,30 +94,30 @@ def test_a_range_that_is_already_finished_runs_nothing_more(tmp_path: Path) -> N
     assert run(runs, "--tasks", "task_02..task_01") == 2
 
 
-def test_a_bad_treatment_folder_builds_nothing(tmp_path: Path) -> None:
-    suite, blueprint = make_suite(tmp_path)
+def test_a_bad_treatment_folder_makes_no_arm(tmp_path: Path) -> None:
+    runs, _, _ = built(tmp_path)
     empty = tmp_path / "empty"
     empty.mkdir()
-    runs = tmp_path / "runs"
-    assert build(runs, suite, blueprint, treatment=empty) == 2
-    assert not (runs / "e").exists()  # nothing is created until everything has been checked
+    assert run(runs, treatment=empty) == 2
+    assert not (runs / "e/arms/a").exists()  # an arm is made only once it has been checked
 
 
 def test_an_arm_that_exists_nowhere_is_refused_with_the_way_to_make_one(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    suite, blueprint = make_suite(tmp_path)
-    assert build(tmp_path / "runs", suite, blueprint, arm="x", treatment=None) == 2
-    assert "--treatment" in capsys.readouterr().err
+    runs, _, _ = built(tmp_path)
+    capsys.readouterr()
+    assert run(runs, arm="x", treatment=None) == 2
+    assert "--treatment" in capsys.readouterr().out
 
 
 def test_the_suite_can_ship_its_arms_in_treatments(tmp_path: Path) -> None:
     suite, blueprint = make_suite(tmp_path)
     treatment_folder(suite / "treatments" / "shipped", "shipped")
     runs = tmp_path / "runs"
-    assert build(runs, suite, blueprint, arm="shipped", treatment=None) == 0
+    assert build(runs, suite, blueprint) == 0
+    assert run(runs, "--tasks", "task_01", arm="shipped", treatment=None) == 0
     assert (runs / "e/arms/shipped/treatment.yaml").is_file()
-    assert run(runs, "--tasks", "task_01", arm="shipped") == 0
 
 
 def test_a_fork_cannot_land_on_an_existingrun(tmp_path: Path) -> None:

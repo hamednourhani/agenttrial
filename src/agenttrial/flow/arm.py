@@ -1,4 +1,8 @@
-"""Apply one arm (treatment) to the compiled pieces: stage changes, added stages, data, canaries."""
+"""Apply one arm (treatment) to the compiled pieces: stage changes, data, canaries.
+
+An arm never adds a stage or changes the order: every stage an experiment can use is in the
+blueprint's flow. An arm turns stages off and changes their settings, access and files.
+"""
 
 from __future__ import annotations
 
@@ -40,8 +44,6 @@ def apply_arm(
             p.add("ARM_STAGE_UNKNOWN", f"the arm changes stage '{name}', which is not in the flow")
             continue
         _change_stage(entry, name, change, stage_docs)
-    for a in spec.get("add_stages", []):
-        _add_stage(a, arm, entries, stage_docs, p)
     for path, text in place(spec.get("files", []), arm.get("files", {}), "arm", p).items():
         if path in files:
             p.add("DATA_OVERLAP", f"the arm brings '{path}', which the suite already provides")
@@ -71,41 +73,3 @@ def _merge(base: Mapping[str, Any], over: Mapping[str, Any]) -> dict[str, Any]:
         else:
             out[key] = copy.deepcopy(value)
     return out
-
-
-def _add_stage(
-    a: Mapping[str, Any],
-    arm: Mapping[str, Any],
-    entries: list[dict[str, Any]],
-    stage_docs: dict[str, Any],
-    p: Problems,
-) -> None:
-    name = a["stage"]
-    if name in stage_docs:
-        p.add("ARM_STAGE_EXISTS", f"the arm adds stage '{name}', which the suite already has")
-        return
-    doc = arm.get("stages", {}).get(name)
-    if doc is None:
-        p.add("ARM_STAGE_MISSING", f"the arm adds stage '{name}' but has no stage file for it")
-        return
-    stage_docs[name] = doc
-    new = {
-        "phase": a["phase"],
-        "stage": name,
-        "read": list(a["read"]),
-        "write": list(a["write"]),
-        "results": list(a.get("results", [])),
-        "enabled": True,
-        "loop": None,
-    }
-    ref = a.get("before") or a.get("after")
-    same = [i for i, e in enumerate(entries) if e["phase"] == a["phase"]]
-    if ref is None:
-        entries.insert((same[-1] + 1) if same else len(entries), new)
-        return
-    at = next((i for i in same if entries[i]["stage"] == ref), None)
-    if at is None:
-        p.add("ARM_INSERT_POINT", f"insert point '{ref}' is not in phase '{a['phase']}'")
-    else:
-        new["loop"] = entries[at]["loop"]  # next to a loop stage means inside that loop
-        entries.insert(at + (0 if "before" in a else 1), new)

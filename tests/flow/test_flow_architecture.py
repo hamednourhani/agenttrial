@@ -307,7 +307,7 @@ def test_the_command_line_has_no_flag_that_changes_a_stage() -> None:
     assert isinstance(sub.choices, dict)
     flags = {o for a in sub.choices["run"]._actions for o in a.option_strings}
     allowed = {
-        "-h", "--help", "--runs-root", "--experiment", "--arm",
+        "-h", "--help", "--runs-root", "--experiment", "--arm", "--treatment",
         "--run-id", "--tasks", "--fork-from", "--yes", "--max-rounds", "--max-iters",
     }  # fmt: skip
     assert flags == allowed, f"unexpected run flags: {sorted(flags ^ allowed)}"

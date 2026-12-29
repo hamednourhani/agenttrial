@@ -29,7 +29,7 @@ Read at steps 3 and 4. The authoritative lists are in [docs/reference/cli.md](..
 | `0` | Done | Report the outcome; continue per mode |
 | `1` | Unexpected error | Show the message; stop; do not retry blindly |
 | `2` | Bad usage (a reversed `--tasks` range, a flag that cannot combine) | Fix the command |
-| `3` | Invalid suite or blueprint (also from `build`) | Run `agenttrial validate <suite> --blueprint <folder>`, fix, ask before re-running |
+| `3` | Invalid suite, blueprint or arm (also from `build`) | Run `agenttrial validate <suite> --blueprint <folder>`, fix, ask before re-running |
 | `4` | Experiment or file not found, or a `run` before `build` | Check `--runs-root`, `--experiment`, and paths; if it was never built, run `agenttrial build` first |
 | `5` | Conflict: exists, locked by a live process, suite or arm changed, finished range, or an experiment from 0.x | Run `agenttrial status` first; never delete locks or snapshots by hand |
 | `6` | A task stalled | Section 4 |

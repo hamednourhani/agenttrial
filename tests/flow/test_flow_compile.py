@@ -81,23 +81,11 @@ def _arm_stage_unknown(b: dict[str, Any]) -> None:
     _treat(b, "model-b")["stages"]["ghost"] = {"enabled": False}
 
 
-def _arm_insert(b: dict[str, Any]) -> None:
-    _treat(b, "with-judge")["add_stages"][0]["before"] = "nowhere"
-
-
-def _arm_exists(b: dict[str, Any]) -> None:
-    _treat(b, "with-judge")["add_stages"][0]["stage"] = "agent"
-
-
 def _loop_decider(b: dict[str, Any]) -> None:
     _task(b)[:] = [
         {"loop": {"max_rounds": 2, "decides": "ghost", "stages": [_task(b)[0], _task(b)[1]]}},
         *_task(b)[2:],
     ]
-
-
-def _arm_stage_missing(b: dict[str, Any]) -> None:
-    b["arms"]["with-judge"]["stages"].clear()
 
 
 CASES: dict[str, tuple[Mutate, str | None]] = {
@@ -117,9 +105,6 @@ CASES: dict[str, tuple[Mutate, str | None]] = {
     "RESULTS_NOT_EARLIER": (_results_later, None),
     "ARM_UNKNOWN": (lambda b: None, "no-such-arm"),
     "ARM_STAGE_UNKNOWN": (_arm_stage_unknown, "model-b"),
-    "ARM_INSERT_POINT": (_arm_insert, "with-judge"),
-    "ARM_STAGE_EXISTS": (_arm_exists, "with-judge"),
-    "ARM_STAGE_MISSING": (_arm_stage_missing, "with-judge"),
     "LOOP_DECIDER": (_loop_decider, None),
 }
 
@@ -194,18 +179,17 @@ def test_a_flow_entry_needs_both_lists() -> None:
 def test_every_example_arm_compiles_and_hashes_differ() -> None:
     hashes = {
         arm: flow_for(arm).hash
-        for arm in (None, "plain", "model-b", "off", "with-judge", "with-canary")
+        for arm in (None, "plain", "model-b", "off", "with-rubric", "with-canary")
     }
     assert len(set(hashes.values())) == len(hashes)
     assert flow_for("plain").hash == flow_for("plain").hash
 
 
 def test_arm_changes_show_up_in_the_compiled_flow() -> None:
-    judge = flow_for("with-judge")
-    names = [e.stage for e in judge.entries]
-    assert names.index("judge") == names.index("acceptance") - 1
-    assert "judge" in next(e for e in judge.entries if e.stage == "report").read
-    assert judge.files["rubric/rubric.md"] == "Be fair."
+    rubric = flow_for("with-rubric")
+    assert [e.stage for e in rubric.entries] == [e.stage for e in flow_for().entries]
+    assert "rubric" in next(e for e in rubric.entries if e.stage == "acceptance").read
+    assert rubric.files["rubric/rubric.md"] == "Be fair."
     assert flow_for("model-b").stages["agent"].run["env"] == {"MODEL": "b"}
     assert flow_for("off").entries[1].enabled is False
     canary = flow_for("with-canary")

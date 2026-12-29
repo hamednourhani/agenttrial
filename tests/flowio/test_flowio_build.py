@@ -9,20 +9,18 @@ from pathlib import Path
 import pytest
 
 from agenttrial.flowio.cli import main
-from flowio_support import build, built, doc, make_suite, run, treatment_folder
+from flowio_support import build, built, doc, make_suite, run, stage
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def _argv(runs: Path, suite: Path, blueprint: Path, treatment: Path) -> list[str]:
+def _argv(runs: Path, suite: Path, blueprint: Path) -> list[str]:
     return [
         "build",
         "--suite", str(suite),
         "--blueprint", str(blueprint),
         "--runs-root", str(runs),
         "--experiment", "e",
-        "--arm", "a",
-        "--treatment", str(treatment),
     ]  # fmt: skip
 
 
@@ -30,27 +28,25 @@ def test_build_shows_every_step_then_the_plan_and_the_next_command(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     suite, blueprint = make_suite(tmp_path)
-    treatment = treatment_folder(tmp_path / "t", "a")
-    assert main(_argv(tmp_path / "runs", suite, blueprint, treatment)) == 0
+    assert main(_argv(tmp_path / "runs", suite, blueprint)) == 0
     out = capsys.readouterr()
     steps = [line for line in out.err.splitlines() if line.startswith("[")]
-    assert [line.split("]")[0] for line in steps] == ["[ok"] * 6
+    assert [line.split("]")[0] for line in steps] == ["[ok"] * 5
     assert "read the suite and its blueprint" in steps[0]
-    assert "freeze the snapshot" in steps[2] and "prepare the environments" in steps[4]
+    assert "freeze the snapshot" in steps[2] and "prepare the environments" in steps[3]
     assert "PLAN" in out.out and "built: ready to run." in out.out
-    assert "Next: agenttrial run --runs-root" in out.out and "--arm a" in out.out
+    assert "Next: agenttrial run --runs-root" in out.out and "--treatment" in out.out
 
 
 def test_build_json_lists_the_steps_and_the_next_command(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     suite, blueprint = make_suite(tmp_path)
-    treatment = treatment_folder(tmp_path / "t", "a")
-    assert main(["--json", *_argv(tmp_path / "runs", suite, blueprint, treatment)]) == 0
+    assert main(["--json", *_argv(tmp_path / "runs", suite, blueprint)]) == 0
     doc_out = json.loads(capsys.readouterr().out)
     assert doc_out["built"] is True and "agenttrial run" in doc_out["next"]
     assert [s["step"] for s in doc_out["steps"]] == [
-        "read", "check", "freeze", "arm", "prepare", "machine",
+        "read", "check", "freeze", "prepare", "machine",
     ]  # fmt: skip
     assert {s["status"] for s in doc_out["steps"]} == {"ok"}
 
@@ -122,22 +118,22 @@ def test_building_twice_is_the_same_and_says_so(
     assert (runs / "e" / "provenance.yaml").read_bytes() == before
 
 
-def test_a_second_arm_is_added_to_the_same_experiment(tmp_path: Path) -> None:
-    runs, suite, blueprint = built(tmp_path)
-    assert build(runs, suite, blueprint, arm="b") == 0
+def test_a_second_arm_is_made_by_run_in_the_same_experiment_without_building_again(
+    tmp_path: Path,
+) -> None:
+    runs, _, _ = built(tmp_path)
+    before = (runs / "e" / "provenance.yaml").read_bytes()
+    assert run(runs, "--tasks", "task_01", arm="a") == 0
+    assert run(runs, "--tasks", "task_01", arm="b") == 0
     assert (runs / "e/arms/a").is_dir() and (runs / "e/arms/b").is_dir()
+    assert (runs / "e" / "provenance.yaml").read_bytes() == before  # the snapshot is untouched
 
 
-def test_run_refuses_an_experiment_or_an_arm_that_was_not_built_and_names_the_command(
+def test_run_refuses_an_experiment_that_was_not_built_and_names_the_command(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    runs = tmp_path / "runs"
-    assert run(runs) == 4
+    assert run(tmp_path / "runs") == 4
     assert "agenttrial build" in capsys.readouterr().out
-    runs, _, _ = built(tmp_path)
-    capsys.readouterr()
-    assert run(runs, arm="never-built") == 4
-    assert "was not built" in capsys.readouterr().out
 
 
 def test_a_built_experiment_runs_from_its_snapshot_alone(tmp_path: Path) -> None:
@@ -190,10 +186,8 @@ def test_the_starter_blueprint_builds_and_runs_end_to_end_with_no_docker_and_no_
 ) -> None:
     suite, blueprint = ROOT / "examples" / "starter", ROOT / "blueprints" / "starter"
     runs = tmp_path / "runs"
-    for arm in ("stub", "wrong"):
-        argv = ["build", "--suite", str(suite), "--blueprint", str(blueprint)]
-        argv += ["--runs-root", str(runs), "--experiment", "s", "--arm", arm]
-        assert main(argv) == 0
+    argv = ["build", "--suite", str(suite), "--blueprint", str(blueprint)]
+    assert main([*argv, "--runs-root", str(runs), "--experiment", "s"]) == 0  # once
     run_argv = ["run", "--runs-root", str(runs), "--experiment", "s", "--yes"]
     assert main([*run_argv, "--arm", "stub"]) == 0
     assert main([*run_argv, "--arm", "wrong"]) == 6  # the loop runs out its rounds: a stall
@@ -207,3 +201,21 @@ def test_validate_and_inspect_work_on_the_starter_without_building(
     assert main(["validate", *args]) == 0
     assert main(["inspect", *args]) == 0
     assert "NOT enforced" in capsys.readouterr().out  # the host warns about itself
+
+
+def test_build_needs_no_key_and_each_arm_is_checked_for_its_own_keys_when_it_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("TINY_KEY", raising=False)
+    suite, blueprint = make_suite(tmp_path)
+    agent = json.loads(stage("agent", "agent.py"))
+    agent["spec"]["run"]["pass_env"] = ["TINY_KEY"]
+    (blueprint / "stages" / "agent.yaml").write_text(json.dumps(agent), encoding="utf-8")
+    runs = tmp_path / "runs"
+    assert build(runs, suite, blueprint) == 0  # the key is not the experiment's business
+    assert run(runs, "--tasks", "task_01", arm="needs-key") == 7  # this arm takes it, and lacks it
+    no_key = tmp_path / "no-key"
+    no_key.mkdir()
+    spec = {"stages": {"agent": {"run": {"pass_env": []}}}}
+    (no_key / "treatment.yaml").write_text(doc("Treatment", "v6", "no-key", spec), encoding="utf-8")
+    assert run(runs, "--tasks", "task_01", arm="no-key", treatment=no_key) == 0

@@ -19,7 +19,12 @@ from typing import Any
 from agenttrial.flow.environment import Capabilities, Outcome, PrepareStep, StageCall
 from agenttrial.flow.model import EnvDef, StageDef
 from agenttrial.flow.paths import covers, norm
-from agenttrial.flow.process import check_process_run, parse_process_run, unset_names
+from agenttrial.flow.process import (
+    check_process_run,
+    parse_process_run,
+    unset_message,
+    unset_names,
+)
 
 _KNOWN = ("image", "engine", "env", "engine_args", "limits", "build", "how_to_get", "tmp_exec")
 # Options that would widen what a stage may touch. The flow lists access; the environment cannot.
@@ -189,10 +194,7 @@ class ContainerEnvironment:
     def requirements(self, uses: Sequence[tuple[StageDef, EnvDef]]) -> list[str]:
         problems: list[str] = []
         for stage, _ in uses:
-            problems += [
-                f"stage '{stage.name}' takes {n} from the host, but it is not set"
-                for n in unset_names(stage.run)
-            ]
+            problems += [unset_message(stage.name, n) for n in unset_names(stage.run)]
         checked_engines: dict[str, bool] = {}
         seen: set[str] = set()
         for stage, env in uses:

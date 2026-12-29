@@ -2,7 +2,7 @@ $schema: https://json-schema.org/draft/2020-12/schema
 $id: urn:agenttrial:schema:treatment:v6
 title: Treatment (v6)
 description: >-
-  One arm: its name plus changes to stages. It has no model, prompt or context
+  One arm: its name plus changes to stages (turn off, settings, access) and files. An arm never adds a stage or changes the order. It has no model, prompt or context
   fields; those live in the `run` block of a stage. Every access
   change is part of the arm's frozen, hashed form and is shown in the plan.
 type: object
@@ -48,34 +48,6 @@ properties:
               type: array
               items: {$ref: "#/$defs/slug"}
               uniqueItems: true
-      add_stages:
-        description: >-
-          Stages this arm adds. The stage file lives in the arm's own stages/
-          folder, and its access lists are given here, like a flow entry.
-        type: array
-        items:
-          type: object
-          additionalProperties: false
-          required: [stage, phase, read, write]
-          properties:
-            stage: {$ref: "#/$defs/slug"}
-            phase: {enum: [setup, task, finish]}
-            before: {$ref: "#/$defs/slug"}
-            after: {$ref: "#/$defs/slug"}
-            read:
-              type: array
-              items: {$ref: "#/$defs/path"}
-              uniqueItems: true
-            write:
-              type: array
-              items: {$ref: "#/$defs/path"}
-              uniqueItems: true
-            results:
-              type: array
-              items: {$ref: "#/$defs/slug"}
-              uniqueItems: true
-          not:
-            required: [before, after]
       files:
         description: Files this arm brings, placed into the workspace like suite files.
         type: array

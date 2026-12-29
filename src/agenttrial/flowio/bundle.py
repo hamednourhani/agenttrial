@@ -134,13 +134,12 @@ def read_bundle(suite_dir: Path, blueprint_dir: Path | None = None) -> dict[str,
 
 
 def read_arm(arm_dir: Path, name: str) -> dict[str, Any]:
-    """One arm folder -> {treatment, stages, files}. Raises LoadError."""
+    """One arm folder -> {treatment, files}. Raises LoadError."""
     problems: list[Problem] = []
     treatment = _yaml_docs(arm_dir, f"arms/{name}", problems).get("treatment")
     arm = {
         "treatment": treatment,
-        "stages": _yaml_docs(arm_dir / "stages", f"arms/{name}/stages", problems),
-        "files": _data_files(arm_dir, ("treatment.yaml", "stages"), problems),
+        "files": _data_files(arm_dir, ("treatment.yaml",), problems),
     }
     if problems:
         raise LoadError(problems)

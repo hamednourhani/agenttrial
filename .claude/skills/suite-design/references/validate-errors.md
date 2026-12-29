@@ -20,9 +20,6 @@ Read when `agenttrial validate <suite> --blueprint <folder>` (or `agenttrial bui
 | `RESULTS_NOT_EARLIER` | A stage asks for the `results` of a stage that is not earlier in the flow | Reorder the flow or drop the entry |
 | `ARM_UNKNOWN` | `--arm` names an arm that does not exist | Check the arm name |
 | `ARM_STAGE_UNKNOWN` | A treatment changes a stage that is not in the flow | Fix the stage name |
-| `ARM_INSERT_POINT` | A treatment adds a stage but its insert point is in another phase or unknown | Insert it before or after a stage of the same phase |
-| `ARM_STAGE_EXISTS` | A treatment adds a stage the suite already has | Change the existing stage instead |
-| `ARM_STAGE_MISSING` | A treatment adds a stage without its own stage file | Add the stage file in the treatment folder |
 | `LOOP_DECIDER` | A loop's `decides` stage is not one of its stages, or is turned off | Name a stage inside the loop and keep it on |
 
 Loader problems come first and name the file: `SUITE_HAS_FLOW` (the suite folder holds `flows/`, `stages/`, `environments/` or a `blueprint.yaml`: they belong to the blueprint), a `.yml` file (use `.yaml`), a duplicate key, an anchor, a symlink, a file that is not UTF-8, invalid YAML. Fix the file named.

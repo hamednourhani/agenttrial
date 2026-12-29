@@ -38,9 +38,6 @@ CHECKS: dict[str, str] = {
     "RESULTS_NOT_EARLIER": "results come only from stages earlier in the flow",
     "ARM_UNKNOWN": "the arm exists",
     "ARM_STAGE_UNKNOWN": "an arm changes only stages that are in the flow",
-    "ARM_INSERT_POINT": "an added stage's insert point is in the same phase",
-    "ARM_STAGE_EXISTS": "an arm does not add a stage the suite already has",
-    "ARM_STAGE_MISSING": "an arm's added stage has its own stage file",
     "LOOP_DECIDER": "a loop's deciding stage is one of its stages and is turned on",
 }
 

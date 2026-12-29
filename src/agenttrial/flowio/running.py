@@ -25,7 +25,8 @@ from agenttrial.flow import (
     compile_flow,
 )
 from agenttrial.flow.state import StateStore
-from agenttrial.flowio.bundle import SNAPSHOT_BLUEPRINT, LoadError
+from agenttrial.flowio.armgen import ensure_arm
+from agenttrial.flowio.bundle import SNAPSHOT_BLUEPRINT, LoadError, read_arm
 from agenttrial.flowio.experiment import (
     Experiment,
     ExperimentError,
@@ -46,6 +47,7 @@ class RunRequest:
     runs_root: Path
     experiment_id: str
     arm: str | None = None
+    treatment: Path | None = None
     run_id: str = "run-01"
     tasks: str | None = None
     fork_from: str | None = None
@@ -221,10 +223,38 @@ def _open_built(req: RunRequest, root: Path) -> tuple[Experiment, dict[str, Any]
         why = (
             f"no built experiment '{req.experiment_id}' in this runs folder; build it first with "
             "agenttrial build --suite <suite> --blueprint <blueprint folder> --runs-root "
-            f"<runs folder> --experiment {req.experiment_id} --arm {req.arm}"
+            f"<runs folder> --experiment {req.experiment_id}"
         )
         raise ExperimentError(why, 4)
     return open_experiment(root)
+
+
+def _make_arm(req: RunRequest, exp: Experiment, prov: dict[str, Any]) -> None:
+    """The first run of an arm freezes its folder; the arm is checked before anything is made.
+
+    The folder comes from `--treatment` or from the arms the suite ships. Later runs of the arm
+    need no flag; repeating the same folder is fine, a different one is refused.
+    """
+    assert req.arm is not None
+    shipped = exp.snapshot / "treatments" / req.arm
+    source = req.treatment or (shipped if shipped.is_dir() else None)
+    if exp.arm_dir(req.arm).is_dir():
+        if req.treatment is not None:
+            ensure_arm(exp, req.arm, req.treatment)  # same folder: fine; another: exit 5
+        return
+    if source is None:
+        why = (
+            f"arm '{req.arm}' does not exist in experiment '{req.experiment_id}'; give "
+            "--treatment <folder> (a folder with a treatment.yaml), or use an arm the suite ships"
+        )
+        raise ExperimentError(why, 2)
+    if not (source / "treatment.yaml").is_file():
+        why = f"'{source.name}' has no treatment.yaml: a treatment folder holds that file"
+        raise ExperimentError(why, 2)
+    bundle = assemble_bundle(exp, prov, None)
+    bundle["arms"] = {req.arm: read_arm(source, req.arm)}
+    compile_flow(bundle, req.arm)  # a bad arm creates nothing
+    ensure_arm(exp, req.arm, req.treatment)
 
 
 def _read_done(run_dir: Path) -> list[str]:
@@ -239,12 +269,7 @@ def _execute(req: RunRequest) -> RunOutcome:
         why = "--arm is required"
         raise ExperimentError(why, 2)
     exp, prov = _open_built(req, req.runs_root / req.experiment_id)
-    if not exp.arm_dir(req.arm).is_dir():
-        why = (
-            f"arm '{req.arm}' was not built in experiment '{req.experiment_id}'; build it first "
-            f"with agenttrial build ... --experiment {req.experiment_id} --arm {req.arm}"
-        )
-        raise ExperimentError(why, 4)
+    _make_arm(req, exp, prov)
     run_dir, workspace = exp.run_dir(req.arm, req.run_id), exp.workspace(req.arm, req.run_id)
     with RunLock(exp.root, req.arm, req.run_id):
         flow = compile_flow(assemble_bundle(exp, prov, req.arm), req.arm)

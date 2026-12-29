@@ -38,6 +38,6 @@ The first Go stub run stalled for a real reason: the checks container mounts `/t
 export AGENT_API_KEY="$DEEPSEEK_API_KEY"
 # arms/flash/treatment.yaml sets MODEL, BASE_URL and the PRICE_* values (see the blueprint's treatment template)
 agenttrial build --suite <suites>/karvian-facts-v1 --blueprint <blueprints>/python-dev-one-gate \
-  --runs-root ~/runs --experiment karvian --arm flash --treatment arms/flash
-agenttrial run --runs-root ~/runs --experiment karvian --arm flash --yes
+  --runs-root ~/runs --experiment karvian
+agenttrial run --runs-root ~/runs --experiment karvian --arm flash --treatment arms/flash --yes
 ```

@@ -279,17 +279,21 @@ def test_a_planted_canary_is_found_when_it_leaks(tmp_path: Path) -> None:
     assert not any(t.startswith("notes") for t in h.runner().snap.tracked_files())
 
 
-def test_an_arm_that_adds_a_stage_runs_it_in_place(tmp_path: Path) -> None:
-    h = Harness(tmp_path, flow_for("with-judge"))
+def test_an_arm_that_brings_a_file_and_widens_a_read_lets_that_stage_see_it(
+    tmp_path: Path,
+) -> None:
+    def acceptance(v: StubView) -> dict[str, Any]:
+        return {"status": "pass", "summary": v.read("rubric/rubric.md")}
+
+    h = Harness(tmp_path, flow_for("with-rubric"), {"acceptance": acceptance})
     summary = h.run()
     assert [r["stage"] for r in summary.stages("task_01")] == [
         "agent",
         "build-check",
-        "judge",
         "acceptance",
         "report",
     ]
-    assert (h.workspace / "judge/verdict.md").read_text(encoding="utf-8") == "Be fair."
+    assert summary.stages("task_01")[2]["summary"] == "Be fair."
 
 
 def test_setup_and_finish_phases_run_once(tmp_path: Path) -> None:

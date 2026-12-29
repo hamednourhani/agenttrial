@@ -95,15 +95,16 @@ Then write a **reference stub script**: a JSON file with the correct files for e
 
 ```bash
 uv run agenttrial build --suite my-suite --blueprint <blueprint-folder> \
-  --runs-root /tmp/proof --experiment proof --arm reference --treatment arms/reference
-uv run agenttrial run --runs-root /tmp/proof --experiment proof --arm reference --max-rounds 1 --yes
+  --runs-root /tmp/proof --experiment proof
+uv run agenttrial run --runs-root /tmp/proof --experiment proof --arm reference \
+  --treatment arms/reference --max-rounds 1 --yes
 ```
 
 The stub script format is the one in `examples/starter/treatments/stub/stub/script.json`: `{"schema_version": "1", "tasks": [{"task_id": ..., "files": {path: text}}, ...]}`, one entry per task.
 
 ## 7. Keep the suite treatment-neutral
 
-Never put a guide, a model or a token budget in the suite's data. Put guides in the arm folder next to the suite and give it to `build` with `--treatment`. That is what lets two arms differ in exactly one thing.
+Never put a guide, a model or a token budget in the suite's data. Put guides in the arm folder next to the suite and give it to `run` with `--treatment`. That is what lets two arms differ in exactly one thing.
 
 ## Where to keep it
 

@@ -42,11 +42,14 @@ def test_yaml_one_one_booleans_stay_text() -> None:
 
 
 def test_the_example_suite_reads_and_every_arm_compiles() -> None:
-    for arm in (None, "plain", "model-b", "with-judge", "with-canary"):
+    for arm in (None, "plain", "model-b", "with-rubric", "with-canary"):
         flow, problems = validate_suite(EXAMPLE, arm, BLUEPRINT)
         assert problems == [] and flow is not None, (arm, problems)
-    flow, _ = validate_suite(EXAMPLE, "with-judge", BLUEPRINT)
-    assert flow is not None and "judge" in [e.stage for e in flow.entries]
+    flow, _ = validate_suite(EXAMPLE, "with-rubric", BLUEPRINT)
+    assert (
+        flow is not None
+        and "rubric" in next(e for e in flow.entries if e.stage == "acceptance").read
+    )
 
 
 def test_validate_reports_file_and_compile_problems_without_raising(tmp_path: Path) -> None:

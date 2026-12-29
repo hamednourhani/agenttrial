@@ -11,7 +11,7 @@ from typing import Any
 
 from agenttrial.flow.environment import Capabilities, Outcome, PrepareStep, StageCall
 from agenttrial.flow.model import EnvDef, StageDef
-from agenttrial.flow.process import check_process_run, parse_process_run, unset_names
+from agenttrial.flow.process import check_process_run, parse_process_run, unset_message, unset_names
 
 _KEEP = ("PATH", "LANG", "LC_ALL", "TMPDIR")
 
@@ -40,10 +40,7 @@ class HostEnvironment:
             first = parse_process_run(s.run).command[0]
             if "/" not in first and shutil.which(first) is None:  # paths are the workspace's
                 out.append(f"stage '{s.name}': command '{first}' was not found on this machine")
-            out += [
-                f"stage '{s.name}' takes {n} from the host, but it is not set"
-                for n in unset_names(s.run)
-            ]
+            out += [unset_message(s.name, n) for n in unset_names(s.run)]
         return out
 
     def describe(self, run: Mapping[str, Any]) -> tuple[str, list[str]]:

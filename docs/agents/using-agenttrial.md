@@ -6,8 +6,8 @@ How to run, resume, fork, monitor and troubleshoot experiments. It is for operat
 
 - `agenttrial validate <suite> --blueprint <folder>` - check a suite against its blueprint before spending money (exit 3 lists every problem).
 - `agenttrial inspect <suite> --blueprint <folder>` - print the plan: who may read and write which folder, networks, warnings.
-- `agenttrial build ...` - get an experiment ready: check, freeze a snapshot of the suite and the blueprint, create the arm (a treatment folder), prepare the environments (container images), check the machine. Always before `run`.
-- `agenttrial run ...` - run what was built, or resume. It has no flag that changes a stage.
+- `agenttrial build ...` - get an experiment ready: once per experiment: check, freeze a snapshot of the suite and the blueprint, build the images of every stage, check the machine. Always before `run`.
+- `agenttrial run ...` - run an arm of a built experiment (its first run freezes the arm's treatment folder), or resume. It has no flag that changes a stage.
 - `agenttrial status ...` - one line per run: `created`, `running`, `partial`, `interrupted`, `stalled`, `finished`.
 - `agenttrial report ...` - write `REPORT.md` for every run.
 
@@ -15,10 +15,10 @@ Results and `--json` go to standard output; progress and warnings go to standard
 
 ## 2. Choose: create, add an arm, resume, or fork
 
-1. **New experiment:** `agenttrial build --suite <path> --blueprint <blueprint-root> --arm <name> --runs-root <dir> --experiment <id>`, then `agenttrial run --runs-root <dir> --experiment <id> --arm <name>`. `build` compiles the suite with its blueprint first (a bad one creates nothing), freezes both, and prints the next command.
-2. **Another arm:** `build` again with the same suite and blueprint and `--arm <new> --treatment <folder>` (a folder with a `treatment.yaml` whose `name` is the arm), then `run` it.
-3. **Resume:** repeat the same `run` command. The round limit (`--max-rounds`) may change. A changed suite, blueprint or arm is refused by `build` (exit 5): use a new experiment or arm.
-4. **Fork:** build the new arm, then `run --arm <new> --run-id <new> --fork-from [<experiment>/]<arm>[:<run>][@<task>]`.
+1. **New experiment:** `agenttrial build --suite <path> --blueprint <blueprint-root> --runs-root <dir> --experiment <id>`, once. It compiles the suite with its blueprint first (a bad one creates nothing), freezes both, builds the images and prints the next command.
+2. **First run of an arm:** `agenttrial run --runs-root <dir> --experiment <id> --arm <name> --treatment <folder>` (a folder with a `treatment.yaml` whose `name` is the arm; omit it for an arm the suite ships). No new `build`.
+3. **Resume or replicate:** repeat the same `run` command (a replicate adds `--run-id`). The round limit (`--max-rounds`) may change. A changed suite or blueprint is refused by `build` (exit 5); a different folder for a frozen arm is refused by `run` (exit 5): use a new arm.
+4. **Fork:** `run --arm <new> --treatment <folder> --run-id <new> --fork-from [<experiment>/]<arm>[:<run>][@<task>]`.
 
 ## 3. Read the exit code
 
@@ -27,7 +27,7 @@ Results and `--json` go to standard output; progress and warnings go to standard
 | `0` | Done (the runner finished; not a verdict on the work) | `agenttrial report` |
 | `1` | Unexpected error | read the message; report a bug |
 | `2` | Bad usage (a reversed `--tasks` range, a flag that cannot combine) | fix the flags |
-| `3` | Invalid suite or blueprint | `agenttrial validate <suite> --blueprint <folder>` and fix every listed problem |
+| `3` | Invalid suite, blueprint or arm | `agenttrial validate <suite> --blueprint <folder>` and fix every listed problem |
 | `4` | Not found, or `run` before `build` | check `--runs-root` and `--experiment`; run `agenttrial build` |
 | `5` | Conflict: exists, locked, suite or arm changed, finished range, or a run from the 0.x line | read the message; new arm for a changed treatment |
 | `6` | A task stalled (no pass in `max_rounds`, or a stage error in the loop) | read the last result; resume, maybe with a higher `--max-rounds` (and say so) |
