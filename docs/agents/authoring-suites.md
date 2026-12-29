@@ -21,6 +21,7 @@ The agent builds a package exposing a factory (`create_system()`); the object it
 ## 4. Rules that keep it fair
 
 - No treatment in the suite's data: no model, guide or token budget. Guides go in an arm folder, given with `--treatment`.
+- Run every stage that executes a model or generated code in a `container` environment. The `host` environment enforces nothing (it only warns, with `unenforced`); keep it for trusted, harmless stages, and propose a container instead.
 - Deterministic scenarios: no clocks, random ids or network.
 - Never hint at the hidden checks or at later tasks in a task or the brief.
 - If gate feedback would reveal expected values, run with `--max-rounds 1`.

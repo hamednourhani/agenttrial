@@ -8,7 +8,7 @@ This page defines the terms used in the code, schemas, CLI and docs. Check it wh
 | **Task** | One ordered requirement of a suite (`task_01`, `task_02`, ...). Tasks run in order on the same workspace, so each builds on the last. |
 | **Flow** | The order of the stages for each task (and before or after all tasks), with the folders each stage may read and write. Written in `flows/<name>.yaml`. |
 | **Stage** | One step of a flow: a command with its environment variables and timeout. The runner knows no stage by name: "agent", "smoke", "gate", "metrics" and "judge" are names a blueprint chose, not roles of the tool. |
-| **Environment** | Where a stage runs: `host`, `container` or `stub`. It enforces the folder lists. |
+| **Environment** | Where a stage runs: `host` or `container` (`stub` in tests). The container enforces the folder lists. The host does not: it only warns, and the plan proposes a container. |
 | **Blueprint** | A ready-made flow, with its stage programs and image files, that you copy as the start of a suite. Shipped: `longitudinal-python`. |
 | **Loop** | A group of stages repeated in rounds until its deciding stage passes or `max_rounds` is reached. |
 | **Deciding stage** | The one stage in a loop whose status (`pass`) ends the loop. The runner reads nothing else about results. |

@@ -76,7 +76,7 @@ A `persist` stage reads `report/`, needs the network and a password: `run.pass_e
 
 ## S10. No container engine on this machine
 
-Stages with a container environment fail the preflight with every problem listed. Host stages run but cannot enforce their lists, so each must carry `unenforced: [read, write]`. The plan prints it in red; the run log and the report record it.
+Stages with a container environment fail the preflight with every problem listed. Host stages run but nothing enforces their lists (the host is not isolated), so each must carry `unenforced: [read, write]`, and the plan proposes a container instead. The plan prints it in red; the run log and the report record it.
 **Verdict: Works.**
 
 ## S11. Fork from task 3 of an existing arm

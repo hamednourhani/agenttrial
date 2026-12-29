@@ -42,6 +42,7 @@ Say "run the experiment" (and point to the plan if it is not in the current fold
 - Find out how the tool runs silently: (1) `command -v agenttrial`, (2) else a nearby checkout with `uv run --project <path> agenttrial`. If neither exists, ask once where the checkout is or whether to clone it. If there is no plan, run the suite-design skill first.
 - Run: `agenttrial validate <suite>` and `agenttrial inspect <suite>`. Check that Docker is running and the stage images exist (`docker/build.sh` builds them, once).
 - Check that the host variable the stage file lists under `pass_env` is set (non-empty, never printed), that every arm folder has a `treatment.yaml` whose `name` equals the arm and that the files it brings exist and are text, and whether the suite folder is committed in git.
+- Read the plan's warnings. A stage on the `host` environment (`UNENFORCED`) is **not isolated**: its folder lists are not enforced and it can reach anything this user can. Tell the user plainly and propose a container environment before any real run; do not start one that runs a model or generated code on the host unless the user says so after hearing this.
 - Report in one line only if something is wrong.
 
 **Done when:** the suite validates, the plan shows no surprise, Docker and the images are ready, the key variable is set, and the arm folders are complete.

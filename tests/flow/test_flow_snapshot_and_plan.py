@@ -84,7 +84,8 @@ def test_the_plan_warns_about_unenforced_scopes_and_what_the_environment_reports
     registry = {"stub": StubEnvironment({}), "host": HostEnvironment()}
     plan = render_plan(flow, registry)
     assert "UNENFORCED" in plan and "receives API_TOKEN" in plan
-    assert "network" not in plan  # the runner knows no network setting; a container warns itself
+    # the host environment says, in its own words, that it enforces nothing and proposes a container
+    assert "NOT enforced" in plan and "use a container environment" in plan
 
 
 def test_preflight_is_clean_for_a_wired_flow() -> None:

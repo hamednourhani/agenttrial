@@ -19,7 +19,7 @@ Every file is a **kind** with a version and the same envelope (`kind`, `version`
 | `Suite` | The tasks, the default flow, and the data (files) the stages may use. Treatment-neutral. |
 | `Flow` | The order of the stages, per task and once per run, and which folders each stage may read and write. A `loop` repeats stages until a deciding stage passes. |
 | `Stage` | One step: the command to run, its environment variables, its timeout. |
-| `Environment` | Where a stage runs: `host` (no isolation, shown as a warning), `container` (Docker), `stub` (tests). |
+| `Environment` | Where a stage runs: `host` (no isolation: nothing is enforced, it only warns and proposes a container), `container` (Docker), `stub` (tests). |
 | `Treatment` | What one arm changes: stage settings, extra files, an added stage. |
 | `FlowState`, `Provenance` | What the runner writes about a run and an experiment. |
 
@@ -46,7 +46,7 @@ The runner talks to a stage only through the `Environment` contract: a command, 
 
 There is **one shared workspace** per run. The flow lists, per stage, the folders it may `read` and `write`, and which earlier stages' `results` it receives. The environment enforces the list (a container mounts only those folders; the network is the stage's own `run` setting, off by default). The runner shows this as an access matrix before the run and asks you to confirm it (`--yes` skips the question).
 
-This is how hidden scenarios stay hidden: the stage that writes the code does not list the checks folder, so it is not mounted. A stage on the `host` environment cannot be enforced; the flow must say so with `unenforced`, and the plan prints a warning.
+This is how hidden scenarios stay hidden: the stage that writes the code does not list the checks folder, so it is not mounted. **The host environment enforces nothing.** A stage on it can read and write anything this user can, whatever its lists say. The flow must accept that with `unenforced`, and the plan prints a warning that proposes a container environment. Use the host only for trusted, harmless stages (for example a report that only reads), never for a stage that runs a model or generated code.
 
 The runner snapshots the workspace in git, in a folder outside the workspace, after each attempt. Only folders that some stage may write are tracked, and suite data never enters that git.
 
@@ -64,7 +64,7 @@ A run starts from the frozen snapshot only. A **fork** starts a new run from ano
 
 ## 7. Threat model, in short
 
-A stage is trusted to try, not to behave (the one that runs a model most of all). It runs in a container with no extra capabilities, a read-only root file system, only the listed folders mounted, and no network unless its stage asks for it. Secrets are passed by name, never written to files, and the scrubber removes local paths and secret values from everything recorded; a planted canary test proves it. A `host` stage has none of this and says so.
+A stage is trusted to try, not to behave (the one that runs a model most of all). It runs in a container with no extra capabilities, a read-only root file system, only the listed folders mounted, and no network unless its stage asks for it. Secrets are passed by name, never written to files, and the scrubber removes local paths and secret values from everything recorded; a planted canary test proves it. A `host` stage has none of this: it is not isolated, the plan says so, and we recommend a container.
 
 ## 8. Repository layout
 

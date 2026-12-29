@@ -8,7 +8,7 @@ This page says what you can see while a run happens, what is written to disk, an
 
 ## 2. What you see while it runs
 
-- **The plan, before anything starts:** who may read and write which folder, which environment each stage uses, which have network, what the snapshot tracks, and a list of warnings (for example "agent: network is 'bridge'"). Without `--yes` you must confirm it. `agenttrial inspect <suite>` prints the same plan without running.
+- **The plan, before anything starts:** who may read and write which folder, which environment each stage uses, which have network, what the snapshot tracks, and a list of warnings (for example "agent: network is 'bridge'", or, for a stage on the `host` environment, that nothing enforces its folder lists and a container should be used). Without `--yes` you must confirm it. `agenttrial inspect <suite>` prints the same plan without running.
 - **Progress lines** on standard error, one per finished task.
 - **A last line:** `done: N task(s) finished`, or the stall or infrastructure reason. The exit code says which (see the [CLI reference](cli.md)).
 - **`agenttrial status`** at any time: `created`, `running`, `partial`, `interrupted`, `stalled`, `finished` per run. A run that is held by a live process shows as running.

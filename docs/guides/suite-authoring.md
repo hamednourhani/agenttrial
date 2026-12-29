@@ -23,7 +23,7 @@ What is in it:
 | `files/checks/scenarios/task_NN.json` | The hidden checks of each task. | gate only |
 | `flows/default.yaml`, `stages/`, `environments/` | The flow, its four stages, and the two images. | the runner |
 
-The flow file says who may read what. The agent stage reads `task.md`, `prompts` and `feedback`; it cannot read `checks`. Run `agenttrial inspect my-suite` any time to see the matrix.
+The flow file says who may read what. Only the `container` environment enforces it: the `host` environment enforces nothing, so a stage there can reach anything this user can. Keep stages that run a model or generated code in containers. The agent stage reads `task.md`, `prompts` and `feedback`; it cannot read `checks`. Run `agenttrial inspect my-suite` any time to see the matrix.
 
 ## 2. Write the brief
 

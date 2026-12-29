@@ -58,7 +58,8 @@ def preflight(flow: CompiledFlow, registry: Registry, environ: Mapping[str, str]
                 p.add(
                     "UNENFORCED",
                     f"stage '{e.stage}' runs in '{stage.environment}', which cannot enforce "
-                    f"{missing}; use an environment that can, or add `unenforced: {missing}`",
+                    f"{missing}; use a container environment (it enforces them), or add "
+                    f"`unenforced: {missing}` to accept that nothing will enforce them",
                 )
     for type_name, names in by_type.items():
         uses = [(flow.stages[n], flow.environments[flow.stages[n].environment]) for n in names]

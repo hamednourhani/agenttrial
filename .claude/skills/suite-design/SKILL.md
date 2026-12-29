@@ -24,6 +24,8 @@ Say what you want to find out, for example: "I want to see whether giving the mo
 
 ## No flow of your own? Start from a blueprint
 
+Stages that run a model or generated code belong in a `container` environment: the `host` environment enforces nothing, it only warns, and you propose a container instead.
+
 If the user has no defined flow, or does not know flows exist, do not design one from scratch. Use the ready-made [longitudinal-python blueprint](../../../blueprints/longitudinal-python/README.md): an agent builds a Python program task by task and the same hidden scenarios are re-run after each task. Tell the user in one line what it does. The suite you write is a copy of `templates/suite/` with their tasks, scenarios and brief, so the flow, stage and environment files come with it. If the user wants another language, there are ready blueprints for [TypeScript](../../../blueprints/longitudinal-typescript/README.md), [Go](../../../blueprints/longitudinal-go/README.md) and [Java](../../../blueprints/longitudinal-java/README.md) (each with a `examples/minimal-<language>` suite to copy instead of `templates/suite/`; they need their own images, built with `docker/build.sh`). Mention in one more line that extra stages (a judge) and limits can be changed later (blueprint README, "What you can change"). Do not list the advanced options unless asked.
 
 ## Interaction rules (apply at every step)

@@ -36,6 +36,7 @@ Results and `--json` go to standard output; progress and warnings go to standard
 
 - **Before a real run:** show the plan, the task count and the stage's own token budget; offer the free stub arm first (an arm folder whose treatment makes the code stage replay a script; the example suite ships one).
 - **Never edit** `snapshot/`, `arms/` or anything under `runs/` by hand.
+- **Hidden checks stay hidden only in a container.** The `container` environment mounts only the folders a stage lists. The `host` environment enforces nothing: a stage on it can read and write anything this user can, whatever its lists say. If a plan shows a stage on the host (`UNENFORCED`), say so plainly and propose a container environment; never run a stage that executes a model or generated code on the host.
 - **Never pass a secret value:** keys are host variables that a stage file lists under `pass_env`; export them in the shell, never on a command line or in a file.
 - **Never re-run finished tasks by hand;** resume skips them.
 - **Watch progress** on standard error, or with `agenttrial status`.

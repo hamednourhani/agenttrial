@@ -52,7 +52,7 @@ Report which stage and which cause (`RT_TIMEOUT`, `RT_CRASH`, `RT_RESULT_MISSING
 | --- | --- | --- |
 | `network is 'bridge'` for the agent stage | No (expected) | The agent stage needs the network to reach the provider; the checks stages have none |
 | `receives AGENT_API_KEY from the host environment` | No | The key is passed by name into the agent container only |
-| A stage on the `host` environment (`unenforced`) | **Yes** | That stage is not isolated; its folder lists are not enforced |
+| A stage on the `host` environment (`unenforced`) | **Yes** | The host enforces nothing: that stage can read and write anything this user can, whatever its lists say. Propose a container environment; do not run a stage that executes a model or generated code on the host |
 | A stage retried (`RT_TIMEOUT`, error) | Wall time and cost | Say how many attempts each stage used |
 | Pricing flags missing; cost `n/a` | **Yes** (cost) | Offer prices on new arms; never total `n/a` as zero |
 | `not_scanned` finding (symlink, binary, very large file) | Supporting | A file could not be scrubbed; say which kind |

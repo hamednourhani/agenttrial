@@ -53,7 +53,8 @@ def render_plan(flow: CompiledFlow, registry: Registry | None = None) -> str:
         warnings += [f"{e.stage}: {n}" for n in notes]
         if s.unenforced:
             warnings.append(
-                f"{e.stage}: UNENFORCED {list(s.unenforced)} (the environment cannot enforce them)"
+                f"{e.stage}: UNENFORCED {list(s.unenforced)} "
+                "(accepted in the stage file; nothing enforces them)"
             )
         if not e.enabled:
             warnings.append(f"{e.stage}: turned off by the arm, recorded as skipped")

@@ -47,7 +47,12 @@ class HostEnvironment:
 
     def describe(self, run: Mapping[str, Any]) -> tuple[str, list[str]]:
         names = parse_process_run(run).pass_env
-        note = [f"receives {', '.join(names)} from the host environment"] if names else []
+        note = [
+            "runs directly on this machine: its folder lists and network are NOT enforced, "
+            "it can reach whatever this user can; use a container environment to enforce them"
+        ]
+        if names:
+            note.append(f"receives {', '.join(names)} from the host environment")
         return (",".join(names) or "-"), note
 
     def capabilities(self) -> Capabilities:
