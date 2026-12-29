@@ -35,11 +35,29 @@ Each entry says what was chosen, why, and how to undo it. This file is temporary
 10. **Smoke check is a stage in the loop and consumes a round** (in 0.7.0 it did not). Results of 1.0 and 0.x are not strictly comparable on rounds used. Stated in the CHANGELOG.
 11. **Invariants INV-01 to INV-13 rewritten** for the new layout, with named tests; INV-03 now includes the blind rule.
 12. **ADRs 0013 to 0023 are "Proposed"** until the 1.0 branch is merged. 0001 to 0012 stay as history.
-13. **Schemas are frozen** by `tests/schemas/schema_hashes.json` from now on.
+13. **Schemas are frozen after the merge** by `tests/schemas/schema_hashes.json`. Until then they are unreleased and were edited in place (the snapshot is regenerated with each change).
 14. **CI** no longer installs Go, Java or Node; `CODEOWNERS` and the PR template follow the new paths.
 15. **Version stays `0.7.0` in `pyproject.toml`.** Bumping the version, `uv.lock` and tagging is the release step (yours).
 16. **The suites repository (`migrate/v1`).** Three `-v1` copies, pushed as a branch (not `main`); their conformance tests use the blueprint's own library.
 17. **Skills** were rewritten for the new commands and the arm folders; their test checks every command and flag against the real CLI.
+
+## Changes of the blind-runner follow-up that you have not reviewed
+
+These came with item 6b. Tell me which you want changed.
+
+22. **A used-up agent budget is a `fail`, not an `error`.** The round makes no model call and the loop runs out its rounds (exit 6). An `error` would stop the task at once but would be labeled an infrastructure error. The current limit is 20,000,000 tokens per task, as before; no run in this branch came near it.
+23. **`RUN_INVALID` is a new preflight code.** Each environment checks its own `run` block (`check_run`). `PASS_ENV_UNSET` is gone: an unset secret variable is now a `REQUIREMENT` message from the environment. A bad key in a `run` block used to be `SHAPE`.
+24. **The environment contract changed.** Six methods: `check_run`, `requirements(uses, host)`, `secrets`, `describe`, `capabilities`, `run`. The call carries `run`, `facts` (what the runner sets for every stage) and `host` (the host variables). Environments enforce only `read` and `write`; `network` is no longer a scope, so `unenforced` accepts `read` and `write` only.
+25. **A treatment changes a stage only under `run`.** `env` and `command` as direct keys are gone; `run` is merged by deep merge (mappings merge, lists and text are replaced).
+26. **The runner now receives the whole host environment.** Before, the I/O layer passed only the names a stage listed. Now each environment picks what its stages' `run` blocks name. The scrubber still hides only the values the environments report as secrets.
+27. **The plan's "network" column became an environment-written cell** (a container writes `net:bridge` and the names it receives). New modules: `flow/contract.py` (the reviewed list), `flow/process.py` (shared reading of a process-style `run` block), `flowio/registry.py`.
+28. **The stage record's `check` field holds only codes the runner wrote itself.** A stage's own `details` is never read. `usage` and `details` are free-form, and the result check only requires `usage` to be an object.
+29. **The report has one column per `usage` key** that stages reported, instead of fixed in/out/cost columns.
+30. **The agent image and the three `-v1` suites changed** (the agent keeps its own token count; stage files have the new shape). The images were rebuilt locally; nothing is published.
+
+## Agreed in discussion (not code)
+
+- Access is enforced by the environment's mounts (read-only for `read`, writable for `write`, nothing else present). The runner computes the lists, refuses an environment that cannot enforce them unless the stage says `unenforced`, and shows the plan. A third-party environment's claim is its author's responsibility. I dropped my ideas of a shared conformance test and a run-time probe. Not decided: whether to still write one short page of rules for environment authors.
 
 ## Still open
 
