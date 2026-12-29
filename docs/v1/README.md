@@ -47,3 +47,15 @@ Step 2: revise the draft schemas to match the agreed ADRs and review them togeth
 ## Schemas and example (step 2)
 
 See [schemas/README.md](schemas/README.md). Review after the ADRs are agreed.
+
+## Walking skeleton (step 3)
+
+Code: `src/agenttrial/flow/` (standard library only, nothing else imports it yet). Tests: `tests/flow/`, run on their own with `uv run pytest tests/flow`.
+
+- **compile**: a parsed suite plus one arm becomes one frozen, hashed flow. It takes parsed data (dicts), so no YAML library is needed yet. The file loader is the next small piece and needs a library choice.
+- **plan and preflight**: the access matrix is printed and must be confirmed before anything runs; all machine problems are listed at once.
+- **runner (blind)**: runs the stages in order, records every result verbatim, keeps `state.yaml` (JSON, which is valid YAML), per-attempt result folders and git snapshots outside the workspace. It retries only infrastructure errors, stops a task on its time limit, and resumes from its own state.
+- **environments**: `stub` (tests, enforces the lists mechanically) and `host` (real subprocess, cannot enforce, so stages say `unenforced`). `container` is not in the skeleton.
+- **governance**: `tests/flow/test_flow_architecture.py` checks imports, layers, purity, size, the blind runner, and that every check code is declared, raised and tested.
+
+Not in the skeleton yet: file loader (YAML), container environment, CLI commands (need your approval), forks, phase 2 (deciding stage, loops).
