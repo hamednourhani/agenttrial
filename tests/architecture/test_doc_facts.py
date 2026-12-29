@@ -56,7 +56,9 @@ def test_agents_md_skill_list_matches_skill_folders() -> None:
 
 def test_the_cli_reference_documents_every_command() -> None:
     parser = build_parser()
-    choices = next(a.choices for a in parser._actions if getattr(a, "choices", None))
+    sub = next(a for a in parser._actions if a.dest == "command")
+    choices = sub.choices
+    assert choices is not None
     text = (REPO_ROOT / "docs" / "reference" / "cli.md").read_text(encoding="utf-8")
     missing = [name for name in choices if f"`{name} " not in text and f"`{name}`" not in text]
     assert not missing, f"docs/reference/cli.md does not document: {missing}"

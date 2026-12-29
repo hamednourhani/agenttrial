@@ -165,7 +165,8 @@ def _non_negative(text: str) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="agenttrial")
     p.add_argument("--json", action="store_true")
-    p.add_argument("--version", action="version", version=f"agenttrial {importlib.metadata.version('agenttrial')}")
+    shown = f"agenttrial {importlib.metadata.version('agenttrial')}"
+    p.add_argument("--version", action="version", version=shown)
     sub = p.add_subparsers(dest="command", required=True)
     for name, fn in (("validate", _validate), ("inspect", _inspect)):
         s = sub.add_parser(name)

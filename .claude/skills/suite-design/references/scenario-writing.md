@@ -1,6 +1,6 @@
 # Scenario Writing: black-box checks, reference, and mutants
 
-Read at step 3 and step 6. The authoritative semantics (response envelope, fresh instance per scenario, equality rules, `repeat`, `supersedes`, hooks) are in [docs/adapters/python-subprocess-gate.md](../../../../docs/adapters/python-subprocess-gate.md); the schema and a full example are in [docs/reference/schemas.md](../../../../docs/reference/schemas.md). Read both before writing files. This page adds the practical workflow and patterns.
+Read at step 3 and step 6. The authoritative semantics (response envelope, fresh instance per scenario, equality rules, `repeat`, `supersedes`, hooks) are in [the suite authoring guide](../../../../docs/guides/suite-authoring.md#4-write-the-hidden-scenarios); a full example is `templates/suite/files/checks/scenarios/task_02.json`. Read both before writing files. This page adds the practical workflow and patterns.
 
 ## 1. Patterns for each task
 
@@ -25,23 +25,23 @@ Each scenario is independent: it gets a fresh system instance, so it must create
 - **Determinism:** no wall-clock values, random ids, or network. Fix dates and ids in the requests.
 - **`max_duration_ms`** is a wall-clock budget measured in the gate; use it only for a deliberate scale task, with a generous margin, since machine load changes timing.
 - **Scenario names** must not contain `:`; ids are `{task_id}:{name}` and must be unique.
-- **`supersedes`** must point at an existing scenario in a strictly earlier task. A typo is a validation error, not a silent no-op.
-- **Hooks** (`run_hook`, optional `hooks.py`) are for cross-cutting invariants that plain request and response checks cannot express (for example, totals that must always balance). Prefer plain scenarios; keep to one hook per suite.
+- **`supersedes`** must point at an existing scenario in a strictly earlier task (a scenario field, not a file field). A typo makes the gate report a problem, not a silent no-op.
+- **Hooks** (`run_hook`, optional `hooks.py`, set `INVARIANT_HOOK` in `stages/gate.yaml`) are for cross-cutting invariants that plain request and response checks cannot express (for example, totals that must always balance). Prefer plain scenarios; keep to one hook per suite.
 
 ## 3. Reference implementation and mutants (the quality gate)
 
 The goal is to show that the scenarios (a) are satisfiable, in order, and (b) catch real defects. Use only the existing `stub` agent.
 
-1. **Reference.** For each task, write the code that satisfies the contract so far. Put each task's files in a stub script (format: [docs/reference/contracts.md](../../../../docs/reference/contracts.md), section "Scripted stub Agent"; example: the stub script of the template suite). Later tasks overwrite or extend files.
-2. **Run it as an arm.** Run: `agenttrial run --suite <suite> --arm reference --agent stub --stub-script <reference_script> --experiment-id <ref-id>`. Every task must pass, and cumulative scenarios from earlier tasks must still pass. A failure means a scenario is wrong, the order is wrong, or the reference is wrong; find out which, do not loosen the scenario to match.
-3. **Mutants.** For each important rule, copy the reference script and break that rule (wrong error code, skipped validation, off-by-one, state not updated). Run each as its own arm with `--max-iters 1` (and a separate experiment id per mutant, or separate arm names). The run must **stop at the task that owns the rule**. A mutant that still passes means the scenarios are too weak: add or tighten one.
+1. **Reference.** For each task, write the code that satisfies the contract so far. Put each task's files in a stub script (format: `{"schema_version": "1", "tasks": [{"task_id": ..., "files": {path: text}}]}`; example: `templates/suite/stub_script.json`). Later tasks overwrite or extend files.
+2. **Run it as an arm.** Run: `agenttrial run --runs-root <scratch-dir> --experiment <ref-id> --suite <suite> --arm reference --agent stub --stub-script <reference_script> --max-rounds 1 --yes`. Every task must pass, and cumulative scenarios from earlier tasks must still pass. A failure means a scenario is wrong, the order is wrong, or the reference is wrong; find out which, do not loosen the scenario to match.
+3. **Mutants.** For each important rule, copy the reference script and break that rule (wrong error code, skipped validation, off-by-one, state not updated). Run each as its own arm with `--max-rounds 1` (and a separate experiment id per mutant, or separate arm names). The run must **stop at the task that owns the rule**. A mutant that still passes means the scenarios are too weak: add or tighten one.
 4. **Keep the scripts** (reference and mutants) with the suite, outside the files the agent will ever see; they are authoring assets, not part of the snapshot.
 
 Report the result to the user as a small table: rule, mutant, expected failing task, actual.
 
 ## 4. Fix loop for `validate`
 
-Run: `agenttrial validate <suite> --json`. Each reported error has a row in `validate-errors.md`. Fix the cause, never the symptom, then re-run until the result is valid. Then Run: `agenttrial inspect <suite> --json` and confirm the task order matches the plan from step 3.
+Run: `agenttrial validate <suite>`. Each reported problem has a code with a row in `validate-errors.md`. Fix the cause, never the symptom, then re-run until the result is valid. Then Run: `agenttrial inspect <suite>` and confirm the task order and the access matrix match the plan from step 3.
 
 ## 5. Before declaring the suite done
 

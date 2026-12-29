@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+
 from fake_endpoint import completion, serve, tool_call_message
 
 ROOT = Path(__file__).resolve().parents[2]

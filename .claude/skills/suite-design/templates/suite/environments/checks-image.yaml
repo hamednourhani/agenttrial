@@ -1,0 +1,8 @@
+kind: Environment
+version: v1
+name: checks-image
+title: Checks image (smoke, gate, metrics; no network)
+spec:
+  type: container
+  image: agenttrial-stage-checks:dev
+  limits: {cpus: 2, memory: 2g}
