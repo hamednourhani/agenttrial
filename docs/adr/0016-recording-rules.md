@@ -1,9 +1,9 @@
 # ADR-0016: Scrubbing With Findings and Verbatim Recording
 
-- **Status:** Proposed
+- **Status:** Proposed (accepted when the 1.0 branch is merged)
 - **Date:** 2026-12-28
-- **Enforced by:** planned: scrub tests through every channel (extends the current ones), a test that findings never contain the value, a test for the per-stage summary line, a test that a skipped stage is recorded.
-- **Design record:** [RFC-0004](../../design/0004-flow-runner-and-stage-model.md), section 4 (rules 2 and 3).
+- **Enforced by:** `test_secrets_and_local_paths_are_scrubbed_and_findings_carry_no_values`, `test_scrubbing_findings_are_tested_through_their_kinds`, `test_a_stage_that_is_turned_off_is_recorded_as_skipped_with_a_reason`.
+- **Design record:** [RFC-0004](../design/0004-flow-runner-and-stage-model.md), section 4 (rules 2 and 3).
 
 ## Context
 The scrubber replaces local paths and secrets silently. Silent redaction hides exactly what an experiment may want to study (does a model copy a secret?). Recording must also stay honest in a flow where stages are arbitrary.

@@ -3,7 +3,7 @@
 > **Status:** Draft (largely implemented; see [section 7](#7-implementation-status))
 > **Date:** 2026-12-27
 > **Baseline:** `main` @ `66baee6` (after #35, `134` tests)
-> **Related:** [RFC-0003](0003-agent-context-and-governance.md) (architecture fitness checks) · [architecture.md](../architecture.md) · [contracts.md](../reference/contracts.md)
+> **Related:** [RFC-0003](0003-agent-context-and-governance.md) (architecture fitness checks) · [architecture.md](../architecture.md) · contracts.md
 
 ---
 
@@ -52,7 +52,7 @@ flowchart TD
 ## 3. Layer 1: Engine-Boundary Requirements to Lock Down
 
 1. **Shared contract-verified Fake Kit:** promote `_FakeWorkspace`, `_FakeSmoke`, `_FakeGate`, and `_FakeMetrics` out of `test_engine_stub_integration.py` and parametrize the contract tests against both fakes and real adapters. Proposed home: `src/agenttrial/testing/` (shipped), so out-of-tree adapters can run the same contract suite (see section 5.2).
-2. **Full turn-result state-transition matrix** ([architecture.md section 3](../architecture.md#3-fixed-longitudinal-pipeline--bounded-inner-loop)):
+2. **Full turn-result state-transition matrix** (architecture.md section 3):
    - `auto_smoke_retries == 0` skips the smoke check completely.
    - Exhausted smoke retries still proceed to `Gate`.
    - `infra_error`, `token_cap`, `step_cap`, and `context_overflow` occurring inside a smoke retry turn.

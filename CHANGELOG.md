@@ -6,10 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+Version 1.0.0 (not released yet).
+
+### Changed
+
+- **BREAKING: the flow runner replaces the engine.** The flow is data: suite, flow, stage, environment and treatment files in YAML ([ADR-0013](docs/adr/0013-flow-runner-and-stage-model.md) to [ADR-0022](docs/adr/0022-loops-deciding-stage-and-stalls.md)). "Agent", "smoke check", "gate" and "metrics" are now stages of a flow, not roles of the engine. The `agenttrial` command is the new CLI: `validate`, `inspect`, `run`, `status`, `report`, `migrate-suite`. The old commands `adapters`, `schemas` and `guide`, the old flags such as `--experiment-id` (now `--experiment`, with `--runs-root` required), the five role protocols, the adapter registry, `run-log.jsonl`, `treatment/v5` and the JSON Schemas of 0.x are gone.
+- **Runs, suites and treatments of 0.x are not readable by 1.0.** An experiment made by 0.x is recognized, named and refused (exit 5); open it with 0.7.x ([ADR-0021](docs/adr/0021-release-1-0-0-and-deprecation.md)). A 0.x suite carries over with `agenttrial migrate-suite`, which leaves the old folder untouched. The frozen compatibility corpus of 0.x runs is removed with the engine that read it.
+- **Isolation by container.** Each stage runs in its own container with only the folders the flow lists for it mounted, read-only root, no extra capabilities, and no network unless its stage asks. The plan (who may read and write what) is printed and confirmed before every run (`--yes` skips the question).
+- **A loop with a deciding stage replaces the inner iteration loop.** A task repeats `agent`, `smoke`, `gate` until the gate passes or `max_rounds` is reached (`--max-rounds`, alias `--max-iters`). A smoke check now consumes a round (it was free in 0.x). A stall exits 6 and resumes with the same command; a stalled task's earlier results are kept under `results/stalled/`.
+- The runtime dependencies are now `pyyaml` only. `httpx` and `radon` live in the stage images, pinned in the blueprint. The CI no longer installs Go, Java or Node.
+
 ### Added
 
-- Flow runner (work area for 1.0.0, next to the 0.7.0 engine, which is unchanged): `src/agenttrial/flow/` (compile, plan, preflight, blind runner with retries, loops with a deciding stage, token brake, resume, snapshots) and `src/agenttrial/flowio/` (strict YAML loader, container environment, experiments on disk, fork, report, `migrate-suite`, CLI run as `python -m agenttrial.flowio`). New runtime dependency: `pyyaml`. Start with [docs/v1/guides/quickstart.md](docs/v1/guides/quickstart.md); `docs/v1/` has the design record.
-- `blueprints/longitudinal-python`: the 0.7.0 stages as a ready-made flow, with stage programs, and `docker/` with the stage images and `docker/build.sh`.
+- `src/agenttrial/flow/` (the runner core, standard library only) and `src/agenttrial/flowio/` (strict YAML loader, container environment, experiments on disk, fork, report, `migrate-suite`, CLI). Experiments are created atomically, repeating a command resumes, a finished `--tasks` range is refused, and exit codes `0` to `7` keep their 0.x meaning.
+- `blueprints/longitudinal-python`: the 0.7.0 behavior as a ready-made flow, with its own stage programs (`programs/`, including the moved agent, gate, smoke check and metrics code) and `docker/` with the two stage images and `docker/build.sh`. Proven with real containers and a real model ([docs/proof-runs.md](docs/proof-runs.md)).
+- `schemas/` (YAML schemas for every kind, frozen by a hash snapshot) and `examples/minimal` (a two-task suite that runs for free with the stub agent).
+- New governance: invariants INV-01 to INV-13 rewritten for the new layout, with tests for the runner's blindness, access lists, scrubbing, check codes and layers; skills `suite-design` and `run-experiment` start from the blueprint when a user has no flow.
+
+### Removed
+
+- The 0.x engine (`core/`, `contracts/`, `adapters/`, `report/`, the old CLI), its tests, and the examples `minimal-v1`, `minimal-go`, `minimal-java` and `minimal-typescript`. Go, Java and TypeScript suites return as blueprints (a checks image and three stage files); none is shipped yet ([roadmap](docs/roadmap.md)).
 
 ## [0.7.0] - 2026-12-28
 

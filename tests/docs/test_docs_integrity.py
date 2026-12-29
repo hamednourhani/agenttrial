@@ -83,7 +83,7 @@ def _extract_agenttrial_commands(md_file: Path) -> list[list[str]]:
     for block_match in _FENCED_BASH_RE.finditer(text):
         joined = re.sub(r"\\\n\s*", " ", block_match.group(1))
         for raw_line in joined.splitlines():
-            line = raw_line.strip()
+            line = re.sub(r"\s+#.*$", "", raw_line.strip())
             if not line or line.startswith("#"):
                 continue
             for segment in re.split(r"\s*(?:&&|;)\s*", line):

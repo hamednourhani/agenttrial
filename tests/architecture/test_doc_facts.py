@@ -58,5 +58,5 @@ def test_the_cli_reference_documents_every_command() -> None:
     parser = build_parser()
     choices = next(a.choices for a in parser._actions if getattr(a, "choices", None))
     text = (REPO_ROOT / "docs" / "reference" / "cli.md").read_text(encoding="utf-8")
-    missing = [name for name in choices if f"`{name}`" not in text]
+    missing = [name for name in choices if f"`{name} " not in text and f"`{name}`" not in text]
     assert not missing, f"docs/reference/cli.md does not document: {missing}"

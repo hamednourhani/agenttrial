@@ -1,9 +1,9 @@
 # ADR-0020: YAML Schemas, Multi-File Suites and the Parser Dependency
 
-- **Status:** Proposed
+- **Status:** Proposed (accepted when the 1.0 branch is merged)
 - **Date:** 2026-12-28
-- **Enforced by:** planned: schema tests for every kind, a loader test with the YAML pitfalls (`on`, `off`, `yes`, `no`, duplicate keys, anchors, custom tags), `tests/allowed_deps.txt` for the new runtime dependency, a compile-and-hash determinism test.
-- **Design record:** [RFC-0004](../../design/0004-flow-runner-and-stage-model.md), section 3.4; drafts in [flow-v1](../../design/flow-v1/README.md).
+- **Enforced by:** `test_yaml_one_one_booleans_stay_text`, `test_yaml_scalars_follow_the_one_two_core_rules`, `test_a_yml_file_is_a_problem_not_silently_ignored`, `test_only_the_loader_touches_yaml`, `test_runtime_dependencies_match_allowlist`.
+- **Design record:** [RFC-0004](../design/0004-flow-runner-and-stage-model.md), section 3.4; drafts in flow-v1.
 
 ## Context
 Commands such as `go build` or `docker run` are awkward in JSON, one large file cannot be split by concern, and a small change touches a big diff. Schemas are also JSON today.

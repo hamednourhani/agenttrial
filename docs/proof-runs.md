@@ -26,7 +26,7 @@ About 0.04 USD in total. One run each, so these show that the new runner works, 
 
 ```bash
 docker/build.sh
-python -m agenttrial.flowio run --runs-root ~/runs --experiment karvian --suite <suites>/karvian-facts-v1 \
+agenttrial run --runs-root ~/runs --experiment karvian --suite <suites>/karvian-facts-v1 \
   --arm flash --model deepseek-flash --base-url https://api.deepseek.com/v1 --api-key-env DEEPSEEK_API_KEY \
   --price-input-uncached 0.15 --price-input-cached 0.003 --price-output 0.6 --yes
 ```

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (merged 2026-12-28)
 - **Date:** 2026-12-28
-- **Enforced by:** `tests/contracts/test_command_adapters.py`, `tests/architecture/test_core_ratchets.py`, `test_a_new_language_runs_a_whole_experiment_through_public_contracts`, and the Go and Java engine tests added with the example suites.
+- **Enforced by:** review-only. This ADR described the 0.x `command` adapters; they were removed in 1.0 ([ADR-0021](0021-release-1-0-0-and-deprecation.md)). A new language is now a blueprint (see [ADR-0013](0013-flow-runner-and-stage-model.md)).
 
 ## Context
 Every shipped smoke check and gate (`python_callable`, `python_subprocess`) imports the agent's code into a Python process. A suite for any other language had no adapter. [RFC-0002](../design/0002-capability-roadmap.md) Pillar D plans polyglot adapters, and the canary adapter (`tests/canary/`) showed the plug points work but ran no real toolchain. The scenario format (`scenario/v1`) is already language-neutral: JSON requests and expectations, no Python.

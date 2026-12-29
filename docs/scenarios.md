@@ -1,6 +1,6 @@
 # Scenarios: does the proposed design hold?
 
-Each scenario below is walked through the **current proposed design** ([ADR-0013](adr/0013-flow-runner-and-stage-model.md) to [ADR-0021](adr/0021-release-1-0-0-and-deprecation.md)) so the whole picture can be checked at once. Every scenario ends with a verdict: **Works**, or **Hole** (the design does not answer it yet, with the question to decide).
+Each scenario below is walked through the design ([ADR-0013](adr/0013-flow-runner-and-stage-model.md) to [ADR-0022](adr/0022-loops-deciding-stage-and-stalls.md)) so the whole picture can be checked at once. Every scenario ends with a verdict: **Works**, or **Hole** (the design does not answer it yet, with the question to decide).
 
 ## The model in one screen
 

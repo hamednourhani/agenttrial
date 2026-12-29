@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-27
-- **Enforced by:** `import-linter` contracts in `pyproject.toml` (including the adapter `independence` contract), `tests/scripts/test_require_gatekeep.py`, `tests/skills/test_suite_design_skill.py` (vendor-neutral skill text), `tests/schemas/test_docs_integrity.py`, and the checks named per invariant in [AGENTS.md](../../AGENTS.md).
+- **Enforced by:** `import-linter`, `tests/scripts/test_require_gatekeep.py`, `tests/docs/test_docs_integrity.py`, and the checks named per invariant in AGENTS.md. (Updated for 1.0: the invariants are restated there and tied to the flow runner tests.)
 
 ## Context
 Most code in this repository is written by AI coding agents. Agents miss documents (context compaction, short sessions, different tools reading different files) and take the shortest path unless the right one is written down. Several problems had appeared:

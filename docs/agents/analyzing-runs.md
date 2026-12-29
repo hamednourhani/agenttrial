@@ -1,51 +1,37 @@
 # Playbook: Analyzing Runs Honestly (For Analysts & Their AI Assistants)
 
-This playbook explains how to read the results of an experiment and describe them honestly, using `run-log.jsonl`, `treatment.json`, `provenance.json`, and `REPORT.md`. It is for analysts and their AI assistants, and it is also printed by `agenttrial guide analysis`.
+How to read an experiment and describe it honestly. Start with `agenttrial report`, then use the files below for detail. Layout reference: [observability](../reference/observability.md).
 
----
+## 1. The key files in `<runs-root>/<experiment>/`
 
-## 1. Know the Key Files in `<runs_root>/<experiment_id>/`
+- `provenance.yaml` - suite hash, image ids, tool version.
+- `arms/<arm>/treatment.yaml` - the frozen treatment (model, base URL, prices, context files).
+- `runs/<arm>/<run>/results/record.jsonl` - one line per stage execution: `unit` (task), `stage`, `round`, `attempt`, `status`, `summary`, `seconds`, `usage` (self-reported, or "not reported"), `cause`, `check`.
+- `runs/<arm>/<run>/results/tasks/<task>/<stage>/.../result/result.json` - what the stage wrote, including its `details`.
+- `runs/<arm>/<run>/REPORT.md` - per task: rounds, tokens, cost, regressions.
+- `code/<arm>/<run>/` - the agent's final code.
 
-- `snapshot/provenance.json` - suite SHA-256, `git_commit`, `git_dirty`, runner version.
-- `treatments/<arm>/treatment.json` - frozen treatment identity, `context` hashes/bytes, `context_skipped`, `pricing`, `forked_from`.
-- `run-log.jsonl` - event stream (`task_started`, `iteration_finished`, `task_finished`, `experiment_note`).
-- `REPORT.md` - deterministic summary (never reads `.logs/`; leaves human `README.md` untouched).
-
----
-
-## 2. Run Quick Queries (`jq`)
-
-These `jq` queries answer common questions straight from `run-log.jsonl`:
+## 2. Quick queries
 
 ```bash
-# Total tokens, cost-known count, and retries per (arm, run_id) from iteration_finished
-jq -s 'map(select(.event=="iteration_finished"))
-  | group_by([.arm,.run_id])
-  | map({arm:.[0].arm, run:.[0].run_id, iters:length,
-         in_tok:(map(.input_tokens)|add), out_tok:(map(.output_tokens)|add),
-         retries:(map(.provider_retries)|add), backoff_ms:(map(.backoff_ms)|add),
-         unknown_cost:(map(select(.cost_usd==null))|length)})' run-log.jsonl
+# Tokens and rounds per task from the agent stage
+jq -s 'map(select(.event=="stage" and .stage=="agent"))
+  | group_by(.unit)
+  | map({task:.[0].unit, rounds:length,
+         tokens_in:(map(.usage.tokens_in? // 0)|add), tokens_out:(map(.usage.tokens_out? // 0)|add)})' \
+  runs/<arm>/<run>/results/record.jsonl
 
-# All protocol notes (limits_changed, arm_forked, runner_changed, runner_error)
-jq 'select(.event=="experiment_note") | {task_id, note_kind, message}' run-log.jsonl
-
-# Regression episodes per arm/task
-jq 'select(.event=="iteration_finished" and (.regression_task_ids|length)>0)
-  | {arm, run_id, task_id, attempt, iteration, regression_task_ids}' run-log.jsonl
+# Every stage that ended in error, with its check code
+jq 'select(.event=="stage" and .status=="error") | {unit, stage, check, cause, summary}' \
+  runs/<arm>/<run>/results/record.jsonl
 ```
 
----
+## 3. Say it honestly
 
-## 3. Follow the Honest Interpretation Rules
-
-Apply these rules whenever you summarize or compare results:
-
-1. **Sum costs from `iteration_finished`, not only `task_finished`:** Killed or failed attempts still spent real tokens and money.
-2. **Task pass/fail status is the latest `task_finished`**, including all prior attempt counts.
-3. **`cost_usd: null` means unknown, never `$0`:** Report cost as `n/a` when any iteration cost is `null`.
-4. **List K replicates individually:** Never silently average across runs; `n=1` is a single baseline observation, not a general verdict.
-5. **Surface confounds explicitly:** Always call out `limits_changed`, `runner_changed`, `arm_forked`, `runner_error`, `git_dirty: true`, `context_skipped`, and `feedback_truncated` notes.
-6. **Forked arms do not include inherited prefix cost:** Mention `Forked from <arm> at <task>` whenever comparing a forked arm against a from-scratch arm.
-7. **Separate provider backoff from agent time:** Subtract `backoff_ms` from `wall_time_ms` before blaming an arm for latency caused by HTTP 429/5xx retries.
-8. **Check `served_model` drift:** Flag any case where the provider returned a different model identifier than requested.
-9. **Primary vs supporting metrics:** Judge outcomes on black-box pass/fail, extension cost (tokens, cost, iterations, wall time), and regression/MTTR risk; treat `python_ast` structural metrics as supporting evidence, not the gate.
+- **n=1 is a sample, not a rate.** Report runs separately; never average away a stall.
+- **A stall is a result.** Say which task, how many rounds, and what the last feedback was.
+- **Infrastructure errors are not task failures.** Report them separately and re-run.
+- **"done" is not "good".** The runner finished; the gate verdict is in the report.
+- **Usage is self-reported** by the stage; cost needs all three price flags.
+- **Name what differed.** Arms should differ in one thing; if they differ in more, say so.
+- **Nulls and negatives stay in.** No labels like "better" in the recorded files; interpretation belongs in your write-up.

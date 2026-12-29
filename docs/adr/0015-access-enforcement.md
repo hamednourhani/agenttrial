@@ -1,12 +1,12 @@
 # ADR-0015: Access Is Listed in the Flow, Enforced by the Runner, and Shown Before the Run
 
-- **Status:** Proposed
+- **Status:** Proposed (accepted when the 1.0 branch is merged)
 - **Date:** 2026-12-28
-- **Enforced by:** planned: validation tests for the path rules, a test that a stage cannot see or change anything that was not listed, an environment-capability test, a test that `unenforced` is printed and recorded, and a test that a run does not start without a shown and confirmed plan.
-- **Design record:** [RFC-0004](../../design/0004-flow-runner-and-stage-model.md), section 4 (rule 1); walk-through in [scenarios](../scenarios.md).
+- **Enforced by:** `test_a_stage_cannot_read_or_write_outside_its_lists`, `test_the_plan_warns_about_unenforced_scopes_secrets_and_network`, `test_mounts_are_exactly_the_listed_folders`, `test_nothing_runs_until_the_plan_is_confirmed`.
+- **Design record:** [RFC-0004](../design/0004-flow-runner-and-stage-model.md), section 4 (rule 1); walk-through in [scenarios](../scenarios.md).
 
 ## Context
-Hidden tests only work if the agent cannot read them. Today this holds for the agent's path-jailed file tools, but code running in a gate subprocess is not OS-sandboxed ([architecture, section 4](../../architecture.md#4-isolation-blind-delivery-feedback-channel--threat-model)). In a generic flow the guarantee cannot depend on "the gate comes after the agent", and a stage must not be able to grant itself access. The runner must also know nothing about what a stage is (agent, gate, judge).
+Hidden tests only work if the agent cannot read them. Today this holds for the agent's path-jailed file tools, but code running in a gate subprocess is not OS-sandboxed ([architecture, section 4](../architecture.md#4-what-a-stage-can-see)). In a generic flow the guarantee cannot depend on "the gate comes after the agent", and a stage must not be able to grant itself access. The runner must also know nothing about what a stage is (agent, gate, judge).
 
 ## Decision
 1. **One workspace per run.** All paths are relative to its root. Suite data (tasks, prompts, hidden files) is placed in the workspace at declared paths before the first task. The workspace persists across tasks, so task 2 continues from task 1's files; a fork starts from a copy of the workspace as it was at the end of a task.

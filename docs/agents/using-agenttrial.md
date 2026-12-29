@@ -1,59 +1,43 @@
 # Playbook: Using `agenttrial` (For Operators & Their AI Assistants)
 
-This playbook explains how to run, resume, fork, monitor, and troubleshoot experiments with `agenttrial`. It is for operators and for AI assistants helping them. It is also printed by `agenttrial guide using`, and it is the authoritative short reference for this topic.
+How to run, resume, fork, monitor and troubleshoot experiments. It is for operators and for AI assistants helping them. Authoritative for this topic; the full flag list is in the [CLI reference](../reference/cli.md).
 
----
+## 1. Command map
 
-## 1. Command Map
+- `agenttrial validate <suite>` - check a suite before spending money (exit 3 lists every problem).
+- `agenttrial inspect <suite>` - print the plan: who may read and write which folder, networks, warnings.
+- `agenttrial run ...` - create the experiment (`--suite`), create the arm (treatment flags), run, or resume.
+- `agenttrial status ...` - one line per run: `created`, `running`, `partial`, `interrupted`, `stalled`, `finished`.
+- `agenttrial report ...` - write `REPORT.md` for every run.
+- `agenttrial migrate-suite ...` - copy a 0.x suite into the new format.
 
-These are the commands you will use most:
+Results and `--json` go to standard output; progress and warnings go to standard error. Needs Docker and the stage images (`docker/build.sh`) for container suites.
 
-- `agenttrial validate <suite_path>` - check a suite before spending money
-- `agenttrial inspect <suite_path> --json` - list tasks and required adapters
-- `agenttrial run ...` - create (`--suite`), resume/extend (`--experiment-id`), or fork (`--fork-from`)
-- `agenttrial status <experiment_id> --json` - check live/stale/stalled/infra state and `next_action`
-- `agenttrial report <experiment_id>` - print per-arm/per-task summary and write `REPORT.md`
-- `agenttrial schemas show <kind>` - inspect bundled JSON Schemas without cloning the repo
-- `agenttrial guide {using,suites,analysis}` - print built-in playbooks
+## 2. Choose: create, add an arm, resume, or fork
 
-All logs go to `stderr`; results and `--json` output go to `stdout`.
+1. **New experiment:** `--suite <path> --arm <name> --runs-root <dir> --experiment <id>`. The suite is compiled first; a bad suite creates nothing. It is then frozen.
+2. **Another arm:** omit `--suite`; give `--arm <new>` with its treatment flags.
+3. **Resume:** repeat the same command. Same treatment flags are fine; changed ones are refused (use a new arm). Limits (`--max-rounds`, `--max-task-tokens`) may change.
+4. **Fork:** `--arm <new> --run-id <new> --fork-from [<experiment>/]<arm>[:<run>][@<task>]`.
 
----
-
-## 2. Choose Between Create, Extend, Resume, and Fork
-
-Ask these questions in order to decide which form of `agenttrial run` to use:
-
-1. **Brand-new experiment?** Use `--suite <path> --arm <name> [--experiment-id <id>]`. This freezes `snapshot/` once.
-2. **Adding a new arm to an existing experiment?** Omit `--suite`; pass `--experiment-id <id> --arm <new_arm>` with treatment flags. Reuses frozen `snapshot/`.
-3. **Resuming a stalled/failed `(arm, run_id)`?** Omit `--suite` and **omit all treatment flags**. Pass only `--experiment-id <id> --arm <arm>` plus any changed limit flags (e.g., `--max-task-tokens 32000000`) or `--tasks`.
-4. **Branching a new arm from an existing passed task?** Omit `--suite`; pass `--experiment-id <id> --arm <new_arm> --fork-from [<source_exp>/]<src_arm>:<src_run>@<task_id>` plus the new arm's treatment flags. Passing `<source_exp>/` into a brand-new `--experiment-id` clones the verified source snapshot automatically (keeps baseline experiments clean).
-
----
-
-## 3. Read the Exit Code and Decide What to Do
-
-Every run ends with an exit code. This table says what each one means and what to do next:
+## 3. Read the exit code
 
 | Exit | Meaning | Action |
 | --- | --- | --- |
-| `0` | Success | Run `agenttrial report <id>` |
-| `1` | Internal runner bug | Read `.logs/<arm>/<run_id>.log` (scrubbed traceback); report bug |
-| `2` | Bad CLI usage / frozen treatment flag on resume | Fix flags (on resume, omit treatment flags) |
-| `3` | Suite/schema validation error | Run `agenttrial validate <suite_path>` and fix reported path/schema error |
-| `4` | Missing experiment/artifact/incomplete snapshot | Check `--runs-root` / `$AGENTTRIAL_RUNS_ROOT` and `experiment_id` |
-| `5` | Conflict (lock held, ID exists, snapshot hash mismatch) | Check `agenttrial status <id> --json` and inspect `.locks/` |
-| `6` | Model stall (`max_iters`, `token_cap`, `step_cap`, `context_overflow`) | Inspect `run-log.jsonl` and decide whether to resume with raised limit (disclose the change!) |
-| `7` | Infra error (HTTP 5xx, 429 exhaustion, network) | Wait and resume the same command (not a model stall) |
+| `0` | Done (the runner finished; not a verdict on the work) | `agenttrial report` |
+| `1` | Unexpected error | read the message; report a bug |
+| `2` | Bad usage (a reversed `--tasks` range, a flag that cannot combine) | fix the flags |
+| `3` | Invalid suite | `agenttrial validate <suite>` and fix every listed problem |
+| `4` | Not found | check `--runs-root` and `--experiment` |
+| `5` | Conflict: exists, locked, suite or arm changed, finished range, or a run from the 0.x line | read the message; new arm for a changed treatment |
+| `6` | A task stalled (no pass in `max_rounds`, or a stage error in the loop) | read the last result; resume, maybe with a higher `--max-rounds` (and say so) |
+| `7` | Infrastructure (a stage crashed or timed out, or Docker, git or an image is missing) | fix the machine, resume |
 
----
+## 4. Safety and cost rules
 
-## 4. Follow the Safety & Cost Rules
-
-Keep these rules in mind, especially before real API runs:
-
-- **Warn before expensive runs:** Check task count and `--max-task-tokens` before starting a multi-task real API arm. Offer an offline `stub` dry run first.
-- **Never edit** `snapshot/`, `treatments/`, or `run-log.jsonl` by hand.
-- **Never pass secret values** on the CLI; pass only `--api-key-env <ENV_VAR_NAME>` (required with `--base-url`).
-- **Never re-run passed tasks** manually; resume skips them automatically.
-- **Check live progress** via `stderr` prefix (`HH:MM:SS <LEVEL> <exp> <arm>/<run> <task> a<attempt> i<iter>`) or `agenttrial status <id> --json` (`running` vs `stale`).
+- **Before a real run:** show the plan, the task count and the token limit; offer the free stub run first (`--agent stub --stub-script <file>`).
+- **Never edit** `snapshot/`, `arms/` or anything under `runs/` by hand.
+- **Never pass a secret value:** only `--api-key-env <NAME>`.
+- **Never re-run finished tasks by hand;** resume skips them.
+- **Watch progress** on standard error, or with `agenttrial status`.
+- Pricing: all three `--price-...` flags are needed for a cost; otherwise the report says `n/a`.

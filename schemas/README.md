@@ -1,6 +1,6 @@
-# v1 schemas and example (draft, for review)
+# Schemas
 
-These are the YAML schemas that match ADR-0013 to ADR-0021. They replace the older drafts in `docs/design/flow-v1/`, which stay as reference.
+The YAML schemas of every kind the runner reads or writes (ADR-0013 to ADR-0022). Released schemas are frozen: a hash snapshot in `tests/schemas/schema_hashes.json` fails if one changes, and a change means a new version file and an ADR.
 
 | Schema | What it describes |
 |---|---|
@@ -12,7 +12,7 @@ These are the YAML schemas that match ADR-0013 to ADR-0021. They replace the old
 | `stage-result` (v1) | `{status, summary, details?, usage?}` |
 | `flow-state` (v1) | what the runner needs to resume |
 
-Example: `examples/orders-go/` (suite, flow, four stages, three environments, four arms) and `examples/state/state.yaml`.
+Examples: `schemas/examples/orders-go/` (a suite with a flow, four stages, three environments and four arms; it shows the formats, it is not a runnable blueprint) and `schemas/examples/state/state.yaml`. For a suite that runs, see `examples/minimal/`.
 
 Rules in the schemas: paths are relative, with no `..`, no absolute path and no dot-folders (so never `.` or `.git`); `read` and `write` are required on every flow entry (they may be empty); a stage file cannot carry access lists.
 

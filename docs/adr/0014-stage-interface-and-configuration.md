@@ -1,9 +1,9 @@
 # ADR-0014: Stage Interface and Configuration
 
-- **Status:** Proposed
+- **Status:** Proposed (accepted when the 1.0 branch is merged)
 - **Date:** 2026-12-28
-- **Enforced by:** planned: a stage-result schema test, run-time checks for missing or invalid output, a conformance test with stub stages.
-- **Design record:** [RFC-0004](../../design/0004-flow-runner-and-stage-model.md), sections 3.3 and 3.6.
+- **Enforced by:** `test_bad_results_are_infrastructure_errors_not_task_failures`, `test_a_missing_declared_input_stops_the_stage_from_running`, `test_example_files_match_their_yaml_schemas`.
+- **Design record:** [RFC-0004](../design/0004-flow-runner-and-stage-model.md), sections 3.3 and 3.6.
 
 ## Context
 If every stage is an image (or a host command) plus a command, the runner needs one small contract with the stage, independent of language, model or provider.

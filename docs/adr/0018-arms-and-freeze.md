@@ -1,9 +1,9 @@
 # ADR-0018: Arms Change Stages; Freezing Covers the Whole Arm
 
-- **Status:** Proposed
+- **Status:** Proposed (accepted when the 1.0 branch is merged)
 - **Date:** 2026-12-28
-- **Enforced by:** planned: treatment schema tests, a resume test with a changed hash, a test that each arm's differences are shown in the report.
-- **Design record:** [RFC-0004](../../design/0004-flow-runner-and-stage-model.md), sections 3.5 and 4 (rule 4); builds on [ADR-0003](../../adr/0003-snapshot-first-experiments-and-treatment-neutral-suites.md) and [ADR-0011](../../adr/0011-adapter-owned-agent-config-and-treatment-v5.md).
+- **Enforced by:** `test_a_treatment_never_changes_after_the_arm_exists`, `test_a_changed_flow_cannot_resume`, `test_an_arm_that_adds_a_stage_runs_it_in_place`.
+- **Design record:** [RFC-0004](../design/0004-flow-runner-and-stage-model.md), sections 3.5 and 4 (rule 4); builds on [ADR-0003](0003-snapshot-first-experiments-and-treatment-neutral-suites.md) and [ADR-0011](0011-adapter-owned-agent-config-and-treatment-v5.md).
 
 ## Context
 `treatment/v5` keeps identity in core and agent settings in an opaque `agent_config`. In a generic flow every stage can differ between arms (a model, a prompt, an extra judge), and a model is no longer a special thing.

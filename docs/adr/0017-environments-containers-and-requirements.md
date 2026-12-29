@@ -1,12 +1,12 @@
 # ADR-0017: Environments, Containers and Mandatory Requirements
 
-- **Status:** Proposed
+- **Status:** Proposed (accepted when the 1.0 branch is merged)
 - **Date:** 2026-12-28
-- **Enforced by:** planned: environment contract tests, a real container run in CI with no skip, preflight tests (all problems at once, nothing spent), an infrastructure-error test.
-- **Design record:** [RFC-0004](../../design/0004-flow-runner-and-stage-model.md), sections 5 and 6.
+- **Enforced by:** `test_environment_components_implement_the_contract`, `test_a_flow_runs_a_stage_in_a_container_end_to_end`, `test_preflight_lists_every_problem_before_anything_runs`, `test_requirements_list_a_missing_image_and_an_unknown_engine`.
+- **Design record:** [RFC-0004](../design/0004-flow-runner-and-stage-model.md), sections 5 and 6.
 
 ## Context
-Agent-written code runs on the host today, and a missing toolchain fails after a model call has been paid for. We want any language, optional isolation, and checks before any spend. The `command` adapters ([ADR-0012](../../adr/0012-language-neutral-command-adapters.md)) already prove the language-neutral idea.
+Agent-written code runs on the host today, and a missing toolchain fails after a model call has been paid for. We want any language, optional isolation, and checks before any spend. The `command` adapters ([ADR-0012](0012-language-neutral-command-adapters.md)) already prove the language-neutral idea.
 
 ## Decision
 1. **`Environment` is a kind and a contract:** where a stage runs. It declares `requirements()` (mandatory, may return an empty list), `capabilities()` (what scope it can enforce) and `run(request)`. `host` is the default when a stage names no environment. `container` and `stub` are the first components; new places (a remote runner) are new environment types, never new stage kinds. The type name is open and resolved by the registry.

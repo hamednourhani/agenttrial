@@ -1,9 +1,9 @@
 # ADR-0019: Explicit Runner State, Retries and Blind Brakes
 
-- **Status:** Proposed
+- **Status:** Proposed (accepted when the 1.0 branch is merged)
 - **Date:** 2026-12-28
-- **Enforced by:** planned: a crash-mid-attempt test, an atomic-write test, a resume test with logs deleted, retry and task-limit tests with stub stages.
-- **Design record:** [RFC-0004](../../design/0004-flow-runner-and-stage-model.md), section 3.10.
+- **Enforced by:** `test_resume_continues_a_halted_run_and_discards_partial_edits`, `test_an_interrupted_attempt_counts_so_nothing_is_retried_forever`, `test_a_timeout_is_retried_from_a_clean_copy_of_the_stage_folders`, `test_the_task_time_brake_skips_the_rest_and_records_why`.
+- **Design record:** [RFC-0004](../design/0004-flow-runner-and-stage-model.md), section 3.10.
 
 ## Context
 Retries, time limits and resume need counters. If the runner derived them from the logs, turning logs off or changing their format would break retries. Logs are for observing a run.

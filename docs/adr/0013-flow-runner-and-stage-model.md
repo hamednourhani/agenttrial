@@ -1,9 +1,9 @@
 # ADR-0013: Flow Runner and Stage Model
 
-- **Status:** Proposed (not merged; lives on the 1.0.0 integration branch)
+- **Status:** Proposed (accepted when the 1.0 branch is merged)
 - **Date:** 2026-12-28
-- **Enforced by:** planned: runner tests with stub stages only (no real agent or gate), a test that core imports no adapter or stage name, schema tests for the five kinds.
-- **Design record:** [RFC-0004](../../design/0004-flow-runner-and-stage-model.md), sections 3.1 to 3.8.
+- **Enforced by:** `test_no_adapter_vendor_or_tool_names_in_the_flow`, `test_the_runner_only_talks_to_environments_through_the_contract`, `test_two_tasks_run_end_to_end`, `test_every_v1_schema_has_an_owner_in_the_skeleton`.
+- **Design record:** [RFC-0004](../design/0004-flow-runner-and-stage-model.md), sections 3.1 to 3.8.
 
 ## Context
 The engine runs a fixed loop (agent, smoke check, gate, metrics) and the five role protocols (`Workspace`, `Agent`, `SmokeCheck`, `Gate`, `Metrics`) are baked into it. We cannot add a stage before the agent, an LLM judge, a database write or a custom report without changing core, and we cannot run an experiment where no hidden test decides.

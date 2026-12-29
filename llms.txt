@@ -1,26 +1,27 @@
 # agenttrial
 
-> Controlled, reproducible, longitudinal A/B experiment runner for AI coding setups.
+> Runs a flow of stages over many tasks, records exactly what happened, and compares setups (arms). The flow is data (YAML). Ready-made flow: the longitudinal-python blueprint.
 
 ## For Users & Their AI Agents
-- [README.md](README.md) - Overview, offline quickstart, real API example, navigation table
-- [docs/agents/using-agenttrial.md](docs/agents/using-agenttrial.md) - Operator playbook (`agenttrial guide using`): create, resume, fork, exit codes, troubleshooting
-- [docs/agents/authoring-suites.md](docs/agents/authoring-suites.md) - Suite authoring loop, `handle()` protocol, mutation testing
-- [docs/agents/analyzing-runs.md](docs/agents/analyzing-runs.md) - Reading `run-log.jsonl` and interpreting results honestly
-- [.claude/skills/suite-design/SKILL.md](.claude/skills/suite-design/SKILL.md) - Interactive skill: design an experiment and write a validated Suite Pack
-- [.claude/skills/run-experiment/SKILL.md](.claude/skills/run-experiment/SKILL.md) - Interactive skill: run, monitor, resume, report, and analyse
-- [docs/guides/experiments.md](docs/guides/experiments.md) - Step-by-step experiment recipes
-- [docs/guides/suite-authoring.md](docs/guides/suite-authoring.md) - Treatment-neutral Suite Pack rules
+- [README.md](README.md) - Overview, free quick start, real run, navigation
+- [docs/guides/quickstart.md](docs/guides/quickstart.md) - Build the images, run for free with the stub agent, run with a model
+- [docs/guides/experiments.md](docs/guides/experiments.md) - Arms, replicates, resume, fork, reading results
+- [docs/guides/suite-authoring.md](docs/guides/suite-authoring.md) - Writing a suite: brief, tasks, hidden scenarios, proof
+- [docs/agents/using-agenttrial.md](docs/agents/using-agenttrial.md) - Operator playbook: create, resume, fork, exit codes
+- [docs/agents/authoring-suites.md](docs/agents/authoring-suites.md) - Suite authoring loop and the handle() protocol
+- [docs/agents/analyzing-runs.md](docs/agents/analyzing-runs.md) - Reading results honestly
+- [.claude/skills/suite-design/SKILL.md](.claude/skills/suite-design/SKILL.md) - Interactive skill: design an experiment and write a validated suite (starts from the blueprint)
+- [.claude/skills/run-experiment/SKILL.md](.claude/skills/run-experiment/SKILL.md) - Interactive skill: run, monitor, resume, report, analyse
 
 ## Reference
 - [docs/GLOSSARY.md](docs/GLOSSARY.md) - Exact definitions of all core terms
-- [docs/reference/cli.md](docs/reference/cli.md) - CLI commands, flags, `--json` shapes, exit codes
-- [docs/reference/schemas.md](docs/reference/schemas.md) - All 5 JSON Schemas, examples, `PathScrubber` rules
-- [docs/reference/observability.md](docs/reference/observability.md) - Console, `.logs/`, `.state.json`, no silent degradation
-- [docs/reference/contracts.md](docs/reference/contracts.md) - `Protocol` contracts, factories, scripted `stub` agent
+- [docs/reference/cli.md](docs/reference/cli.md) - Commands, flags, `--json`, exit codes, what lands on disk
+- [docs/reference/observability.md](docs/reference/observability.md) - What a run records, scrubbing, every check code
+- [schemas/README.md](schemas/README.md) - The YAML kinds and their schemas
+- [blueprints/longitudinal-python/README.md](blueprints/longitudinal-python/README.md) - The ready-made flow and what you can change
 
 ## Architecture & Contributors
-- [AGENTS.md](AGENTS.md) - Contributor rules, enforcement, doc routing table
-- [docs/architecture.md](docs/architecture.md) - Pipeline, lifecycle, threat model, repo layout
-- [docs/roadmap.md](docs/roadmap.md) - Deferred Phase 2+ items and non-goals
-- [docs/adr/README.md](docs/adr/README.md) - Architecture Decision Records (ADR-0001 to ADR-0012)
+- [AGENTS.md](AGENTS.md) - Contributor rules, invariants, doc routing table
+- [docs/architecture.md](docs/architecture.md) - The model, the runner, access, experiments, threat model, layout
+- [docs/roadmap.md](docs/roadmap.md) - What is open and what is not a goal
+- [docs/adr/README.md](docs/adr/README.md) - Architecture Decision Records (ADR-0001 to ADR-0022)

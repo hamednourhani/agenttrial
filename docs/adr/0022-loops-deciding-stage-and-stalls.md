@@ -1,9 +1,9 @@
 # ADR-0022: Loops, the Deciding Stage and Stalls (Phase 2)
 
-- **Status:** Proposed
+- **Status:** Proposed (accepted when the 1.0 branch is merged)
 - **Date:** 2026-12-29
 - **Enforced by:** `tests/flow/test_flow_loops.py`, check codes `LOOP_DECIDER`, `RT_LOOP_STALLED`, `RT_LOOP_STAGE_ERROR`, `RT_BRAKE_TOKEN_CAP`.
-- **Design record:** [RFC-0004](../../design/0004-flow-runner-and-stage-model.md) section 3.7 (phase 2).
+- **Design record:** [RFC-0004](../design/0004-flow-runner-and-stage-model.md) section 3.7 (phase 2).
 
 ## Context
 Today's agent loop (agent, smoke check, gate, feedback, up to N iterations) must be expressible as data. Phase 1 is blind: it never reads `pass` or `fail`.

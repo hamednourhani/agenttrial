@@ -5,7 +5,7 @@
 - **Baseline:** `agenttrial` v0.7.0
 - **Related:** [RFC-0003](0003-agent-context-and-governance.md), [ADR-0011](../adr/0011-adapter-owned-agent-config-and-treatment-v5.md), [ADR-0012](../adr/0012-language-neutral-command-adapters.md)
 
-> **Update (access model):** after this RFC was written, access changed from per-stage `reads` and `exposes` lists to **one shared workspace where the flow lists, per stage, the folders it may read and write**, results kept by the runner in its own folder, and the compiled access shown to the user before every run. Where sections 3.3, 3.6 and 4 (rule 1) differ, [ADR-0015](../v1/adr/0015-access-enforcement.md) and decision 28 below win.
+> **Update (access model):** after this RFC was written, access changed from per-stage `reads` and `exposes` lists to **one shared workspace where the flow lists, per stage, the folders it may read and write**, results kept by the runner in its own folder, and the compiled access shown to the user before every run. Where sections 3.3, 3.6 and 4 (rule 1) differ, ADR-0015 and decision 28 below win.
 
 This RFC records a long design discussion: what we want to change, **why**, which options were rejected, and the rules that must survive every later change. It is a proposal, not a rule. Nothing here is binding until it becomes ADRs plus enforcing checks. The work happens on a long-lived integration branch and is **not merged until it is complete and tested** (see section 9).
 
@@ -14,7 +14,7 @@ This RFC records a long design discussion: what we want to change, **why**, whic
 v0.7.0 made the tool language-neutral for gates and smoke checks (`command` adapters, Go, Java and TypeScript examples). Three limits remain:
 
 1. **The flow is fixed.** The engine always runs `agent -> smoke check -> gate -> metrics`. We cannot add a stage before the agent, an LLM judge before the gate, a "write results to a database" step, or run an experiment where no hidden test decides.
-2. **Everything runs on the host.** Agent-written code runs as a child process with a scrubbed environment, but its filesystem and network are not locked ([architecture, section 4](../architecture.md#4-isolation-blind-delivery-feedback-channel--threat-model)). Container isolation was always the planned mechanism.
+2. **Everything runs on the host.** Agent-written code runs as a child process with a scrubbed environment, but its filesystem and network are not locked (architecture, section 4). Container isolation was always the planned mechanism.
 3. **Suites are one big JSON file.** Commands (`go build`, `docker run`) are awkward to write in JSON, and one file cannot be split by concern.
 
 The goal is a **generic experiment runner**: the flow is data, defined per suite and arm. Today's loop becomes the **default blueprint**, not a hard-wired behavior.
@@ -293,7 +293,7 @@ Each entry: the question, what was considered, what was chosen, and why. Rejecte
 
 1. **Branch.** All work happens on `next/v1`. No pull request to `main` until the end. `main` is merged into it regularly to avoid drift. Drafts, blueprints and guides live here too, so that on the merge day the blueprints reproduce what runs today.
 2. **Order of work.**
-   1. Review the draft YAML schemas and examples together (in [flow-v1/](flow-v1/README.md)), then the ADRs: flow model and the four rules; environment and mandatory requirements; stage interface; YAML and schema format; deprecation of old runs.
+   1. Review the draft YAML schemas and examples together (in flow-v1/), then the ADRs: flow model and the four rules; environment and mandatory requirements; stage interface; YAML and schema format; deprecation of old runs.
    2. **Walking skeleton first (phase 1, section 3.7).** Build the core and its contracts with **stub stages only**, and prove that the components connect: several stages run in order, each reads only its declared inputs, writes its outputs and returns a result, other stages read what was exposed to them, and the full flow runs end to end (skipped stages, errors, missing or undeclared outputs, invalid results, timeouts, freeze and hash, scrub findings, verbatim recording, resume) **before any real agent or gate is implemented**. The stub stages are the tests of the contracts. Every compile-time and run-time check in 3.9 gets a test.
    3. Mandatory requirements method and preflight.
    4. Container environment and CI.
@@ -320,4 +320,4 @@ Each entry: the question, what was considered, what was chosen, and why. Rejecte
 
 ## 11. Implementation status
 
-Nothing is implemented. Drafts of the YAML schemas and examples are in [flow-v1/](flow-v1/README.md).
+Nothing is implemented. Drafts of the YAML schemas and examples are in flow-v1/.
