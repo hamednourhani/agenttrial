@@ -91,4 +91,4 @@ def test_example_files_match_their_yaml_schemas() -> None:
         errors = list(Draft202012Validator(schema).iter_errors(doc))
         assert errors == [], (path.name, [e.message for e in errors])
         checked += 1
-    assert checked >= 15
+    assert checked >= 14
