@@ -206,6 +206,34 @@ task_01 is done; task_02 starts with A, B and C all at try 0
 
 If `gate` kept failing, C would run out after 3 tries and fail B's try; B would start its next try with a fresh C. If B ran out, A would start its next try with a fresh B and a fresh C. If A ran out, the task stalls.
 
+## The shipped blueprints: the 0.7.0 behavior
+
+The four `*-dev-one-gate` blueprints put the smoke check in its own small loop, so a smoke fix does not use one of the task's tries:
+
+```yaml
+task:
+  - loop:                       # A: up to 10 tries, the gate decides when it is done
+      max_tries: 10
+      stages:
+        - loop:                 # B: the first turn and 3 smoke retries
+            max_tries: 4
+            stages:
+              - stage: agent
+              - stage: smoke
+        - stage: gate
+  - stage: metrics
+```
+
+```
+A try 1:  B try 1: agent -> smoke FAIL
+          B try 2: agent -> smoke ok          the agent got the smoke message
+          gate FAIL                           1 of A's 10 tries used
+A try 2:  B try 1: agent -> smoke ok
+          gate ok                             done; metrics; the next task starts
+```
+
+If smoke fails 4 times, B has run out and A's try fails without running the gate; A starts its next try, and B starts from try 1 again. In 0.7.0 the gate still ran after the smoke retries had failed. That is the one difference.
+
 ## After the loops, and the next task
 
 - The stages after the loops (`metrics` above) run once, after the outermost loop has passed.

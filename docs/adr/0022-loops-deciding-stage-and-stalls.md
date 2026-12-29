@@ -20,7 +20,7 @@ Today's agent loop (agent, smoke check, gate, feedback, up to N iterations) must
 9. **No token brake in the runner.** A stage that spends (a model) keeps its own budget and ends its own turn; the runner never reads `usage` ([ADR-0023](0023-the-runner-is-blind-to-stages.md)).
 
 ## Consequences & Trade-Offs
-- Differs from 0.7.0: the smoke check is an ordinary stage in the loop. A failing smoke check sends the loop back at once (the gate does not run in that try), and it uses a try of its loop. To keep smoke fixes from using the gate's tries, put agent and smoke in an inner loop with its own `max_tries`.
+- Differs from 0.7.0: the smoke check is an ordinary stage in the loop. A failing smoke check sends the loop back at once (the gate does not run in that try), and it uses a try of its loop. The shipped blueprints put agent and smoke in an inner loop (4 tries) inside the task loop (10 tries), which is the 0.7.0 behavior; the one difference is that when the inner loop runs out the gate does not run in that try, where 0.7.0 still ran it.
 - A stage's try number (`AGENTTRIAL_TRY`, the `try-<n>` result folder) is how many times that stage has started in the task, so folders never collide when loops repeat inside loops.
 - The state keeps `tries` per loop id and `runs` per stage. `--max-tries` replaces the limit of every loop.
 - INV-04 is wider than before: the runner reads the status of every stage inside a loop, not of one stage. It still knows no stage by name or meaning and never reads a result's content.
