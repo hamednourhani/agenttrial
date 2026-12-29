@@ -10,15 +10,15 @@ If every stage is an image (or a host command) plus a command, the runner needs 
 
 ## Decision
 1. **A stage is configured only through command arguments and environment variables.** `run.env` holds fixed, non-secret values; `run.pass_env` holds names whose values come from the host (secrets such as an API key). There is no settings file and no other channel. If a program needs its own config, a small wrapper inside the image reads the arguments and variables and acts on them. The wrapper belongs to the image and the blueprints, not to core.
-2. **Files in, files out, three folders.** A stage sees `/read` (read only; one subfolder per source the flow wired in), `/write` (what it produces or changes) and `/result` (it writes `result.json` there). These are the stage's `<stage>-read`, `<stage>-write` and `<stage>-result` folders ([ADR-0015](0015-access-enforcement.md)).
+2. **Files in, files out.** A stage sees the workspace paths the flow lists, at the same relative paths under `/workspace` (read paths read only, write paths writable), a writable `/result` where it writes `result.json`, and read-only `/results/<stage>/` for the results of stages the flow lists ([ADR-0015](0015-access-enforcement.md)). Nothing else is mounted.
 3. **Result:** `{status: pass|fail|error|skipped, summary, details?, usage?}`. `usage` (tokens, cost, steps) is optional and self-reported; reports label it so. A stage that omits it is recorded as `usage: not reported`, never silently blank and never a failure.
-4. **Run-time checks:** an invalid or missing `result.json` is `error`; a crash or timeout is an infrastructure `error`, never a task failure. A stage cannot write outside its three folders because nothing else is mounted.
+4. **Run-time checks:** an invalid or missing `result.json` is `error`; a crash or timeout is an infrastructure `error`, never a task failure. A stage cannot write outside its write paths and `/result` because nothing else is writable.
 5. **Who limits what:** the runner enforces wall time, CPU and memory. Step and token caps are the stage's own job.
 
 ## Consequences & Trade-Offs
 - **Pros:** any language and any tool can be a stage; no library to install in the image; easy to test with stubs; no model schema in core.
 - **Cons:** cost and token numbers are self-reported and cannot be checked by the runner; a stage that skips the interface loses them. Blueprints bake the interface in.
-- **Open (decided in the walking skeleton, then added here):** how the workspace carries over between tasks (the next task must start from the previous task's `write` folder); how the agent's turn loop with feedback maps onto stage calls (phase 2).
+- **Open (decided in the walking skeleton, then added here):** how a retry restores the workspace paths a failed attempt may have changed; how the agent's turn loop with feedback maps onto stage calls (phase 2).
 
 ## Revisit When
 A second input channel is really needed, or usage must be verified rather than self-reported.

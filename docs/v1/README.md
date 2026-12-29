@@ -22,9 +22,9 @@ Read them in order. Each says what is decided, what it costs, and which invarian
 
 | ADR | What you decide here | Invariants touched |
 | --- | --- | --- |
-| [0013](adr/0013-flow-runner-and-stage-model.md) | The flow knows only names and wires the stages; stages describe themselves; phase 1 is blind; the five role protocols go away | INV-01 restated, INV-03 strengthened, INV-04 changed |
-| [0014](adr/0014-stage-interface-and-configuration.md) | A stage is configured only by arguments and env vars; `/read`, `/write`, `/result` folders; usage is self-reported | |
-| [0015](adr/0015-access-enforcement.md) | Three folders per stage by naming convention; the flow wires what is passed to what; stages grant nothing; enforced by mounts; the plan is shown and confirmed before the run | INV-07 re-expressed |
+| [0013](adr/0013-flow-runner-and-stage-model.md) | The flow knows only names and lists each stage's folders; stages describe themselves; phase 1 is blind; the five role protocols go away | INV-01 restated, INV-03 strengthened, INV-04 changed |
+| [0014](adr/0014-stage-interface-and-configuration.md) | A stage is configured only by arguments and env vars; `/workspace` paths, `/result`, `/results/<stage>`; usage is self-reported | |
+| [0015](adr/0015-access-enforcement.md) | One workspace; the flow lists which folders each stage may read and write; results kept by the runner; enforced by the environment; the access matrix is shown and confirmed before the run | INV-07 re-expressed |
 | [0016](adr/0016-recording-rules.md) | Scrub everything and record findings (never values); record verbatim | INV-08 strengthened, INV-09 and INV-10 kept |
 | [0017](adr/0017-environments-containers-and-requirements.md) | Environment kind and contract; container rules; mandatory requirements and preflight; CI with no skip | INV-02 kept (adapters import only contracts) |
 | [0018](adr/0018-arms-and-freeze.md) | A treatment changes stages; the whole arm is frozen and hashed | INV-06 kept |
@@ -34,7 +34,7 @@ Read them in order. Each says what is decided, what it costs, and which invarian
 
 ## Things I need you to look at
 
-1. **Workspace carry-over.** The agent's workspace must carry from one task to the next (task 2 continues the code of task 1). The data model has not shown how yet. ADR-0014 lists it as open and the walking skeleton will settle it.
+1. **Retries and workspace snapshots.** The workspace is shared and persists across tasks. A failed attempt may leave half-changed folders, so the runner may snapshot them. The walking skeleton settles it.
 2. **The `Environment` contract** is described in prose in ADR-0017 (`requirements()`, `capabilities()`, `run(request)`). Exact fields are fixed in the skeleton and added to the ADR, as the project rules ask for an ADR before a protocol changes.
 3. **INV-05** is rewritten in ADR-0021, and the frozen compatibility corpus needs your hands. Both are deliberate edits of a protected area.
 4. **The YAML library** is not chosen. ADR-0020 states the requirement (YAML 1.2, or strict enough to reject the 1.1 surprises).
