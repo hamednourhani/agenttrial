@@ -1,7 +1,7 @@
 """Flow runner (v1 skeleton): compile a suite into a flow of stages, run it, record it.
 
 Standard library only. Nothing here imports the rest of agenttrial, and nothing else
-imports this package yet (it joins the engine at the end of the 1.0.0 work).
+imports it except the io layer in `flowio/`.
 """
 
 from agenttrial.flow.compile import CHECKS, compile_flow

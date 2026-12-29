@@ -1,20 +1,35 @@
 # Decisions made without you (to review together)
 
-Each entry: what I chose, why, how to undo. Newest last.
+Each entry says what was chosen, why, and how to undo it. This file is temporary: delete it when the review is done.
 
-1. **PyYAML added** as the YAML library, behind a strict loader wrapper (duplicate keys, 1.1 booleans and tags rejected). Files: `pyproject.toml`, `tests/allowed_deps.txt`, `uv.lock`. Undo: swap the loader module; one place.
-2. **New code lives side by side with the old engine** (`flow/`, `flowio/`, `blueprints/`), and the `agenttrial` script stays the old CLI until the cutover. Why: the compatibility corpus and INV-05 are yours to change. Undo: n/a, the cutover is the decision.
-3. **Smoke check is a stage in the loop**, not a separate retry inside an iteration. A failing smoke check is reported to the agent in the next round together with the gate feedback; the gate still runs every round. Differs from 0.7.0, where smoke retries did not consume iterations. Why: keeps the core generic.
-4. **All Dockerfiles live in `docker/`** (your request), built with `docker/build.sh`, with the program code as build context from `blueprints/longitudinal-python/programs`. Image tags are local (`agenttrial-stage-agent:dev`); the frozen hash records the image id.
-5. **Migrated suites are copies with new names** (`codebase-decay-b2b-retail-py-v1`, `codebase-decay-b2b-retail-py-compact-v1`, `karvian-facts-v1`) on branch `migrate/v1`; the old folders stay as they are (your request).
-6. **Container environment lives in `flowio/`, not in the core**, because it names a container engine (INV-03). The core only has the `Environment` contract plus `host` and `stub`.
-7. **`requirements()` now receives (stage, environment) pairs** so a component can check its own environment settings (image, engine). ADR-0017 should be amended with this when you review it.
-8. **Skills point to blueprints** (your request): when a user has no flow, the skills propose the blueprint first. Changing skill text is part of M9; I do not add new skills.
-9. **Blueprint programs wrap the 0.7.0 adapters** that are installed in the image (agent, smoke, gate, metrics), so behavior is identical by construction. At the cutover those modules move into the blueprint programs folder. Why: parity with the least risk and time. Undo: copy the modules into `programs/`.
-10. **Churn is not in the report yet.** The metrics stage reports size and complexity per task. Line churn per task can be computed from the snapshot commits later; it is not built.
-11. **Final docs review by an Opus agent** (your request): at the end of M9 an Opus subagent reads the whole v1 folder as a new user (clarity, right direction, quick start, advanced options still visible); its findings are applied or listed here.
-12. **Stub agent still needs the key variable defined**: the agent stage always declares AGENT_API_KEY; for AGENT=stub the CLI passes a dummy value so $0 runs work. Alternative: let treatments override pass_env (schema change, not done).
-11b. **The Opus review also covers the code** (your later message): structure, refactors, code comments, ADR consistency; findings are applied or listed here.
-13. **Commit trailers**: 23 commits on `next/v1` carry a `Co-Authored-By` trailer with the model name. You asked for none. They are already pushed, so removing them needs a history rewrite and a force push, which my permissions deny. New commits have no trailer. Fix when you merge: squash-merge with a clean message (the trailer lines are dropped when you edit the message), or run a rewrite yourself.
-14. **Opus review (round 1) applied:** resume with the same command (suite and flags may be repeated; changes are refused), finished `--tasks` ranges refused, atomic experiment/arm/suite creation, stalled results kept under `results/stalled/`, symlinks and unreadable files recorded as `not_scanned`, exit codes (7 for machine problems), `--max-rounds`, YAML 1.2 core scalars, stage `limits` now carried and frozen, `engine_args` that widen access refused, environment-level `network` removed (the stage owns it), lock status by pid.
-15. **Not done from the review (listed for you):** a flow-agnostic treatment-flag layer (the flags assume the blueprint's stage names, now in `flowio/blueprint.py` and documented); parity unit tests for the blueprint programs (covered by the proof runs); `--mount` instead of `-v` for paths with `:` or `,`; scrub secrets shorter than 4 characters; Windows paths in the scrubber; the stub knob `smoke_fail_turns` does not work across rounds (one process per round).
+## Settled with you
+
+1. **PyYAML** is the YAML library, behind a strict loader (`flowio/yamlio.py`). Accepted.
+2. **No old and new side by side.** The cutover is done in this branch: the `agenttrial` command is the flow runner, and the 0.x engine, its adapters, its JSON schemas, its tests and its examples are removed. Accepted.
+3. **A clean break from 0.x (option A).** The frozen 0.x compatibility corpus (`tests/compat/`) is deleted with the engine that read it. Experiments from 0.x are recognized, named and refused (exit 5, ADR-0021). Accepted.
+4. **Commit trailers.** The 23 early commits carried a model trailer. The branch was rewritten locally and pushed under a new name (`next/v1-flow-runner`); the old branch was deleted by you. New commits have no trailer. Done.
+
+## Choices I made for the cutover (review these)
+
+5. **The blueprint carries its own code.** The 0.7.0 agent (direct API), smoke check, gate and metrics code moved into `blueprints/longitudinal-python/programs/lpy/`. The stage images no longer contain the `agenttrial` package; they install one pinned library each (`httpx` for the agent, `radon` for the checks). A stage program is independent of the runner. Undo: none needed; a second blueprint can copy the library or write its own.
+6. **Public conversation API on the agent.** `DirectApiAgent` got `conversation()` and `continue_conversation()` so the agent program no longer reads private attributes to keep the chat between rounds. The saved chat is `agent-state/messages.json`.
+7. **Smoke check is a stage in the loop.** A failing smoke check is reported to the agent in the next round together with the gate feedback, and it consumes a round. In 0.7.0 smoke retries did not consume an iteration. Why: keeps the core generic.
+8. **Examples.** `examples/minimal` is the old `minimal-v1` carried over with `migrate-suite`, plus its stub script. **`minimal-go`, `minimal-java` and `minimal-typescript` were deleted** (they used the removed `command` adapters). Other languages return as blueprints (a checks image and three stage files); none is built. This loses the multi-language demo until then. Undo: restore them from 0.7.x and write the blueprints.
+9. **Invariants rewritten (INV-01 to INV-13)** for the new layout, with named tests. INV-01 and INV-09 stay review-only (`tests/architecture/baseline.json`). The size and vendor-term ratchets of the old core are gone; the flow core has its own size and name tests.
+10. **ADRs.** 0013 to 0022 are marked "Proposed (accepted when the 1.0 branch is merged)", so merging is what accepts them. 0001 to 0012 stay as history, with a note in the index where the 1.0 design replaces one. The "Enforced by" headers of 0010 to 0012 were updated (a header line, not the decision). RFCs 0001 to 0003 are kept as history.
+11. **Schemas are frozen** by `tests/schemas/schema_hashes.json` from now on.
+12. **CI** no longer installs Go, Java or Node. `CODEOWNERS` and the PR template follow the new paths.
+13. **Version stays `0.7.0` in `pyproject.toml`.** The CHANGELOG has the `[Unreleased]` entry for 1.0.0. Bumping the version, `uv.lock` and tagging is the release step (yours).
+14. **Not shipped in the wheel:** `blueprints/`, `docker/` and `examples/`. A `pip install agenttrial` user has the command but needs a repository clone for the blueprint, the Dockerfiles and the example. Open question: ship them as package resources, or publish the images.
+15. **The suites repository (`migrate/v1`).** Three `-v1` copies of the suites, pushed as a branch (not `main`). Their conformance tests now use the blueprint's own library (set `AGENTTRIAL_BLUEPRINT_PROGRAMS`, or keep a sibling checkout named `agenttrial`).
+16. **Skills** were rewritten for the new commands, the check codes and the blueprint. Their test checks every command and flag they mention against the real CLI, and that the template suite equals `examples/minimal`.
+
+## Earlier choices (still stand)
+
+17. **Stub agent still needs a key variable defined:** the CLI passes a dummy value for `--agent stub`.
+18. **Churn is not in the report yet** (computable from the git snapshots).
+19. **Not done from the Opus review:** a flow-agnostic treatment-flag layer (the flags assume the blueprint's `agent` and `gate` stage names, kept in `flowio/blueprint.py`); `--mount` instead of `-v` for paths with `:` or `,`; scrubbing of secrets shorter than 4 characters; Windows paths in the scrubber; the stub knob `smoke_fail_turns` does not work across rounds (one process per round).
+
+## Still to review by you
+
+ADRs 0013 to 0022 and the YAML schemas have not been read by you yet. Read the [scenarios](scenarios.md) first; they are the quickest way to see the whole design.

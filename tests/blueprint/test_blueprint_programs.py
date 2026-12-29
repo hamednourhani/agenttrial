@@ -162,3 +162,23 @@ def test_round_two_without_the_saved_conversation_fails_loudly(tmp_path: Path) -
         proc_env = {"MODEL": "m", "BASE_URL": endpoint.base_url, "AGENT_API_KEY": KEY_VALUE}
         with pytest.raises(AssertionError, match="cannot restore the conversation"):
             _run("agent.py", ws, AGENTTRIAL_ROUND="2", **proc_env)
+
+
+def test_round_two_continues_the_saved_conversation(tmp_path: Path) -> None:
+    ws = _workspace(tmp_path)
+
+    def _says_done(_b: dict[str, Any], _h: dict[str, str]) -> tuple[int, dict[str, Any]]:
+        return 200, completion({"role": "assistant", "content": "done"})
+
+    with serve(_says_done) as endpoint:
+        env = {"MODEL": "m", "BASE_URL": endpoint.base_url, "AGENT_API_KEY": KEY_VALUE}
+        _run("agent.py", ws, **env)
+        feedback = ws / "feedback" / "gate"
+        feedback.mkdir(parents=True)
+        (feedback / "feedback.md").write_text("1. [step_mismatch] task_01:x", encoding="utf-8")
+        _run("agent.py", ws, AGENTTRIAL_ROUND="2", **env)
+        second = endpoint.requests[-1]["messages"]
+    roles = [m["role"] for m in second]
+    assert roles == ["system", "user", "assistant", "user"]
+    assert "step_mismatch" in second[-1]["content"]
+    assert "Task" in second[1]["content"] or "task" in second[1]["content"].lower()

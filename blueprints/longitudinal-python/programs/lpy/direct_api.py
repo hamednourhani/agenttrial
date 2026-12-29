@@ -575,6 +575,19 @@ class DirectApiAgent:
         self._session_key: tuple[str, int] | None = None
         self._messages: list[dict[str, Any]] = []
 
+    def conversation(self) -> list[dict[str, Any]]:
+        """The conversation so far (a copy), so a later process can continue it."""
+        return list(self._messages)
+
+    def continue_conversation(self, task_id: str, messages: list[dict[str, Any]]) -> None:
+        """Continue a saved conversation of ``task_id`` on the next turn instead of starting anew.
+
+        The attempt number is part of the session key; the flow runner owns retries, so a
+        continued conversation always belongs to attempt 1 of this process.
+        """
+        self._messages = list(messages)
+        self._session_key = (task_id, 1)
+
     def _headers(self) -> dict[str, str]:
         headers = {"Content-Type": "application/json"}
         if self._api_key:

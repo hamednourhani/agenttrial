@@ -10,4 +10,4 @@
 - [ ] Docs updated to stay in sync with code (`docs/` and docstrings).
 - [ ] Zero long dashes (`-` ASCII only).
 - [ ] Zero local machine paths, secrets, or personal info.
-- [ ] ADR note added if modifying `src/agenttrial/contracts/` or `schemas/` (and PR justification for any snapshot/check edits or `noqa`/`type: ignore`/`skip`/`xfail`).
+- [ ] ADR note added if modifying `schemas/` or an invariant (and PR justification for any snapshot/check edits or `noqa`/`type: ignore`/`skip`/`xfail`).
