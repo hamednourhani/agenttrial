@@ -79,6 +79,21 @@ def mount_modes(call: StageCall) -> dict[str, str]:
     return dict(sorted(keep.items()))
 
 
+def _bind(source: Path, target: str, readonly: bool) -> list[str]:
+    """One mount in the engine's key=value form, which keeps a `:` in a folder path intact.
+
+    A comma (or a quote) in the host path would split the option, so it is refused.
+    """
+    host = str(source.resolve())
+    if "," in host or '"' in host:
+        why = f"the folder path '{host}' has a comma or a quote; use a path without them"
+        raise ValueError(why)
+    return [
+        "--mount",
+        f"type=bind,source={host},target={target}" + (",readonly" if readonly else ""),
+    ]
+
+
 def build_command(call: StageCall, name: str, uid: int, gid: int) -> list[str]:
     spec: dict[str, Any] = dict(call.settings)
     run = parse_process_run(call.run)
@@ -111,10 +126,10 @@ def build_command(call: StageCall, name: str, uid: int, gid: int) -> list[str]:
     if "memory" in limits:
         cmd += ["--memory", str(limits["memory"])]
     for rel, mode in mount_modes(call).items():
-        cmd += ["-v", f"{(call.workspace / rel).resolve()}:/workspace/{rel}:{mode}"]
-    cmd += ["-v", f"{call.result_dir.resolve()}:/result"]
+        cmd += _bind(call.workspace / rel, f"/workspace/{rel}", mode == "ro")
+    cmd += _bind(call.result_dir, "/result", False)
     for stage, folder in sorted(call.results.items()):
-        cmd += ["-v", f"{folder.resolve()}:/results/{stage}:ro"]
+        cmd += _bind(folder, f"/results/{stage}", True)
     env = {**{str(k): str(v) for k, v in spec.get("env", {}).items()}, **run.env, **call.facts}
     for key, value in sorted(env.items()):
         cmd += ["-e", f"{key}={value}"]
@@ -260,7 +275,10 @@ class ContainerEnvironment:
         spec = dict(call.settings)
         limits: Any = spec.get("limits", {})
         limit = call.timeout_seconds or limits.get("timeout_seconds")
-        cmd = build_command(call, name, os.getuid(), os.getgid())
+        try:
+            cmd = build_command(call, name, os.getuid(), os.getgid())
+        except ValueError as exc:  # a folder path the engine cannot mount: a typed result
+            return Outcome("crashed", None, str(exc))
         # The engine client inherits the shell, so `-e NAME` (no value) lets it fetch the value.
         try:
             done = subprocess.run(cmd, capture_output=True, text=True, timeout=limit, check=False)

@@ -16,6 +16,8 @@ from typing import Any
 _LOCAL_PATH = re.compile("/(?:" + "ho" + "me|Us" + "ers)/[A-Za-z0-9._-]+(?:/[^\\s\"'`<>]*)?")
 _MIN_SECRET = 4
 _MIN_SHELL_VALUE = 16  # shorter shell values (names, modes, locales) are too common to hide
+_MIN_NAMED_VALUE = 6  # a variable whose NAME says it is a secret is hidden from this length on
+_SECRET_NAME = re.compile(r"(?i)key|token|secret|passw")
 
 # Shapes of secrets that need no variable name. Each is (label, pattern).
 _SHAPES: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -61,11 +63,16 @@ class Scrubber:
         paths: tuple[str, ...] = (),
         shell_values: tuple[str, ...] = (),
         guess: bool = False,
+        shell_env: Mapping[str, str] | None = None,
     ) -> None:
         self._guess = guess
-        self._shell = tuple(
-            sorted({v for v in shell_values if _plausible_shell_secret(v)}, key=len, reverse=True)
-        )
+        named = {
+            v
+            for k, v in (shell_env or {}).items()
+            if _SECRET_NAME.search(k) and _plausible_shell_secret(v, _MIN_NAMED_VALUE)
+        }
+        long_values = {v for v in shell_values if _plausible_shell_secret(v)}
+        self._shell = tuple(sorted(named | long_values, key=len, reverse=True))
         self._secrets = {k: v for k, v in (secrets or {}).items() if len(v) >= _MIN_SECRET}
         self._canaries = {k: v for k, v in (canaries or {}).items() if len(v) >= _MIN_SECRET}
         self._paths = tuple(sorted((p for p in paths if p), key=len, reverse=True))
@@ -135,6 +142,6 @@ class Scrubber:
         return self.text(text, where)[1]
 
 
-def _plausible_shell_secret(value: str) -> bool:
+def _plausible_shell_secret(value: str, minimum: int = _MIN_SHELL_VALUE) -> bool:
     """A long value that is not a path: short settings and folders are not worth hiding."""
-    return len(value) >= _MIN_SHELL_VALUE and "/" not in value and "\\" not in value
+    return len(value) >= minimum and "/" not in value and "\\" not in value

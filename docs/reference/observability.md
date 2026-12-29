@@ -39,7 +39,7 @@ This page says what you can see while a run happens, what is written to disk, an
 
 ## 4. Scrubbing
 
-Everything the runner records passes through the scrubber. Local paths are replaced as each stage ends. **Secrets are hidden in one mandatory last step** when an invocation ends: the runner looks for their shape and for the long values of its own shell, with no variable names, best effort (a secret it cannot recognize can get through). A **finding** records only its kind (for example that a secret or a path was found), and a **finding** records only its kind never the value. A file that cannot be scanned (a symlink, a very large or binary file) is recorded as a `not_scanned` finding, so a leak cannot hide behind it. Secrets reach a container by name (`-e NAME`), never as a value on the command line.
+Everything the runner records passes through the scrubber. Local paths are replaced as each stage ends. **Secrets are hidden in one mandatory last step** when an invocation ends: the runner looks for their shape and for the long values of its own shell, with no variable names, best effort (a secret it cannot recognize can get through). One more rule: a value from a shell variable whose NAME contains `key`, `token`, `secret` or `passw` is hidden from 6 characters on; other short values are too common to guess at, so they are not hidden. A **finding** records only its kind (for example that a secret or a path was found), and a **finding** records only its kind never the value. A file that cannot be scanned (a symlink, a very large or binary file) is recorded as a `not_scanned` finding, so a leak cannot hide behind it. Secrets reach a container by name (`-e NAME`), never as a value on the command line.
 
 ## 5. Check codes
 

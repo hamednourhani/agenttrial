@@ -68,8 +68,8 @@ def test_mounts_are_exactly_the_listed_folders(tmp_path: Path) -> None:
         "b": "rw",
     }  # a read inside a written folder adds nothing
     cmd = build_command(call, "n", 1000, 1000)
-    mounts = [cmd[i + 1] for i, c in enumerate(cmd) if c == "-v"]
-    assert any(m.endswith("/workspace/a:ro") for m in mounts) and not any(
+    mounts = [cmd[i + 1] for i, c in enumerate(cmd) if c == "--mount"]
+    assert any(m.endswith("target=/workspace/a,readonly") for m in mounts) and not any(
         "/workspace/c" in m for m in mounts
     )
     assert "--network" in cmd and cmd[cmd.index("--network") + 1] == "none"
@@ -259,3 +259,21 @@ def test_prepare_without_a_build_only_checks_the_image_and_names_how_to_get_it(
     )
     assert ok.ok
     assert not absent.ok and "run the build" in absent.message
+
+
+def test_a_colon_in_a_folder_path_is_mounted_whole(tmp_path: Path) -> None:
+    folder = tmp_path / "runs:2026"
+    folder.mkdir()
+    cmd = build_command(_call(folder, read=("a",)), "n", 1, 1)
+    mounts = [cmd[i + 1] for i, c in enumerate(cmd) if c == "--mount"]
+    assert any(f"source={folder.resolve()}/" in m and "target=/workspace/a" in m for m in mounts)
+
+
+def test_a_comma_in_a_folder_path_is_refused_with_a_clear_result(tmp_path: Path) -> None:
+    folder = tmp_path / "runs,2026"
+    folder.mkdir()
+    call = _call(folder, read=("a",))
+    with pytest.raises(ValueError, match="comma or a quote"):
+        build_command(call, "n", 1, 1)
+    outcome = ContainerEnvironment().run(call)  # no engine is started
+    assert outcome.kind == "crashed" and "comma or a quote" in outcome.log

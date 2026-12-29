@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 Version 1.0.0 (not released yet).
 
 ### Changed
+- **Folders are mounted with `--mount type=bind,...`**, so a `:` in a folder path no longer breaks the mount. A folder path with a comma or a quote cannot be written in that form: the stage ends as a crash with a message that names the problem (no wrong mount).
+- **Short secrets are hidden when the variable name says so.** A shell value of 6 or more characters is hidden when its variable name contains `key`, `token`, `secret` or `passw`; other values still need 16 characters.
 
 - **BREAKING: the flow runner replaces the engine.** The flow is data: suite, flow, stage, environment and treatment files in YAML ([ADR-0013](docs/adr/0013-flow-runner-and-stage-model.md) to [ADR-0022](docs/adr/0022-loops-deciding-stage-and-stalls.md)). "Agent", "smoke check", "gate" and "metrics" are now stages of a flow, not roles of the engine. The `agenttrial` command is the new CLI: `validate`, `inspect`, `run`, `status`, `report`. The old commands `adapters`, `schemas` and `guide`, the old flags such as `--experiment-id` (now `--experiment`, with `--runs-root` required), the five role protocols, the adapter registry, `run-log.jsonl`, `treatment/v5` and the JSON Schemas of 0.x are gone.
 - **Runs, suites and treatments of 0.x are not readable by 1.0.** An experiment made by 0.x is recognized, named and refused (exit 5); open it with 0.7.x ([ADR-0021](docs/adr/0021-release-1-0-0-and-deprecation.md)). A 0.x suite is not read either; a migration helper is planned after the release. The frozen compatibility corpus of 0.x runs is removed with the engine that read it.

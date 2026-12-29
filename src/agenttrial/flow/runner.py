@@ -233,7 +233,12 @@ class FlowRunner(LoopWalker):
         """The mandatory last step: hide secrets in all that was recorded, best effort."""
         canaries, paths = self._scrub_inputs()
         full = Scrubber(
-            None, canaries, paths, shell_values=tuple(self.environ.values()), guess=True
+            None,
+            canaries,
+            paths,
+            shell_values=tuple(self.environ.values()),
+            guess=True,
+            shell_env=self.environ,
         )
         changed, found = redact_run(self.run_dir, self.workspace, self.flow.tracked_paths(), full)
         self.recorder.append_findings("run", "redaction", 0, found)

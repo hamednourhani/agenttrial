@@ -15,7 +15,7 @@ What 1.0 includes and what is open. Informative, not normative. The rule stays: 
 ## Open
 
 - **Line churn in the report** (computable from the git snapshots).
-- **`--mount` instead of `-v`** for paths that contain `:` or `,`; scrubbing of very short secrets and of Windows paths.
+- **Windows paths** in the scrubber (a known limit: it targets Unix paths).
 - **Other agents** (a command-line coding agent as a stage) and **other environments** (a remote runner), each a stage or an environment, never a core change.
 - **A comparison view** over several runs. Reports stay per run, unjudged.
 

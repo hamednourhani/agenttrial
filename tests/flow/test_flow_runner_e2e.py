@@ -344,6 +344,23 @@ def test_the_final_step_hides_secrets_it_was_never_told_about(
     assert any(f["kind"] == "not_scanned" for f in summary.findings)
 
 
+def test_a_short_value_is_hidden_when_its_variable_name_says_it_is_a_secret(
+    tmp_path: Path,
+) -> None:
+    short_secret, short_setting = "abc123", "abc456"  # both short: only the name tells them apart
+
+    def leaky(v: StubView) -> dict[str, Any]:
+        v.write("src/main.go", "// ok\n")
+        return {"status": "pass", "summary": f"saw {short_secret} and {short_setting}"}
+
+    env = {"SERVICE_API_KEY": short_secret, "SOME_SETTING": short_setting}
+    h = Harness(tmp_path, flow_for("plain"), {"agent": leaky}, environ=env)
+    h.run()
+    text = _all_run_text(h.run_dir)
+    assert short_secret not in text  # hidden: SERVICE_API_KEY names a secret
+    assert short_setting in text  # kept: too short and too common to guess at
+
+
 def test_the_final_step_leaves_the_runners_own_hashes_alone(tmp_path: Path) -> None:
     h = Harness(tmp_path, flow_for("plain"))
     h.run()
