@@ -66,7 +66,7 @@ def ensure_arm(exp: Experiment, arm: str, treatment: Path | None) -> str:
             same = not shipped.is_dir() or tree_hashes(shipped) == tree_hashes(exp.arm_dir(arm))
         if not same:
             why = (
-                f"arm '{arm}' is frozen with a different treatment folder; to build it again, "
+                f"arm '{arm}' is frozen with a different treatment folder; to run it again, "
                 "repeat the same --treatment or omit it; to test something else, use a new --arm"
             )
             raise ExperimentError(why, 5)
