@@ -37,9 +37,12 @@ src/agenttrial/flowio/        files and people: YAML loader, experiment layout, 
 blueprints/longitudinal-python/
   README.md                   what it is and how a suite uses it
   flows/ stages/ environments/   the files copied into a migrated suite
-  images/agent/Dockerfile        direct_api agent image
-  images/checks/Dockerfile       smoke, gate, metrics image
   programs/                      the code that runs inside the images (agent.py, smoke.py, gate.py, metrics.py)
+docker/                       every Dockerfile we need, one folder per image, plus build.sh
+  README.md                      what each image is for and how to build and check it
+  agent/Dockerfile               direct_api agent stage
+  checks/Dockerfile              smoke, gate and metrics stages
+  build.sh                       builds all images from the programs folder and prints their digests
 tests/flow/  tests/flowio/  tests/blueprints/
 docs/v1/                      ADRs, schemas, plan, decisions, guide
 ```
@@ -49,7 +52,7 @@ docs/v1/                      ADRs, schemas, plan, decisions, guide
 - **M0 Housekeeping**: PyYAML dependency (done), this plan, the decisions file.
 - **M1 Loader**: strict YAML loader (no duplicate keys, no 1.1 booleans, no tags), folder to bundle, `validate` and `inspect` on any v1 suite folder. Tests: bad YAML cases, example suite, schema parity.
 - **M2 Phase 2 in the core** (ADR-0022): deciding stage, loop group with `max_rounds`, feedback folder, task-token brake, stall versus pass per task, commit on pass, restore on resume. Tests for every row of the old turn-result table.
-- **M3 Container environment** (ADR-0017 made real): Docker run with only the listed folders mounted, network default none, `pass_env` by name, digest recorded in the frozen hash, preflight for the daemon and image. Tests run real containers.
+- **M3 Container environment** (ADR-0017 made real): Docker run with only the listed folders mounted, images built from `docker/`, network default none, `pass_env` by name, digest recorded in the frozen hash, preflight for the daemon and image. Tests run real containers.
 - **M4 Blueprint programs and images**: port agent, smoke, gate (with hooks), metrics. Parity tests against the suites' reference implementations and the old gate rules.
 - **M5 Experiment layer**: create from suite folder (snapshot, provenance, hash), arms and treatments, locks, resume, fork, code export, status, report.
 - **M6 CLI**: commands, exit codes, `--json`. New commands were approved in this plan: `migrate-suite` and the v1 set above.
