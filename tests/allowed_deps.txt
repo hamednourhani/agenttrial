@@ -1,3 +1,4 @@
 httpx
 jsonschema
 radon
+pyyaml
