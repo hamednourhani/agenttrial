@@ -88,6 +88,7 @@ def _add_stage(
         "write": list(a["write"]),
         "results": list(a.get("results", [])),
         "enabled": True,
+        "loop": None,
     }
     ref = a.get("before") or a.get("after")
     same = [i for i, e in enumerate(entries) if e["phase"] == a["phase"]]
@@ -98,4 +99,5 @@ def _add_stage(
     if at is None:
         p.add("ARM_INSERT_POINT", f"insert point '{ref}' is not in phase '{a['phase']}'")
     else:
+        new["loop"] = entries[at]["loop"]  # next to a loop stage means inside that loop
         entries.insert(at + (0 if "before" in a else 1), new)

@@ -1,7 +1,9 @@
-"""The blind flow runner (phase 1): run the stages in order, record what they return, verbatim.
+"""The flow runner: stages in order, results recorded verbatim, loops with a deciding stage.
 
-It never reads `pass` or `fail`. It enforces the four rules (access, scrubbing with findings,
-verbatim recording, freeze) and the blind brakes (retries for infrastructure errors, task time).
+Phase 1 is blind: it never reads `pass` or `fail`. Phase 2 reads one thing only, the status of
+the stage a loop names in `decides`, to end the loop. It enforces the four rules (access,
+scrubbing with findings, verbatim recording, freeze) and the blind brakes (retries for
+infrastructure errors, task time, task tokens, loop rounds).
 """
 
 from __future__ import annotations
@@ -16,27 +18,27 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from agenttrial.flow.attempt import RUNTIME_CHECKS, interpret, runner_result
-from agenttrial.flow.environment import Registry, StageCall
+from agenttrial.flow.attempt import RUNTIME_CHECKS, runner_result
+from agenttrial.flow.environment import Registry
 from agenttrial.flow.errors import FlowError, FrozenMismatch, NotConfirmed, PreflightError
-from agenttrial.flow.model import CompiledFlow, Entry
+from agenttrial.flow.model import CompiledFlow, Entry, LoopDef, Unit
 from agenttrial.flow.plan import render_plan
 from agenttrial.flow.preflight import preflight
 from agenttrial.flow.recording import Recorder
-from agenttrial.flow.scrub import Finding, Scrubber
+from agenttrial.flow.scrub import Scrubber
 from agenttrial.flow.snapshot import Snapshots
-from agenttrial.flow.state import FINAL, RUNNING, FlowState, StageProgress, StateStore
+from agenttrial.flow.stagerun import StageExecutor
+from agenttrial.flow.state import (
+    FINAL,
+    PASS,
+    RUNNING,
+    FlowState,
+    StageProgress,
+    StateStore,
+)
 
 __all__ = ["RUNTIME_CHECKS", "FlowRunner", "RunSummary"]
 logger = logging.getLogger(__name__)
-_MAX_SCAN_BYTES = 1_000_000
-
-
-@dataclass(frozen=True)
-class Unit:
-    name: str
-    kind: str  # setup | task | finish
-    entries: tuple[Entry, ...]
 
 
 @dataclass(frozen=True)
@@ -45,6 +47,7 @@ class RunSummary:
     tasks_done: list[str]
     records: list[dict[str, Any]]
     findings: list[dict[str, Any]]
+    stalled: dict[str, str] | None = None
 
     def stages(self, unit: str | None = None) -> list[dict[str, Any]]:
         return [
@@ -53,6 +56,10 @@ class RunSummary:
 
     def stops(self) -> dict[str, str]:
         return {r["unit"]: r["reason"] for r in self.records if r["event"] == "stop"}
+
+    def decisions(self) -> dict[str, int]:
+        """Unit -> the round in which its loop was decided (passed)."""
+        return {r["unit"]: r["round"] for r in self.records if r["event"] == "decided"}
 
 
 class FlowRunner:
@@ -73,7 +80,9 @@ class FlowRunner:
         self.recorder = Recorder(self.run_dir)
         self.snap = Snapshots(self.run_dir / "git", self.workspace, flow.tracked_paths())
         self.store = StateStore(self.run_dir / "state.yaml")
-        self._phase = {e.stage: e.phase for e in flow.entries}
+        self.exec = StageExecutor(
+            flow, self.recorder, registry, self.environ, self.workspace, clock
+        )
         self._last = 0.0
 
     # ---- public -----------------------------------------------------------------------
@@ -89,20 +98,28 @@ class FlowRunner:
         self._confirm_plan()
         if not resume:
             self.state = self._prepare()
-        self.scrubber = self._make_scrubber()
+        self.exec.scrubber = self._make_scrubber()
         for unit in self._units():
-            if unit.name not in self.state.tasks_done:
-                self._enter(unit)
-                self._run_unit(unit)
-                self._leave(unit)
+            if unit.name in self.state.tasks_done:
+                continue
+            self._enter(unit)
+            stall = self._run_unit(unit)
+            if stall:
+                self.state.stalled = True
+                self.store.save(self.state)
+                break
+            self._leave(unit)
         return self.summary()
 
     def summary(self) -> RunSummary:
+        st = self.state
+        stalled = {"unit": st.task, "reason": st.stop_reason or ""} if st.stalled else None
         return RunSummary(
             self.flow.hash,
-            list(self.state.tasks_done),
+            list(st.tasks_done),
             self.recorder.read("record.jsonl"),
             self.recorder.read("findings.jsonl"),
+            stalled,
         )
 
     # ---- start up ---------------------------------------------------------------------
@@ -172,13 +189,14 @@ class FlowRunner:
 
     def _enter(self, unit: Unit) -> None:
         st = self.state
-        if not (st.task == unit.name and st.stages):
-            st.task, st.position, st.task_elapsed_seconds, st.stop_reason = (
-                unit.name,
-                unit.entries[0].stage,
-                0.0,
-                None,
-            )
+        resuming = st.task == unit.name and bool(st.stages)
+        if resuming and st.stalled:  # a stalled task starts again from where it began
+            self.snap.restore(self.flow.tracked_paths(), st.base_commit or st.last_commit or "")
+            resuming = False
+        if not resuming:
+            st.task, st.position, st.task_elapsed_seconds = unit.name, unit.entries[0].stage, 0.0
+            st.stop_reason, st.stalled, st.round, st.task_tokens = None, False, 0, 0
+            st.base_commit = st.last_commit
             st.stages = {e.stage: StageProgress() for e in unit.entries}
         if unit.kind == "task":
             self._put(
@@ -199,48 +217,127 @@ class FlowRunner:
         self.state.task_elapsed_seconds += max(0.0, now - self._last)
         self._last = now
 
-    def _run_unit(self, unit: Unit) -> None:
+    def _segments(self, unit: Unit) -> list[tuple[str | None, list[Entry]]]:
+        out: list[tuple[str | None, list[Entry]]] = []
+        for entry in unit.entries:
+            if out and out[-1][0] == entry.loop and entry.loop is not None:
+                out[-1][1].append(entry)
+            else:
+                out.append((entry.loop, [entry]))
+        return out
+
+    def _run_unit(self, unit: Unit) -> str | None:
+        """Run the unit. Returns why it stalled (a loop gave up), else None."""
+        for loop_id, entries in self._segments(unit):
+            if loop_id is None:
+                if self._run_entries(unit, entries):
+                    return None  # a blind brake ended the task; the run goes on
+                continue
+            reason = self._run_loop(unit, self.flow.loops[loop_id], entries)
+            if reason:
+                return reason
+        return None
+
+    def _brake_reason(self, unit: Unit) -> str | None:
+        st = self.state
         limit = self.flow.task_timeout_seconds if unit.kind == "task" else None
-        for i, entry in enumerate(unit.entries):
+        if limit is not None and st.task_elapsed_seconds >= limit:
+            return "task_timeout"
+        cap = self.flow.task_token_limit
+        if cap is not None and unit.kind == "task" and st.task_tokens >= cap:
+            return "token_cap"
+        return None
+
+    def _stop(self, unit: Unit, reason: str, check: str) -> None:
+        self.state.stop_reason = reason
+        self.recorder.append_record(
+            {"event": "stop", "unit": unit.name, "reason": reason, "check": check}
+        )
+
+    def _brake(self, unit: Unit, reason: str) -> None:
+        check = "RT_BRAKE_TASK_TIMEOUT" if reason == "task_timeout" else "RT_BRAKE_TOKEN_CAP"
+        self._stop(unit, reason, check)
+        for entry in unit.entries:
+            if self.state.stages[entry.stage].status not in FINAL:
+                self._skip(unit, entry, f"the task stopped: {reason}", check)
+
+    def _run_entries(self, unit: Unit, entries: list[Entry]) -> str | None:
+        """Run entries in order. Returns the brake reason if one ended the task."""
+        for entry in entries:
             if self.state.stages[entry.stage].status in FINAL:
                 continue
             self._advance()
-            if limit is not None and self.state.task_elapsed_seconds >= limit:
-                self._brake(unit, unit.entries[i:])
-                return
+            reason = self._brake_reason(unit)
+            if reason:
+                self._brake(unit, reason)
+                return reason
             self.state.position = entry.stage
             if entry.enabled:
                 self._run_stage(unit, entry)
             else:
                 self._skip(unit, entry, "turned off by the arm", "RT_SKIPPED")
+        return None
 
-    def _brake(self, unit: Unit, rest: tuple[Entry, ...]) -> None:
-        self.state.stop_reason = "task_timeout"
-        self.recorder.append_record(
-            {
-                "event": "stop",
-                "unit": unit.name,
-                "reason": "task_timeout",
-                "check": "RT_BRAKE_TASK_TIMEOUT",
-            }
-        )
-        for entry in rest:
-            if self.state.stages[entry.stage].status not in FINAL:
-                self._skip(unit, entry, "the task stopped: task_timeout", "RT_BRAKE_TASK_TIMEOUT")
+    def _status(self, stage: str) -> str:
+        return self.state.stages[stage].status
+
+    def _run_loop(self, unit: Unit, loop: LoopDef, entries: list[Entry]) -> str | None:
+        """Rounds of the loop's stages until the deciding stage passes. Returns the stall reason."""
+        st = self.state
+        while True:
+            done = all(self._status(e.stage) in FINAL for e in entries)
+            if st.round == 0 or done:
+                if st.round and self._status(loop.decides) == PASS:
+                    return None
+                if st.round >= loop.max_rounds:
+                    return self._stall(unit, "max_rounds", "RT_LOOP_STALLED")
+                st.round += 1
+                for e in entries:
+                    st.stages[e.stage] = StageProgress()
+                self.store.save(st)
+            reason = self._run_entries(unit, entries)
+            if reason:
+                return reason
+            if any(self._status(e.stage) == "error" for e in entries):
+                return self._stall(unit, "stage_error", "RT_LOOP_STAGE_ERROR")
+            if self._status(loop.decides) == PASS:
+                self.recorder.append_record(
+                    {"event": "decided", "unit": unit.name, "round": st.round, "by": loop.decides}
+                )
+                return None
+
+    def _stall(self, unit: Unit, reason: str, check: str) -> str:
+        self._stop(unit, reason, check)
+        self.store.save(self.state)
+        return reason
 
     # ---- stages -----------------------------------------------------------------------
+    def _loop_round(self, entry: Entry) -> int:
+        return self.state.round if entry.loop else 0
+
     def _skip(self, unit: Unit, entry: Entry, reason: str, check: str) -> None:
         prog = self.state.stages[entry.stage]
-        attempt = max(prog.attempts, 1)
         result = runner_result("skipped", check, reason)
-        folder = self.recorder.fresh_result_dir(unit.name, unit.kind, entry.stage, attempt)
-        self.recorder.write_attempt(folder, result, {"kind": "not_run"}, "")
-        self._record(unit, entry, attempt, result, None, None, 0, 0.0)
+        self.exec.record_not_run(
+            unit, entry, max(prog.attempts, 1), self._loop_round(entry), result
+        )
         prog.status = "skipped"
         self.store.save(self.state)
 
+    def _extra_env(self, unit: Unit, n: int, rnd: int) -> dict[str, str]:
+        env = {
+            "AGENTTRIAL_UNIT": unit.name,
+            "AGENTTRIAL_ROUND": str(rnd),
+            "AGENTTRIAL_ATTEMPT": str(n),
+        }
+        cap = self.flow.task_token_limit
+        if cap is not None and unit.kind == "task":
+            env["AGENTTRIAL_TOKENS_LEFT"] = str(max(0, cap - self.state.task_tokens))
+        return env
+
     def _run_stage(self, unit: Unit, entry: Entry) -> None:
         stage, prog = self.flow.stages[entry.stage], self.state.stages[entry.stage]
+        rnd = self._loop_round(entry)
         if prog.attempts == 0:
             self.state.last_commit = self.snap.commit(f"before {unit.name}/{entry.stage}")
         while True:
@@ -249,177 +346,30 @@ class FlowRunner:
                     f"the stage used its {stage.retry_max} attempt(s); "
                     "an interrupted attempt still counts"
                 )
-                self._finish_unrun(
-                    unit, entry, prog, runner_result("error", "RT_ATTEMPTS_EXHAUSTED", msg)
-                )
+                result = runner_result("error", "RT_ATTEMPTS_EXHAUSTED", msg)
+                self.exec.record_not_run(unit, entry, prog.attempts + 1, rnd, result)
+                prog.status = "error"
+                self.store.save(self.state)
                 return
             if prog.attempts > 0 and self.state.last_commit:
                 self.snap.restore(entry.write, self.state.last_commit)
             prog.attempts += 1
             prog.status = RUNNING
             self.store.save(self.state)
-            result, cause = self._attempt(unit, entry, prog.attempts)
+            extra = self._extra_env(unit, prog.attempts, rnd)
+            result, cause = self.exec.run_attempt(unit, entry, prog.attempts, rnd, extra)
             prog.status = result["status"]
+            self._count_tokens(result)
             self._advance()
             self.store.save(self.state)
-            if (
-                cause in stage.retry_when
-                and result["status"] == "error"
-                and prog.attempts < stage.retry_max
-            ):
+            retry = cause in stage.retry_when and prog.attempts < stage.retry_max
+            if result["status"] == "error" and retry:
                 continue
             return
 
-    def _finish_unrun(
-        self, unit: Unit, entry: Entry, prog: StageProgress, result: dict[str, Any]
-    ) -> None:
-        attempt = max(prog.attempts, 1)
-        folder = self.recorder.fresh_result_dir(unit.name, unit.kind, entry.stage, attempt + 1)
-        self.recorder.write_attempt(folder, result, {"kind": "not_run"}, "")
-        self._record(unit, entry, attempt + 1, result, None, None, 0, 0.0)
-        prog.status = result["status"]
-        self.store.save(self.state)
-
-    def _inputs(self, unit: Unit, entry: Entry) -> tuple[dict[str, Path], str | None]:
-        for rel in (*entry.read, *entry.write):
-            if not (self.workspace / rel).exists():
-                return {}, f"declared input '{rel}' does not exist"
-        found: dict[str, Path] = {}
-        for producer in entry.results:
-            phase = self._phase[producer]
-            where, kind = (
-                (unit.name, unit.kind)
-                if phase == unit.kind
-                else ((self.flow.tasks[-1].id, "task") if phase == "task" else (phase, phase))
+    def _count_tokens(self, result: Mapping[str, Any]) -> None:
+        usage = result.get("usage")
+        if isinstance(usage, dict):
+            self.state.task_tokens += int(usage.get("tokens_in", 0)) + int(
+                usage.get("tokens_out", 0)
             )
-            folder = self.recorder.latest_result_dir(where, kind, producer)
-            if folder is None:
-                return {}, f"declared input: the result of '{producer}' does not exist"
-            found[producer] = folder
-        return found, None
-
-    def _attempt(self, unit: Unit, entry: Entry, n: int) -> tuple[dict[str, Any], str | None]:
-        stage = self.flow.stages[entry.stage]
-        folder = self.recorder.fresh_result_dir(unit.name, unit.kind, entry.stage, n)
-        results, missing = self._inputs(unit, entry)
-        started = self.clock()
-        if missing:
-            exit_code = None
-            result, cause, info, log = (
-                runner_result("error", "RT_INPUT_MISSING", missing),
-                None,
-                {"kind": "not_run"},
-                "",
-            )
-        else:
-            env = {**stage.env, **{k: self.environ[k] for k in stage.pass_env}}
-            call = StageCall(
-                entry.stage,
-                unit.name,
-                n,
-                stage.command,
-                env,
-                self.workspace,
-                entry.read,
-                entry.write,
-                folder,
-                results,
-                stage.timeout_seconds,
-                stage.network,
-                self.flow.environments[stage.environment].spec,
-            )
-            outcome = self.registry[self.flow.environments[stage.environment].type].run(call)
-            result, cause = interpret(outcome, folder, stage.timeout_seconds)
-            info, log = {"kind": outcome.kind, "exit_code": outcome.exit_code}, outcome.log
-            exit_code = outcome.exit_code
-        findings = self._scrub_and_store(unit, entry, n, folder, result, info, log)
-        self._record(
-            unit,
-            entry,
-            n,
-            result,
-            cause,
-            exit_code,
-            len(findings),
-            self.clock() - started,
-        )
-        return result, cause
-
-    def _scrub_and_store(
-        self,
-        unit: Unit,
-        entry: Entry,
-        n: int,
-        folder: Path,
-        result: dict[str, Any],
-        info: dict[str, Any],
-        log: str,
-    ) -> list[Finding]:
-        where = f"{unit.name}/{entry.stage}/attempt-{n}"
-        clean, found = self.scrubber.data(result, f"{where}/result")
-        clean_log, more = self.scrubber.text(log, f"{where}/log")
-        found += more
-        for extra in sorted(
-            p for p in folder.rglob("*") if p.is_file() and p.name != "result.json"
-        ):
-            text = _read_text(extra)
-            if text is not None:
-                cleaned, f = self.scrubber.text(text, f"{where}/result/{extra.name}")
-                extra.write_text(cleaned, encoding="utf-8")
-                found += f
-        for rel in entry.write:
-            found += self._scan_folder(rel)
-        result.clear()
-        result.update(clean)
-        self.recorder.write_attempt(folder, result, info, clean_log)
-        self.recorder.append_findings(unit.name, entry.stage, n, found)
-        return found
-
-    def _scan_folder(self, rel: str) -> list[Finding]:
-        out: list[Finding] = []
-        root = self.workspace / rel
-        for f in sorted(p for p in ([root] if root.is_file() else root.rglob("*")) if p.is_file()):
-            text = _read_text(f)
-            if text is not None:
-                out += self.scrubber.scan(text, str(f.relative_to(self.workspace)))
-        return out
-
-    def _record(
-        self,
-        unit: Unit,
-        entry: Entry,
-        n: int,
-        result: dict[str, Any],
-        cause: str | None,
-        exit_code: int | None,
-        findings: int,
-        seconds: float,
-    ) -> None:
-        self.recorder.append_record(
-            {
-                "event": "stage",
-                "unit": unit.name,
-                "stage": entry.stage,
-                "attempt": n,
-                "status": result["status"],
-                "summary": result["summary"],
-                "check": result.get("details", {}).get("check")
-                if isinstance(result.get("details"), dict)
-                else None,
-                "cause": cause,
-                "exit_code": exit_code,
-                "usage": result.get("usage", "not reported"),
-                "findings": findings,
-                "unenforced": list(self.flow.stages[entry.stage].unenforced),
-                "seconds": round(seconds, 3),
-            }
-        )
-
-
-def _read_text(path: Path) -> str | None:
-    try:
-        if path.stat().st_size > _MAX_SCAN_BYTES:
-            return None
-        return path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return None

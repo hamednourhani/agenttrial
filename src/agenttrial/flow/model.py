@@ -18,6 +18,25 @@ class Entry:
     write: tuple[str, ...]
     results: tuple[str, ...] = ()
     enabled: bool = True
+    loop: str | None = None
+
+
+@dataclass(frozen=True)
+class Unit:
+    """A stretch of the run: the setup phase, one task, or the finish phase."""
+
+    name: str
+    kind: str  # setup | task | finish
+    entries: tuple[Entry, ...]
+
+
+@dataclass(frozen=True)
+class LoopDef:
+    """A group of stages that repeats until its deciding stage passes or a limit is reached."""
+
+    id: str
+    max_rounds: int
+    decides: str
 
 
 @dataclass(frozen=True)
@@ -61,9 +80,14 @@ class CompiledFlow:
     tasks: tuple[Task, ...]
     task_file: str
     task_timeout_seconds: int | None
+    task_token_limit: int | None
+    loops: dict[str, LoopDef]
     canaries: tuple[tuple[str, str], ...]
     frozen: dict[str, Any]
     hash: str
+
+    def loop_entries(self, loop_id: str) -> list[Entry]:
+        return [e for e in self.entries if e.loop == loop_id]
 
     def phase(self, name: str) -> list[Entry]:
         return [e for e in self.entries if e.phase == name]

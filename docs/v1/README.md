@@ -31,6 +31,7 @@ Read them in order. Each says what is decided, what it costs, and which invarian
 | [0019](adr/0019-runner-state-retries-and-brakes.md) | State lives in its own file, not the logs; retry attribute; blind brakes | |
 | [0020](adr/0020-yaml-schemas-and-multi-file-suites.md) | YAML multi-file suites compiled into one frozen form; YAML schemas; a new parser dependency | INV-12 changed, INV-05 touched |
 | [0021](adr/0021-release-1-0-0-and-deprecation.md) | 1.0.0, old runs recognized and refused, suite upgrade path, deprecation | INV-05 restated |
+| [0022](adr/0022-loops-deciding-stage-and-stalls.md) | loops, deciding stage, rounds, stalls, token brake (phase 2) | none |
 
 ## Things I need you to look at
 

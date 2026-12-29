@@ -18,7 +18,7 @@ from typing import Any
 import agenttrial.flow.kinds as kinds
 from agenttrial.flow.arm import apply_arm, place
 from agenttrial.flow.errors import CompileError, Problems
-from agenttrial.flow.model import PHASES, CompiledFlow, Entry, EnvDef, StageDef, Task
+from agenttrial.flow.model import PHASES, CompiledFlow, Entry, EnvDef, LoopDef, StageDef, Task
 from agenttrial.flow.paths import overlaps
 
 CHECKS: dict[str, str] = {
@@ -38,6 +38,7 @@ CHECKS: dict[str, str] = {
     "ARM_INSERT_POINT": "an added stage's insert point is in the same phase",
     "ARM_STAGE_EXISTS": "an arm does not add a stage the suite already has",
     "ARM_STAGE_MISSING": "an arm's added stage has its own stage file",
+    "LOOP_DECIDER": "a loop's deciding stage is one of its stages and is turned on",
 }
 
 
@@ -56,13 +57,14 @@ def compile_flow(bundle: Mapping[str, Any], arm: str | None = None) -> CompiledF
     if flow is None:
         p.add("FLOW_UNKNOWN", f"the default flow '{spec['flow']}' does not exist")
         raise CompileError(p.items)
-    entries = _entries(flow["spec"])
+    entries, loops = _entries(flow["spec"])
     stage_docs = dict(stage_docs)
     canaries: list[tuple[str, str]] = []
     if treatment is not None:
         canaries = apply_arm(treatment, entries, stage_docs, files, bundle, p)
     _overlaps(files, spec["task_file"], canaries, p)
     _check_names(entries, stage_docs, p)
+    _check_loops(entries, loops, p)
     if p:
         raise CompileError(p.items)
     stages, envs = _stage_defs(entries, stage_docs, env_docs, p)
@@ -70,10 +72,22 @@ def compile_flow(bundle: Mapping[str, Any], arm: str | None = None) -> CompiledF
     _wire(entries, provided, p)
     if p:
         raise CompileError(p.items)
-    limit = flow["spec"].get("limits", {}).get("task_timeout_seconds")
-    return _freeze(
-        suite["name"], arm, entries, stages, envs, files, tasks, spec["task_file"], limit, canaries
-    )
+    limits = flow["spec"].get("limits", {})
+    parts = {
+        "suite": suite["name"],
+        "arm": arm,
+        "entries": entries,
+        "stages": stages,
+        "envs": envs,
+        "files": files,
+        "tasks": tasks,
+        "task_file": spec["task_file"],
+        "canaries": canaries,
+        "limit": limits.get("task_timeout_seconds"),
+        "token_limit": limits.get("task_tokens"),
+        "loops": loops,
+    }
+    return _freeze(parts)
 
 
 def _check_docs(bundle: Mapping[str, Any], p: Problems) -> tuple[Any, ...] | None:
@@ -133,21 +147,43 @@ def _tasks(specs: list[dict[str, str]], files: Mapping[str, str], p: Problems) -
     return out
 
 
-def _entries(flow_spec: Mapping[str, Any]) -> list[dict[str, Any]]:
-    out = []
+def _entry_dict(phase: str, e: Mapping[str, Any], loop: str | None) -> dict[str, Any]:
+    return {
+        "phase": phase,
+        "stage": e["stage"],
+        "read": list(e["read"]),
+        "write": list(e["write"]),
+        "results": list(e.get("results", [])),
+        "enabled": True,
+        "loop": loop,
+    }
+
+
+def _entries(flow_spec: Mapping[str, Any]) -> tuple[list[dict[str, Any]], dict[str, LoopDef]]:
+    out: list[dict[str, Any]] = []
+    loops: dict[str, LoopDef] = {}
     for phase in PHASES:
         for e in flow_spec.get(phase, []):
-            out.append(
-                {
-                    "phase": phase,
-                    "stage": e["stage"],
-                    "read": list(e["read"]),
-                    "write": list(e["write"]),
-                    "results": list(e.get("results", [])),
-                    "enabled": True,
-                }
+            if "loop" not in e:
+                out.append(_entry_dict(phase, e, None))
+                continue
+            group = e["loop"]
+            loop_id = f"loop-{len(loops) + 1}"
+            loops[loop_id] = LoopDef(loop_id, group["max_rounds"], group["decides"])
+            out += [_entry_dict(phase, inner, loop_id) for inner in group["stages"]]
+    return out, loops
+
+
+def _check_loops(entries: list[dict[str, Any]], loops: Mapping[str, LoopDef], p: Problems) -> None:
+    for loop in loops.values():
+        members = [e for e in entries if e["loop"] == loop.id]
+        decider = next((e for e in members if e["stage"] == loop.decides), None)
+        if decider is None:
+            p.add(
+                "LOOP_DECIDER", f"{loop.id}: the deciding stage '{loop.decides}' is not in the loop"
             )
-    return out
+        elif not decider["enabled"]:
+            p.add("LOOP_DECIDER", f"{loop.id}: the deciding stage '{loop.decides}' is turned off")
 
 
 def _overlaps(
@@ -230,8 +266,10 @@ def _wire(entries: list[dict[str, Any]], provided: list[str], p: Problems) -> No
                     "RESULTS_NOT_EARLIER",
                     f"stage '{e['stage']}' receives the result of '{r}', not an earlier stage",
                 )
+        # inside a loop a stage may read what a later stage of the same loop wrote last round
+        same_loop = [w for x in entries if e["loop"] and x["loop"] == e["loop"] for w in x["write"]]
         for path in e["read"]:
-            if not any(overlaps(path, q) for q in [*provided, *written, *e["write"]]):
+            if not any(overlaps(path, q) for q in [*provided, *written, *e["write"], *same_loop]):
                 p.add(
                     "READ_UNPROVIDED",
                     f"stage '{e['stage']}' reads '{path}' but nothing provides it",
@@ -249,26 +287,18 @@ def _sha(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def _frozen_dict(
-    suite: str,
-    arm: str | None,
-    compiled_entries: tuple[Entry, ...],
-    stages: dict[str, StageDef],
-    envs: dict[str, EnvDef],
-    files: dict[str, str],
-    tasks: list[Task],
-    task_file: str,
-    limit: int | None,
-    canaries: list[tuple[str, str]],
-) -> dict[str, Any]:
+def _frozen_dict(parts: Mapping[str, Any], entries: tuple[Entry, ...]) -> dict[str, Any]:
+    stages: dict[str, StageDef] = parts["stages"]
     return {
-        "suite": suite,
-        "arm": arm,
-        "task_file": task_file,
-        "task_timeout_seconds": limit,
+        "suite": parts["suite"],
+        "arm": parts["arm"],
+        "task_file": parts["task_file"],
+        "task_timeout_seconds": parts["limit"],
+        "task_tokens": parts["token_limit"],
+        "loops": {k: [v.max_rounds, v.decides] for k, v in sorted(parts["loops"].items())},
         "entries": [
-            [e.phase, e.stage, list(e.read), list(e.write), list(e.results), e.enabled]
-            for e in compiled_entries
+            [e.phase, e.stage, list(e.read), list(e.write), list(e.results), e.enabled, e.loop]
+            for e in entries
         ],
         "stages": {
             n: {
@@ -283,26 +313,17 @@ def _frozen_dict(
             }
             for n, s in sorted(stages.items())
         },
-        "environments": {n: {"type": v.type, "spec": v.spec} for n, v in sorted(envs.items())},
-        "files": {k: _sha(v) for k, v in sorted(files.items())},
-        "tasks": [[t.id, _sha(t.text)] for t in tasks],
-        "canaries": [list(c) for c in canaries],
+        "environments": {
+            n: {"type": v.type, "spec": v.spec} for n, v in sorted(parts["envs"].items())
+        },
+        "files": {k: _sha(v) for k, v in sorted(parts["files"].items())},
+        "tasks": [[t.id, _sha(t.text)] for t in parts["tasks"]],
+        "canaries": [list(c) for c in parts["canaries"]],
     }
 
 
-def _freeze(
-    suite: str,
-    arm: str | None,
-    entries: list[dict[str, Any]],
-    stages: dict[str, StageDef],
-    envs: dict[str, EnvDef],
-    files: dict[str, str],
-    tasks: list[Task],
-    task_file: str,
-    limit: int | None,
-    canaries: list[tuple[str, str]],
-) -> CompiledFlow:
-    compiled_entries = tuple(
+def _freeze(parts: dict[str, Any]) -> CompiledFlow:
+    entries = tuple(
         Entry(
             e["phase"],
             e["stage"],
@@ -310,24 +331,25 @@ def _freeze(
             tuple(e["write"]),
             tuple(e["results"]),
             e["enabled"],
+            e["loop"],
         )
-        for e in entries
+        for e in parts["entries"]
     )
-    frozen = _frozen_dict(
-        suite, arm, compiled_entries, stages, envs, files, tasks, task_file, limit, canaries
-    )
+    frozen = _frozen_dict(parts, entries)
     digest = _sha(json.dumps(frozen, sort_keys=True, separators=(",", ":")))
     return CompiledFlow(
-        suite,
-        arm,
-        compiled_entries,
-        stages,
-        envs,
-        files,
-        tuple(tasks),
-        task_file,
-        limit,
-        tuple(canaries),
+        parts["suite"],
+        parts["arm"],
+        entries,
+        parts["stages"],
+        parts["envs"],
+        parts["files"],
+        tuple(parts["tasks"]),
+        parts["task_file"],
+        parts["limit"],
+        parts["token_limit"],
+        parts["loops"],
+        tuple(parts["canaries"]),
         frozen,
         digest,
     )

@@ -114,27 +114,50 @@ def check_suite(doc: Any, where: str, p: Problems) -> bool:
     return len(p.items) == start
 
 
+def _loop(group: Any, where: str, p: Problems) -> None:
+    if not _keys(group, where, ("max_rounds", "decides", "stages"), (), p):
+        return
+    rounds = group["max_rounds"]
+    if not isinstance(rounds, int) or isinstance(rounds, bool) or rounds < 1:
+        p.add(SHAPE, f"{where}.max_rounds: must be an integer >= 1")
+    if not is_slug(group["decides"]):
+        p.add(SHAPE, f"{where}.decides: not a valid name")
+    stages = group["stages"]
+    if not isinstance(stages, list) or not stages:
+        p.add(SHAPE, f"{where}.stages: must be a non-empty list")
+        return
+    for i, e in enumerate(stages):
+        _entry(e, f"{where}.stages[{i}]", p)
+
+
+def _phase_entries(entries: Any, phase: str, where: str, p: Problems) -> None:
+    if not isinstance(entries, list) or (phase == "task" and not entries):
+        extra = " with entries" if phase == "task" else ""
+        p.add(SHAPE, f"{where}: must be a list{extra}")
+        return
+    for i, e in enumerate(entries):
+        if isinstance(e, dict) and "loop" in e:
+            if phase != "task" or set(e) != {"loop"}:
+                p.add(SHAPE, f"{where}[{i}]: a loop is allowed only in the task phase, alone")
+            else:
+                _loop(e["loop"], f"{where}[{i}].loop", p)
+        else:
+            _entry(e, f"{where}[{i}]", p)
+
+
 def check_flow(doc: Any, where: str, p: Problems) -> bool:
     if not envelope(doc, "Flow", ("v1",), where, p):
         return False
     spec, start = doc["spec"], len(p.items)
     if _keys(spec, f"{where}.spec", ("task",), ("setup", "finish", "limits"), p):
         for phase in ("setup", "task", "finish"):
-            entries = spec.get(phase, [])
-            if not isinstance(entries, list) or (phase == "task" and not entries):
-                p.add(
-                    SHAPE,
-                    f"{where}.spec.{phase}: must be a list"
-                    + (" with entries" if phase == "task" else ""),
-                )
-                continue
-            for i, e in enumerate(entries):
-                _entry(e, f"{where}.spec.{phase}[{i}]", p)
+            _phase_entries(spec.get(phase, []), phase, f"{where}.spec.{phase}", p)
         limits = spec.get("limits", {})
-        if _keys(limits, f"{where}.spec.limits", (), ("task_timeout_seconds",), p):
-            t = limits.get("task_timeout_seconds", 1)
-            if not isinstance(t, int) or isinstance(t, bool) or t < 1:
-                p.add(SHAPE, f"{where}.spec.limits.task_timeout_seconds: must be an integer >= 1")
+        if _keys(limits, f"{where}.spec.limits", (), ("task_timeout_seconds", "task_tokens"), p):
+            for key in ("task_timeout_seconds", "task_tokens"):
+                t = limits.get(key, 1)
+                if not isinstance(t, int) or isinstance(t, bool) or t < 1:
+                    p.add(SHAPE, f"{where}.spec.limits.{key}: must be an integer >= 1")
     return len(p.items) == start
 
 

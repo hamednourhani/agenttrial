@@ -221,3 +221,51 @@ def statuses(summary: RunSummary, unit: str) -> dict[str, str]:
 
 def read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def loop_bundle(max_rounds: int = 3, tokens: int | None = None) -> dict[str, Any]:
+    """The suite with the task phase as a loop: agent and gate, then a metrics stage."""
+    b = bundle()
+    names = ("agent", "gate", "metrics")
+    b["stages"] = {n: stage(n) for n in names}
+    task = [
+        {
+            "loop": {
+                "max_rounds": max_rounds,
+                "decides": "gate",
+                "stages": [
+                    entry("agent", ["task.md", "prompts", "feedback"], ["src"]),
+                    entry("gate", ["src", "scenarios"], ["feedback"]),
+                ],
+            }
+        },
+        entry("metrics", ["src"], ["metrics"]),
+    ]
+    spec = b["flows"]["default"]["spec"]
+    spec["task"] = task
+    if tokens:
+        spec["limits"]["task_tokens"] = tokens
+    return b
+
+
+def loop_behaviors(pass_on_round: int | dict[str, int]) -> dict[str, Any]:
+    """Agent writes code and reads the feedback; the gate passes from the given round on."""
+
+    def agent(v: StubView) -> dict[str, Any]:
+        seen = v.read("feedback/feedback.md") if v.exists("feedback/feedback.md") else ""
+        rnd = int(v.env["AGENTTRIAL_ROUND"])
+        v.write("src/main.go", f"round {rnd} saw: {seen}\n")
+        return {"status": "pass", "summary": f"round {rnd}"}
+
+    def gate(v: StubView) -> dict[str, Any]:
+        rnd = int(v.env["AGENTTRIAL_ROUND"])
+        limit = pass_on_round if isinstance(pass_on_round, int) else pass_on_round[v.unit]
+        ok = rnd >= limit
+        v.write("feedback/feedback.md", "" if ok else f"failed in round {rnd}")
+        return {"status": "pass" if ok else "fail", "summary": f"gate round {rnd}"}
+
+    def metrics(v: StubView) -> dict[str, Any]:
+        v.write("metrics/m.json", "{}")
+        return {"status": "pass", "summary": "measured"}
+
+    return {"agent": agent, "gate": gate, "metrics": metrics}

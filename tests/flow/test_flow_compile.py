@@ -77,6 +77,13 @@ def _arm_exists(b: dict[str, Any]) -> None:
     _treat(b, "with-judge")["add_stages"][0]["stage"] = "agent"
 
 
+def _loop_decider(b: dict[str, Any]) -> None:
+    _task(b)[:] = [
+        {"loop": {"max_rounds": 2, "decides": "ghost", "stages": [_task(b)[0], _task(b)[1]]}},
+        *_task(b)[2:],
+    ]
+
+
 def _arm_stage_missing(b: dict[str, Any]) -> None:
     b["arms"]["with-judge"]["stages"].clear()
 
@@ -98,6 +105,7 @@ CASES: dict[str, tuple[Mutate, str | None]] = {
     "ARM_INSERT_POINT": (_arm_insert, "with-judge"),
     "ARM_STAGE_EXISTS": (_arm_exists, "with-judge"),
     "ARM_STAGE_MISSING": (_arm_stage_missing, "with-judge"),
+    "LOOP_DECIDER": (_loop_decider, None),
 }
 
 

@@ -18,24 +18,30 @@ class Recorder:
     def unit_dir(unit: str, kind: str) -> str:
         return f"tasks/{unit}" if kind == "task" else unit
 
-    def attempt_dir(self, unit: str, kind: str, stage: str, attempt: int) -> Path:
-        return self.root / self.unit_dir(unit, kind) / stage / f"attempt-{attempt}"
+    def attempt_dir(self, unit: str, kind: str, stage: str, attempt: int, rnd: int = 0) -> Path:
+        base = self.root / self.unit_dir(unit, kind) / stage
+        return (base / f"round-{rnd}" if rnd else base) / f"attempt-{attempt}"
 
-    def fresh_result_dir(self, unit: str, kind: str, stage: str, attempt: int) -> Path:
-        out = self.attempt_dir(unit, kind, stage, attempt) / "result"
+    def fresh_result_dir(
+        self, unit: str, kind: str, stage: str, attempt: int, rnd: int = 0
+    ) -> Path:
+        out = self.attempt_dir(unit, kind, stage, attempt, rnd) / "result"
         if out.exists():
             shutil.rmtree(out)
         out.mkdir(parents=True)
         return out
 
     def latest_result_dir(self, unit: str, kind: str, stage: str) -> Path | None:
+        """The newest attempt of the newest round, or None when the stage has not run."""
         base = self.root / self.unit_dir(unit, kind) / stage
-        found = (
-            sorted(base.glob("attempt-*"), key=lambda p: int(p.name.split("-")[1]))
-            if base.is_dir()
-            else []
-        )
-        return found[-1] / "result" if found else None
+        if not base.is_dir():
+            return None
+        found: list[tuple[int, int, Path]] = []
+        for path in base.glob("attempt-*"):
+            found.append((0, int(path.name.split("-")[1]), path))
+        for path in base.glob("round-*/attempt-*"):
+            found.append((int(path.parent.name.split("-")[1]), int(path.name.split("-")[1]), path))
+        return max(found)[2] / "result" if found else None
 
     def write_attempt(
         self, folder: Path, result: dict[str, Any], outcome: dict[str, Any], log: str

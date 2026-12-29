@@ -25,10 +25,15 @@ properties:
         type: array
         items: {$ref: "#/$defs/entry"}
       task:
-        description: Run for every task, in order.
+        description: >-
+          Run for every task, in order. An item is a stage entry or a `loop` group
+          (phase 2, ADR-0022). Loops are allowed only here.
         type: array
         minItems: 1
-        items: {$ref: "#/$defs/entry"}
+        items:
+          oneOf:
+            - {$ref: "#/$defs/entry"}
+            - {$ref: "#/$defs/loop"}
       finish:
         description: Run once, after the last task.
         type: array
@@ -44,7 +49,31 @@ properties:
             description: Active time per task. Time while a run was stopped does not count.
             type: integer
             minimum: 1
+          task_tokens:
+            description: >-
+              Tokens (in plus out, as the stages report them) one task may use. The runner
+              only counts; it tells stages how many are left in AGENTTRIAL_TOKENS_LEFT.
+            type: integer
+            minimum: 1
 $defs:
+  loop:
+    type: object
+    additionalProperties: false
+    required: [loop]
+    properties:
+      loop:
+        type: object
+        additionalProperties: false
+        required: [max_rounds, decides, stages]
+        properties:
+          max_rounds: {type: integer, minimum: 1}
+          decides:
+            description: The stage of this loop whose pass ends the loop and passes the task.
+            $ref: "#/$defs/slug"
+          stages:
+            type: array
+            minItems: 1
+            items: {$ref: "#/$defs/entry"}
   slug: {type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,62}$"}
   path: {type: string, pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)*/?$"}
   entry:
