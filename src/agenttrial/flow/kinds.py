@@ -1,4 +1,4 @@
-"""Shape checks for the generic kinds (docs/v1/schemas). One envelope, one owner per spec."""
+"""Shape checks for the generic kinds (schemas). One envelope, one owner per spec."""
 
 from __future__ import annotations
 

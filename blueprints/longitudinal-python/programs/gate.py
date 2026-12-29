@@ -6,7 +6,6 @@ import os
 import sys
 
 from common import env_int, jsonable, workspace, write_feedback, write_result
-
 from lpy.feedback import FeedbackFormatter
 from lpy.python_subprocess import PythonSubprocessGate
 from lpy.scrubber import PathScrubber

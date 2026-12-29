@@ -6,9 +6,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from flow_support import Harness, bundle, doc, entry, flow_for, read_json, stage, statuses
-
 from agenttrial.flow import StubView
+from flow_support import Harness, bundle, doc, entry, flow_for, read_json, stage, statuses
 
 
 def _all_run_text(root: Path) -> str:

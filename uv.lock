@@ -11,33 +11,31 @@ name = "agenttrial"
 version = "0.7.0"
 source = { editable = "." }
 dependencies = [
-    { name = "httpx" },
-    { name = "jsonschema" },
     { name = "pyyaml" },
-    { name = "radon" },
 ]
 
 [package.dev-dependencies]
 dev = [
+    { name = "httpx" },
     { name = "import-linter" },
+    { name = "jsonschema" },
     { name = "pyright" },
     { name = "pytest" },
+    { name = "radon" },
     { name = "ruff" },
 ]
 
 [package.metadata]
-requires-dist = [
-    { name = "httpx", specifier = ">=0.27" },
-    { name = "jsonschema", specifier = ">=4.23" },
-    { name = "pyyaml", specifier = ">=6.0" },
-    { name = "radon", specifier = ">=6.0" },
-]
+requires-dist = [{ name = "pyyaml", specifier = ">=6.0" }]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "httpx", specifier = ">=0.27" },
     { name = "import-linter", specifier = ">=2.1" },
+    { name = "jsonschema", specifier = ">=4.23" },
     { name = "pyright", specifier = ">=1.1.390" },
     { name = "pytest", specifier = ">=8.0" },
+    { name = "radon", specifier = ">=6.0" },
     { name = "ruff", specifier = ">=0.8" },
 ]
 

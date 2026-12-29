@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import Any
 
 from common import env_int, jsonable, workspace, write_result
-
 from lpy.direct_api import DirectApiAgent, PricingSnapshot, normalize_base_url, pricing_to_config
 from lpy.stub_agent import StubAgent, compute_stub_script_sha256
 from lpy.types import AgentRequest, AgentResult, TreatmentSpec

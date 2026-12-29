@@ -1,4 +1,4 @@
-"""Builders for the flow tests: a small suite bundle that mirrors docs/v1/examples/orders-go."""
+"""Builders for the flow tests: a small suite bundle that mirrors schemas/examples/orders-go."""
 
 from __future__ import annotations
 

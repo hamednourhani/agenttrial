@@ -274,3 +274,16 @@ def test_migrate_without_a_brief_writes_a_note_and_a_failure_leaves_nothing(tmp_
     )
     assert not bad.exists()
     assert not (tmp_path / ".bad.tmp").exists()
+
+
+def test_an_experiment_from_the_0x_line_is_recognized_named_and_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    old = tmp_path / "runs" / "old" / "snapshot"
+    old.mkdir(parents=True)
+    provenance = {"schema_version": "1", "runner": {"name": "agenttrial", "version": "0.7.0"}}
+    (old / "provenance.json").write_text(json.dumps(provenance), encoding="utf-8")
+    argv = ["status", "--runs-root", str(tmp_path / "runs"), "--experiment", "old"]
+    assert main(argv) == 5
+    out = capsys.readouterr().out
+    assert "0.7.0" in out and "cannot read" in out

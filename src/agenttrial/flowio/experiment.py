@@ -170,10 +170,28 @@ def create_experiment(root: Path, suite_dir: Path) -> Experiment:
     return Experiment(root)
 
 
+def _refuse_old_line(root: Path) -> None:
+    """A 0.x experiment is recognized and named, never misread (ADR-0021)."""
+    old = root / "snapshot" / "provenance.json"
+    if not old.is_file():
+        return
+    try:
+        version = json.loads(old.read_text(encoding="utf-8"))["runner"]["version"]
+    except (OSError, ValueError, KeyError, TypeError):
+        version = "an older 0.x release"
+    why = (
+        f"experiment '{root.name}' was made by agenttrial {version}. Version 1 cannot read, "
+        f"resume or fork it. Open it with agenttrial {version} (for example 0.7.x); a suite "
+        "can be copied to the new format with 'agenttrial migrate-suite'."
+    )
+    raise ExperimentError(why, 5)
+
+
 def open_experiment(root: Path) -> tuple[Experiment, dict[str, Any]]:
     """Open an existing experiment and verify its snapshot against provenance (exit 4 or 5)."""
     exp = Experiment(root)
     if not exp.provenance_path.is_file():
+        _refuse_old_line(root)
         why = f"experiment '{root.name}' not found or incomplete (no provenance)"
         raise ExperimentError(why, 4)
     prov = json.loads(exp.provenance_path.read_text(encoding="utf-8"))["spec"]

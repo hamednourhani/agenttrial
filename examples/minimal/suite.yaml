@@ -1,0 +1,30 @@
+{
+  "kind": "Suite",
+  "version": "v2",
+  "name": "minimal",
+  "spec": {
+    "description": "Minimal toy fixture suite",
+    "flow": "default",
+    "task_file": "task.md",
+    "tasks": [
+      {
+        "id": "task_01",
+        "file": "tasks/task_01.md"
+      },
+      {
+        "id": "task_02",
+        "file": "tasks/task_02.md"
+      }
+    ],
+    "files": [
+      {
+        "from": "prompts",
+        "to": "prompts"
+      },
+      {
+        "from": "files/checks",
+        "to": "checks"
+      }
+    ]
+  }
+}

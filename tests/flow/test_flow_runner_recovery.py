@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from flow_support import Harness, flow_for, read_json, statuses
 
 from agenttrial.flow import (
     FlowError,
@@ -16,6 +15,7 @@ from agenttrial.flow import (
     StubTimeout,
     StubView,
 )
+from flow_support import Harness, flow_for, read_json, statuses
 
 
 def _retry(stage: str, attempts: int, when: list[str] | None = None) -> Any:

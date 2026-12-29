@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 
 from common import jsonable, workspace, write_result
-
 from lpy.python_ast import PythonAstMetrics
 
 

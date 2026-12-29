@@ -1,12 +1,13 @@
-"""Command line for the flow runner: validate, inspect, run, status, report.
+"""The `agenttrial` command: validate, inspect, run, status, report, migrate-suite.
 
-Run as `python -m agenttrial.flowio`. Exit codes follow 0.7.0: 0 ok, 2 usage, 3 invalid suite,
-4 not found, 5 conflict, 6 stalled, 7 infrastructure error.
+Also runs as `python -m agenttrial.flowio`. Exit codes: 0 ok, 1 unexpected error, 2 usage,
+3 invalid suite, 4 not found, 5 conflict, 6 stalled, 7 infrastructure error.
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import json
 import logging
 import sys
@@ -162,8 +163,9 @@ def _non_negative(text: str) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="agenttrial-flow")
+    p = argparse.ArgumentParser(prog="agenttrial")
     p.add_argument("--json", action="store_true")
+    p.add_argument("--version", action="version", version=f"agenttrial {importlib.metadata.version('agenttrial')}")
     sub = p.add_subparsers(dest="command", required=True)
     for name, fn in (("validate", _validate), ("inspect", _inspect)):
         s = sub.add_parser(name)

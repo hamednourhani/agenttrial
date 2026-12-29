@@ -8,10 +8,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from flow_support import flow_for, stage
 
 from agenttrial.flow import HostEnvironment, StubEnvironment, preflight, render_plan
 from agenttrial.flow.snapshot import Snapshots
+from flow_support import flow_for, stage
 
 
 def _workspace(tmp_path: Path) -> tuple[Path, Snapshots]:

@@ -1,4 +1,4 @@
-"""Shared helpers for the architecture fitness checks (stdlib only)."""
+"""Shared helpers for the governance checks (stdlib only)."""
 
 from __future__ import annotations
 
@@ -7,27 +7,8 @@ import re
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SRC_DIR = REPO_ROOT / "src" / "agenttrial"
 TESTS_DIR = REPO_ROOT / "tests"
 BASELINE_PATH = Path(__file__).resolve().parent / "baseline.json"
-
-# Adapter names and vendor or transport terms that must not spread in core/ and contracts/.
-RATCHET_TERMS = (
-    "direct_api",
-    "stub",
-    "local_git",
-    "baseline_git",
-    "python_ast",
-    "python_callable",
-    "python_subprocess",
-    "base_url",
-    "api_key",
-    "temperature",
-    "reasoning",
-    "http",
-    "provider",
-)
-RATCHET_LAYERS = ("core", "contracts")
 
 _TOOL_CONFIG_MARKERS = {
     "import-linter": "[tool.importlinter]",
@@ -85,62 +66,3 @@ def unresolved_checks(tokens: list[str], *, strict: bool = True) -> list[str]:
         if not ok:
             bad.append(token)
     return bad
-
-
-_BRANCH_NODES = (
-    ast.If,
-    ast.For,
-    ast.While,
-    ast.ExceptHandler,
-    ast.With,
-    ast.IfExp,
-    ast.comprehension,
-    ast.Assert,
-)
-
-
-def _complexity(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
-    score = 1
-    for node in ast.walk(fn):
-        if isinstance(node, _BRANCH_NODES):
-            score += 1
-        elif isinstance(node, ast.BoolOp):
-            score += len(node.values) - 1
-    return score
-
-
-def module_metrics(path: Path) -> dict[str, int]:
-    """Lines, longest function (lines), and highest approximate cyclomatic complexity."""
-    text = path.read_text(encoding="utf-8")
-    tree = ast.parse(text)
-    functions = [
-        node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
-    ]
-    return {
-        "loc": len(text.splitlines()),
-        "longest_function": max(
-            ((f.end_lineno or f.lineno) - f.lineno + 1 for f in functions), default=0
-        ),
-        "max_complexity": max((_complexity(f) for f in functions), default=0),
-    }
-
-
-def layer_files(layer: str) -> list[Path]:
-    return sorted((SRC_DIR / layer).rglob("*.py"))
-
-
-def term_counts(layer: str) -> dict[str, int]:
-    counts: dict[str, int] = dict.fromkeys(RATCHET_TERMS, 0)
-    for path in layer_files(layer):
-        lower = path.read_text(encoding="utf-8").lower()
-        for term in RATCHET_TERMS:
-            counts[term] += lower.count(term)
-    return counts
-
-
-def current_module_metrics() -> dict[str, dict[str, int]]:
-    result: dict[str, dict[str, int]] = {}
-    for layer in RATCHET_LAYERS:
-        for path in layer_files(layer):
-            result[path.relative_to(SRC_DIR).as_posix()] = module_metrics(path)
-    return result

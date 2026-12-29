@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 
 from common import env_int, workspace, write_feedback, write_result
-
 from lpy.python_callable import PythonCallableSmokeCheck
 
 

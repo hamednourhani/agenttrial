@@ -17,9 +17,9 @@ It is the flow that 0.7.0 ran, written as data. Copy it, change the files, and y
 
 1. Build the images once: `docker/build.sh` (needs Docker and `uv`).
 2. Turn an existing 0.7.0 suite (for example `examples/minimal-v1`) into a flow suite:
-   `python -m agenttrial.flowio migrate-suite <old-suite> --blueprint blueprints/longitudinal-python --out my-suite --name my-suite`
-3. Check it: `python -m agenttrial.flowio validate my-suite`
-4. Try it for free with the stub agent, then run with a model: see [the quick start](../../docs/v1/guides/quickstart.md), which uses this blueprint end to end.
+   `agenttrial migrate-suite <old-suite> --blueprint blueprints/longitudinal-python --out my-suite --name my-suite`
+3. Check it: `agenttrial validate my-suite`
+4. Try it for free with the stub agent, then run with a model: see [the quick start](../../docs/guides/quickstart.md), which uses this blueprint end to end.
 
 ## What you can change (advanced)
 

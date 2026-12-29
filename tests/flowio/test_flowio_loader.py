@@ -13,8 +13,8 @@ from agenttrial.flowio.bundle import LoadError, read_bundle, validate_suite
 from agenttrial.flowio.yamlio import YamlProblem, load_text
 
 ROOT = Path(__file__).resolve().parents[2]
-EXAMPLE = ROOT / "docs/v1/examples/orders-go"
-SCHEMAS = ROOT / "docs/v1/schemas"
+EXAMPLE = ROOT / "schemas/examples/orders-go"
+SCHEMAS = ROOT / "schemas"
 
 
 def test_plain_yaml_loads() -> None:

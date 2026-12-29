@@ -1,3 +1,0 @@
-criteria:
-  - id: safe-input
-    question: Does the program handle every input line without crashing?

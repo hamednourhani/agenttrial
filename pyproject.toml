@@ -22,9 +22,6 @@ classifiers = [
 ]
 requires-python = ">=3.11"
 dependencies = [
-    "httpx>=0.27",
-    "jsonschema>=4.23",
-    "radon>=6.0",
     "pyyaml>=6.0",
 ]
 
@@ -35,10 +32,15 @@ Issues = "https://github.com/hamednourhani/agenttrial/issues"
 Documentation = "https://github.com/hamednourhani/agenttrial/blob/main/docs/README.md"
 
 [project.scripts]
-agenttrial = "agenttrial.cli:main"
+agenttrial = "agenttrial.flowio.cli:main"
 
 [dependency-groups]
 dev = [
+    # httpx and radon are runtime dependencies of the blueprint images, not of the package;
+    # the tests import the blueprint programs, so they are needed here.
+    "httpx>=0.27",
+    "radon>=6.0",
+    "jsonschema>=4.23",
     "import-linter>=2.1",
     "pyright>=1.1.390",
     "pytest>=8.0",
@@ -50,78 +52,31 @@ packages = ["src/agenttrial"]
 # Folder-level agent instruction files are for contributors, never shipped.
 exclude = ["**/AGENTS.md", "**/CLAUDE.md"]
 
-[tool.hatch.build.targets.wheel.force-include]
-"schemas" = "agenttrial/_resources/schemas"
-"docs/agents" = "agenttrial/_resources/guides"
-"pricing.json" = "agenttrial/_resources/pricing.json"
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["tests"]
+pythonpath = ["tests", "blueprints/longitudinal-python/programs"]
 
 [tool.ruff]
 target-version = "py311"
 line-length = 100
-src = ["src", "tests"]
+src = ["src", "tests", "blueprints/longitudinal-python/programs"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "T20", "BLE001", "S110", "S112", "TRY", "PGH"]
 
-[tool.ruff.lint.per-file-ignores]
-"src/agenttrial/cli.py" = ["T20"]
-
 [tool.pyright]
 pythonVersion = "3.11"
 typeCheckingMode = "standard"
-include = ["src", "tests"]
+include = ["src", "tests", "blueprints/longitudinal-python/programs"]
 venvPath = "."
 venv = ".venv"
-extraPaths = ["tests"]
+extraPaths = ["tests", "blueprints/longitudinal-python/programs"]
 
 [tool.importlinter]
 root_package = "agenttrial"
 
 [[tool.importlinter.contracts]]
-name = "Contracts is a leaf layer"
+name = "The flow core never imports the io layer"
 type = "forbidden"
-source_modules = ["agenttrial.contracts"]
-forbidden_modules = [
-    "agenttrial.core",
-    "agenttrial.adapters",
-    "agenttrial.report",
-    "agenttrial.cli",
-]
-
-[[tool.importlinter.contracts]]
-name = "Core only depends on contracts"
-type = "forbidden"
-source_modules = ["agenttrial.core"]
-forbidden_modules = [
-    "agenttrial.adapters",
-    "agenttrial.report",
-    "agenttrial.cli",
-]
-
-[[tool.importlinter.contracts]]
-name = "Adapters do not depend on core, report, or cli"
-type = "forbidden"
-source_modules = ["agenttrial.adapters"]
-forbidden_modules = [
-    "agenttrial.core",
-    "agenttrial.report",
-    "agenttrial.cli",
-]
-
-[[tool.importlinter.contracts]]
-name = "Adapters are independent of one another"
-type = "independence"
-modules = ["agenttrial.adapters.*"]
-
-[[tool.importlinter.contracts]]
-name = "Report does not depend on adapters or cli"
-type = "forbidden"
-source_modules = ["agenttrial.report"]
-forbidden_modules = [
-    "agenttrial.adapters",
-    "agenttrial.cli",
-]
+source_modules = ["agenttrial.flow"]
+forbidden_modules = ["agenttrial.flowio"]

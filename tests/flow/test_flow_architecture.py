@@ -123,7 +123,7 @@ def test_flow_does_not_reach_into_the_rest_of_agenttrial() -> None:
         ]
 
 
-def test_nothing_else_imports_the_flow_package_yet() -> None:
+def test_only_the_io_layer_imports_the_flow_package() -> None:
     users = [
         p
         for p in SRC.rglob("*.py")
@@ -131,7 +131,7 @@ def test_nothing_else_imports_the_flow_package_yet() -> None:
         and (SRC / "flowio") not in p.parents
         and any(n.startswith("agenttrial.flow.") or n == "agenttrial.flow" for n in _imports(p))
     ]
-    assert users == [], f"the flow joins the engine only at the end of the 1.0.0 work: {users}"
+    assert users == [], f"only flowio may use the flow core: {users}"
 
 
 @pytest.mark.parametrize("module", MODULES, ids=lambda p: p.stem)
@@ -275,7 +275,7 @@ def test_every_v1_schema_has_an_owner_in_the_skeleton() -> None:
         "flow-state": "FlowState",
         "environment-container": None,  # owned by the container component, not in the skeleton
     }
-    schemas = {p.name.split(".")[0] for p in (ROOT / "docs/v1/schemas").glob("*.schema.yaml")}
+    schemas = {p.name.split(".")[0] for p in (ROOT / "schemas").glob("*.schema.yaml")}
     assert schemas <= set(owners), f"a schema has no owner yet: {schemas - set(owners)}"
     source = "\n".join(m.read_text(encoding="utf-8") for m in MODULES)
     for schema, owner in owners.items():

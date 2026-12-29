@@ -9,7 +9,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src/agenttrial"
 FLOWIO = SRC / "flowio"
-OLD = ("core", "adapters", "contracts", "report")
 MAX_MODULE_LINES = 430
 MAX_FUNCTION_LINES = 60
 
@@ -41,16 +40,9 @@ def test_only_the_loader_touches_yaml() -> None:
     assert users == ["yamlio.py"]
 
 
-def test_the_old_engine_and_the_flow_core_never_import_flowio() -> None:
-    for folder in (*(SRC / o for o in OLD), SRC / "flow"):
-        for module in folder.rglob("*.py"):
-            assert not [n for n in _imports(module) if n.startswith("agenttrial.flowio")], module
-
-
-def test_flowio_does_not_import_the_old_engine() -> None:
-    for module in FLOWIO.glob("*.py"):
-        old = [n for n in _imports(module) if n.split(".")[:2] in [["agenttrial", o] for o in OLD]]
-        assert old == [], f"{module.name}: {old}"
+def test_the_flow_core_never_imports_flowio() -> None:
+    for module in (SRC / "flow").rglob("*.py"):
+        assert not [n for n in _imports(module) if n.startswith("agenttrial.flowio")], module
 
 
 def test_flowio_stays_small_and_quiet() -> None:
