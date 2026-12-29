@@ -75,3 +75,11 @@ These came with item 6b. Tell me which you want changed.
 ## Still to review by you
 
 ADRs 0013 to 0022 and the YAML schemas have not been read by you yet. Read the [scenarios](scenarios.md) first; they are the quickest way to see the whole design.
+
+## After the release (post-release docs, not now)
+
+31. **Mark the old suites and runs as frozen for 0.7.0.** In the suites repo, put a note in the README of every old suite and every old run folder: these work with `agenttrial` 0.7.0 only, they are frozen for reference, and they are a caution for readers. Versions 1.x use the refactored flow (suite, flow, stage, environment and treatment files); the old suites do not run on it.
+    - **Why it matters:** anyone who already installed 0.7.0 keeps using it, so they must know which version their suite needs and when to upgrade.
+    - **Migration is hard by hand.** Idea: prepare a skill that migrates a 0.x suite to v1 and links to it from those READMEs, and possibly creates a blueprint for the user. A starting point already exists (`tools/migrate_0x_suite.py` in the blueprint).
+    - Do this once 1.0.0 is released; no change to the suites repo until then.
+
