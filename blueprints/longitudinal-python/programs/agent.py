@@ -84,9 +84,29 @@ def _build_agent(ws: Path) -> Any:
     )
 
 
-def _request(ws: Path, unit: str, rnd: int, prompt: str) -> AgentRequest:
+def _spent(state: Path, unit: str) -> int:
+    """Tokens this task has used in earlier rounds (this stage keeps its own count)."""
+    path = state / "spent.json"
+    if not path.is_file():
+        return 0
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    return int(saved["tokens"]) if saved.get("unit") == unit else 0
+
+
+def _add_spent(state: Path, unit: str, tokens: int) -> None:
+    state.mkdir(parents=True, exist_ok=True)
+    total = _spent(state, unit) + tokens
+    (state / "spent.json").write_text(json.dumps({"unit": unit, "tokens": total}), encoding="utf-8")
+
+
+def _tokens_left(state: Path, unit: str) -> int | None:
+    """What is left of this stage's own budget (MAX_TASK_TOKENS), or None when it has none."""
+    cap = os.environ.get("MAX_TASK_TOKENS")
+    return None if not cap else max(0, int(cap) - _spent(state, unit))
+
+
+def _request(ws: Path, unit: str, rnd: int, prompt: str, left: int | None) -> AgentRequest:
     brief = ws / "prompts" / "standing_brief.md"
-    left = os.environ.get("AGENTTRIAL_TOKENS_LEFT")
     return AgentRequest(
         task_id=unit,
         attempt=1,
@@ -97,7 +117,7 @@ def _request(ws: Path, unit: str, rnd: int, prompt: str) -> AgentRequest:
         standing_brief=(brief.read_text(encoding="utf-8") or None) if brief.is_file() else None,
         context_blocks=_context_blocks(ws),
         max_response_tokens=env_int("MAX_RESPONSE_TOKENS", 16384),
-        remaining_tokens=int(left) if left else None,
+        remaining_tokens=left,
         step_cap=env_int("STEP_CAP", 150),
         session_mode="cold_per_task",
     )
@@ -170,10 +190,16 @@ def main() -> None:
     ws = workspace()
     unit, rnd = os.environ["AGENTTRIAL_UNIT"], env_int("AGENTTRIAL_ROUND", 1)
     prompt = (ws / "task.md").read_text(encoding="utf-8") if rnd == 1 else _feedback_prompt(ws)
+    state = ws / "agent-state"
+    left = _tokens_left(state, unit)
+    if left == 0:  # this stage's own budget is used up: no model call, the loop ends by its rounds
+        write_result("fail", "the task token budget (MAX_TASK_TOKENS) is used up", {}, {})
+        return
     agent = _build_agent(ws)
-    _restore_history(agent, ws / "agent-state", unit, rnd)
-    res = agent.run_turn(_request(ws, unit, rnd, prompt))
-    _save_history(agent, ws / "agent-state", unit)
+    _restore_history(agent, state, unit, rnd)
+    res = agent.run_turn(_request(ws, unit, rnd, prompt, left))
+    _save_history(agent, state, unit)
+    _add_spent(state, unit, res.telemetry.input_tokens + res.telemetry.output_tokens)
     _report(res)
 
 

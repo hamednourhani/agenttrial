@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from agenttrial.flow.environment import Registry
 from agenttrial.flow.model import CompiledFlow
 from agenttrial.flow.paths import covers, norm
 
@@ -24,7 +25,7 @@ def _rows(flow: CompiledFlow) -> list[str]:
     )
 
 
-def render_plan(flow: CompiledFlow) -> str:
+def render_plan(flow: CompiledFlow, registry: Registry | None = None) -> str:
     entries = flow.entries
     paths = _rows(flow)
     width = max([len(p) for p in paths] + [12]) + 2
@@ -41,23 +42,15 @@ def render_plan(flow: CompiledFlow) -> str:
     )
     out += [
         "",
-        "stage".ljust(16) + "environment".ljust(16) + "network".ljust(10) + "passes from host",
+        "stage".ljust(16) + "environment".ljust(16) + "takes from host",
     ]
     warnings: list[str] = []
     for e in entries:
         s = flow.stages[e.stage]
-        out.append(
-            e.stage.ljust(16)
-            + s.environment.ljust(16)
-            + s.network.ljust(10)
-            + (",".join(s.pass_env) or "-")
-        )
-        if s.network != "none":
-            warnings.append(f"{e.stage}: network is '{s.network}'")
-        if s.pass_env:
-            warnings.append(
-                f"{e.stage}: receives {', '.join(s.pass_env)} from the host environment"
-            )
+        component = (registry or {}).get(flow.environments[s.environment].type)
+        cell, notes = component.describe(s.run) if component else ("?", [])
+        out.append(e.stage.ljust(16) + s.environment.ljust(16) + cell)
+        warnings += [f"{e.stage}: {n}" for n in notes]
         if s.unenforced:
             warnings.append(
                 f"{e.stage}: UNENFORCED {list(s.unenforced)} (the environment cannot enforce them)"

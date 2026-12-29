@@ -1,4 +1,4 @@
-"""Phase 2: loops with a deciding stage, rounds, feedback, stalls, token brake and resume."""
+"""Phase 2: loops with a deciding stage, rounds, feedback, stalls, the time brake and resume."""
 
 from __future__ import annotations
 
@@ -7,12 +7,13 @@ from typing import Any
 
 import pytest
 
-from agenttrial.flow import CompileError, StubView, compile_flow
+from agenttrial.flow import CompileError, compile_flow
 from flow_support import Harness, loop_behaviors, loop_bundle, read_json
+from stub_environment import StubView
 
 
 def _run(tmp: Path, pass_on: Any = 2, **kwargs: Any) -> tuple[Harness, Any]:
-    flow = compile_flow(loop_bundle(kwargs.pop("max_rounds", 3), kwargs.pop("tokens", None)))
+    flow = compile_flow(loop_bundle(kwargs.pop("max_rounds", 3)))
     behaviors = loop_behaviors(pass_on)
     behaviors.update(kwargs.pop("behaviors", {}))
     h = Harness(tmp, flow, behaviors, **kwargs)
@@ -84,26 +85,6 @@ def test_an_error_inside_a_loop_stops_the_run_as_an_infrastructure_stop(tmp_path
     assert summary.stalled == {"unit": "task_01", "reason": "stage_error"}
     assert summary.stops() == {"task_01": "stage_error"}
     assert [r["check"] for r in summary.records if r["event"] == "stop"] == ["RT_LOOP_STAGE_ERROR"]
-
-
-def test_the_token_brake_ends_the_task_and_remaining_stages_are_skipped(tmp_path: Path) -> None:
-    def hungry(v: StubView) -> dict[str, Any]:
-        left = int(v.env["AGENTTRIAL_TOKENS_LEFT"])
-        v.write("src/main.go", "x")
-        return {
-            "status": "pass",
-            "summary": f"left {left}",
-            "usage": {"tokens_in": 500, "tokens_out": 100},
-        }
-
-    _, summary = _run(tmp_path, pass_on=99, tokens=1000, behaviors={"agent": hungry})
-    assert summary.stalled == {"unit": "task_01", "reason": "token_cap"}
-    agents = [
-        r for r in summary.stages("task_01") if r["stage"] == "agent" and r["status"] == "pass"
-    ]
-    assert [r["summary"] for r in agents] == ["left 1000", "left 400"]
-    skipped = [r for r in summary.stages("task_01") if r["status"] == "skipped"]
-    assert skipped and {r["check"] for r in skipped} == {"RT_BRAKE_TOKEN_CAP"}
 
 
 def test_the_time_brake_inside_a_loop_stalls_the_task(tmp_path: Path) -> None:
@@ -190,7 +171,7 @@ def test_an_arm_can_change_the_loop_stages_and_the_hash_follows(tmp_path: Path) 
             "kind": "Treatment",
             "version": "v6",
             "name": "more",
-            "spec": {"stages": {"agent": {"env": {"MODEL": "b"}}}},
+            "spec": {"stages": {"agent": {"run": {"env": {"MODEL": "b"}}}}},
         }
     }
     assert compile_flow(b).hash != compile_flow(b, "more").hash

@@ -3,7 +3,7 @@ $id: urn:agenttrial:schema:treatment:v6
 title: Treatment (v6)
 description: >-
   One arm: its name plus changes to stages. It has no model, prompt or context
-  fields; those are environment variables or arguments of a stage. Every access
+  fields; those live in the `run` block of a stage. Every access
   change is part of the arm's frozen, hashed form and is shown in the plan.
 type: object
 additionalProperties: false
@@ -28,16 +28,11 @@ properties:
             enabled:
               description: false skips the stage; it is recorded as skipped with a reason.
               type: boolean
-            env:
-              description: Merged over the stage's env (same name replaces).
+            run:
+              description: >-
+                Deep-merged over the stage's `run` block (mappings merge, anything
+                else is replaced). The runner never looks inside it.
               type: object
-              propertyNames: {pattern: "^[A-Z_][A-Z0-9_]*$"}
-              additionalProperties: {type: string}
-            command:
-              description: Replaces the stage's whole command.
-              type: array
-              minItems: 1
-              items: {type: string}
             read_add:
               description: Extra folders this stage may read in this arm.
               type: array

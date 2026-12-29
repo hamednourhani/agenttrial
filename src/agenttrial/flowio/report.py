@@ -1,7 +1,8 @@
 """REPORT.md for one run: what happened, verbatim. No labels, no averaging across arms.
 
 Built from record.jsonl only. It knows no stage by name: the stage that ends a loop is marked in
-the record (`decides`), and usage is summed over every stage that reports it.
+the record (`decides`), and every number a stage reports under `usage` is summed by its own key
+name (the report does not know what the keys mean).
 """
 
 from __future__ import annotations
@@ -43,8 +44,12 @@ def _records(run_dir: Path) -> tuple[list[dict[str, Any]], bool]:
     return rows, ok
 
 
+def _num(value: Any) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
 def task_rows(run_dir: Path) -> list[dict[str, Any]]:
-    """One row per unit that ran stages: rounds, how the deciding stage ended, tokens, cost."""
+    """One row per unit that ran stages: rounds, how the deciding stage ended, usage by key."""
     rows, _ = _records(run_dir)
     stages = [r for r in rows if r.get("event") == "stage"]
     units = list(dict.fromkeys(r["unit"] for r in stages))
@@ -52,8 +57,12 @@ def task_rows(run_dir: Path) -> list[dict[str, Any]]:
     for unit in units:
         mine = [r for r in stages if r["unit"] == unit]
         deciders = [r for r in mine if r.get("decides")]
-        usage = [r["usage"] for r in mine if isinstance(r.get("usage"), dict)]
-        cost = [u["cost"] for u in usage if "cost" in u]
+        usage: dict[str, float] = {}
+        for r in mine:
+            if isinstance(r.get("usage"), dict):
+                for key, val in r["usage"].items():
+                    if _num(val):
+                        usage[key] = usage.get(key, 0) + val
         first_pass = next(
             (i for i, r in enumerate(deciders, 1) if r["status"] == "pass"),
             None,
@@ -65,13 +74,16 @@ def task_rows(run_dir: Path) -> list[dict[str, Any]]:
                 "final": deciders[-1]["status"] if deciders else "-",
                 "summary": deciders[-1]["summary"] if deciders else "",
                 "first_pass_round": first_pass,
-                "tokens_in": sum(int(u.get("tokens_in", 0)) for u in usage),
-                "tokens_out": sum(int(u.get("tokens_out", 0)) for u in usage),
-                "reported": bool(usage),
-                "cost": round(sum(cost), 6) if usage and len(cost) == len(usage) else None,
+                "usage": usage,
             }
         )
     return out
+
+
+def _fmt(value: float | None) -> str:
+    if value is None:
+        return "-"
+    return str(int(value)) if float(value).is_integer() else f"{value:.4f}"
 
 
 def render_report(exp_name: str, arm: str, run_id: str, run_dir: Path) -> str:
@@ -80,6 +92,7 @@ def render_report(exp_name: str, arm: str, run_id: str, run_dir: Path) -> str:
     rows = task_rows(run_dir)
     _, complete = _records(run_dir)
     done = [t for t in state.get("tasks_done", []) if t not in ("setup", "finish")]
+    keys = sorted({k for r in rows for k in r["usage"]})
     lines = [f"# Report: {exp_name} / {arm} / {run_id}", ""]
     if "unreadable" in raw or not complete:
         lines.append("WARNING: a run file could not be read; the numbers below may be incomplete")
@@ -87,26 +100,21 @@ def render_report(exp_name: str, arm: str, run_id: str, run_dir: Path) -> str:
     lines.append(
         f"Stalled: {bool(state.get('stalled'))}  Stop reason: {state.get('stop_reason') or '-'}"
     )
-    lines += [
-        "",
-        "| unit | rounds | deciding stage ended | first pass | in | out | cost USD |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
-    ]
+    head = ["unit", "rounds", "deciding stage ended", "first pass", *keys]
+    lines += ["", "| " + " | ".join(head) + " |", "| " + " | ".join("---" for _ in head) + " |"]
     for r in rows:
-        cost = "-" if not r["reported"] else "n/a" if r["cost"] is None else f"{r['cost']:.4f}"
-        lines.append(
-            f"| {r['task']} | {r['rounds']} | {r['final']} | {r['first_pass_round'] or '-'} "
-            f"| {r['tokens_in']} | {r['tokens_out']} | {cost} |"
-        )
-    total_in, total_out = sum(r["tokens_in"] for r in rows), sum(r["tokens_out"] for r in rows)
-    costs = [r["cost"] for r in rows if r["reported"]]
-    total_cost = "n/a" if not costs or None in costs else f"{sum(costs):.4f}"
+        cells = [r["task"], r["rounds"], r["final"], r["first_pass_round"] or "-"]
+        cells += [_fmt(r["usage"].get(k)) for k in keys]
+        lines.append("| " + " | ".join(str(c) for c in cells) + " |")
+    if keys:
+        totals = ", ".join(f"{k} {_fmt(sum(r['usage'].get(k, 0) for r in rows))}" for k in keys)
+        lines += ["", f"Totals: {totals}"]
+    else:
+        lines += ["", "Totals: no stage reported usage"]
     lines += [
         "",
-        f"Totals: tokens in {total_in}, tokens out {total_out}, cost USD {total_cost}",
-        "",
-        "Usage is what the stages reported about themselves. Cost is n/a when a stage reported "
-        "usage without a cost. Per-stage details are in results/record.jsonl. "
+        "Usage is what the stages reported about themselves, summed by key name; '-' means no "
+        "stage reported that key for the unit. Per-stage details are in results/record.jsonl. "
         "One run is one sample.",
     ]
     return "\n".join(lines) + "\n"

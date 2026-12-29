@@ -1,8 +1,9 @@
 """The container environment: one container per stage attempt, only the listed folders mounted.
 
 It lives in flowio, not in the core, because it names a container engine (INV-03).
-Capabilities: it enforces read, write and network. What is mounted is decided by the runner from
-the flow's lists, never by the environment file (ADR-0015, ADR-0017).
+Capabilities: it enforces read and write. `network` and `limits` are its own `run` keys.
+What is mounted is decided by the runner from the flow's lists, never by the environment file
+(ADR-0015, ADR-0017).
 """
 
 from __future__ import annotations
@@ -11,12 +12,18 @@ import os
 import shutil
 import subprocess
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from agenttrial.flow.environment import Capabilities, Outcome, StageCall
 from agenttrial.flow.model import EnvDef, StageDef
 from agenttrial.flow.paths import covers, norm
+from agenttrial.flow.process import (
+    check_process_run,
+    parse_process_run,
+    secret_values,
+    unset_names,
+)
 
 _KNOWN = ("image", "engine", "env", "engine_args", "limits", "build", "how_to_get", "tmp_exec")
 # Options that would widen what a stage may touch. The flow lists access; the environment cannot.
@@ -57,6 +64,8 @@ def mount_modes(call: StageCall) -> dict[str, str]:
 
 def build_command(call: StageCall, name: str, uid: int, gid: int) -> list[str]:
     spec: dict[str, Any] = dict(call.settings)
+    run = parse_process_run(call.run)
+    network = str(call.run.get("network") or "none")
     cmd = [
         _engine(spec),
         "run",
@@ -64,7 +73,7 @@ def build_command(call: StageCall, name: str, uid: int, gid: int) -> list[str]:
         "--name",
         name,
         "--network",
-        call.network or "none",
+        network,
         "--user",
         f"{uid}:{gid}",
         "--workdir",
@@ -79,7 +88,7 @@ def build_command(call: StageCall, name: str, uid: int, gid: int) -> list[str]:
         "-e",
         "HOME=/tmp",
     ]
-    limits = {**spec.get("limits", {}), **call.limits}
+    limits = {**spec.get("limits", {}), **dict(call.run.get("limits", {}))}
     if "cpus" in limits:
         cmd += ["--cpus", str(limits["cpus"])]
     if "memory" in limits:
@@ -89,18 +98,48 @@ def build_command(call: StageCall, name: str, uid: int, gid: int) -> list[str]:
     cmd += ["-v", f"{call.result_dir.resolve()}:/result"]
     for stage, folder in sorted(call.results.items()):
         cmd += ["-v", f"{folder.resolve()}:/results/{stage}:ro"]
-    env = {**{str(k): str(v) for k, v in spec.get("env", {}).items()}, **call.env}
+    env = {**{str(k): str(v) for k, v in spec.get("env", {}).items()}, **run.env, **call.facts}
     for key, value in sorted(env.items()):
-        cmd += ["-e", key] if key in call.secrets else ["-e", f"{key}={value}"]
+        cmd += ["-e", f"{key}={value}"]
+    for key in run.pass_env:  # by name only: the value never appears on a command line
+        cmd += ["-e", key]
     cmd += [str(a) for a in spec.get("engine_args", [])]
-    return [*cmd, str(spec["image"]), *call.command]
+    return [*cmd, str(spec["image"]), *run.command]
 
 
 class ContainerEnvironment:
     type_name = "container"
 
-    def requirements(self, uses: Sequence[tuple[StageDef, EnvDef]]) -> list[str]:
+    def check_run(self, run: Mapping[str, Any]) -> list[str]:
+        out = check_process_run(run, ("network", "limits"))
+        if "network" in run and not isinstance(run["network"], str):
+            out.append("run.network: must be text")
+        if "limits" in run and (
+            not isinstance(run["limits"], dict) or set(run["limits"]) - {"cpus", "memory"}
+        ):
+            out.append("run.limits: may only hold cpus and memory")
+        return out
+
+    def secrets(self, run: Mapping[str, Any], host: Mapping[str, str]) -> dict[str, str]:
+        return secret_values(run, host)
+
+    def describe(self, run: Mapping[str, Any]) -> tuple[str, list[str]]:
+        network = str(run.get("network") or "none")
+        names = parse_process_run(run).pass_env
+        notes = [f"network is '{network}'"] if network != "none" else []
+        if names:
+            notes.append(f"receives {', '.join(names)} from the host environment")
+        return (f"net:{network}  " + (",".join(names) or "-")), notes
+
+    def requirements(
+        self, uses: Sequence[tuple[StageDef, EnvDef]], host: Mapping[str, str]
+    ) -> list[str]:
         problems: list[str] = []
+        for stage, _ in uses:
+            problems += [
+                f"stage '{stage.name}' takes {n} from the host, but it is not set"
+                for n in unset_names(stage.run, host)
+            ]
         checked_engines: dict[str, bool] = {}
         seen: set[str] = set()
         for stage, env in uses:
@@ -154,7 +193,7 @@ class ContainerEnvironment:
         return done.returncode == 0
 
     def capabilities(self) -> Capabilities:
-        return Capabilities(frozenset({"read", "write", "network"}))
+        return Capabilities(frozenset({"read", "write"}))
 
     def run(self, call: StageCall) -> Outcome:
         name = f"agenttrial-{uuid.uuid4().hex[:12]}"
@@ -167,7 +206,7 @@ class ContainerEnvironment:
             for k, v in os.environ.items()
             if k in ("PATH", "HOME", "DOCKER_HOST", "DOCKER_CONFIG")
         }
-        env.update({k: v for k, v in call.env.items() if k in call.secrets})
+        env.update(secret_values(call.run, call.host))
         try:
             done = subprocess.run(
                 cmd, capture_output=True, text=True, env=env, timeout=limit, check=False

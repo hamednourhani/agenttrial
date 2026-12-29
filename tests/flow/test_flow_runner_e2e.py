@@ -6,8 +6,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from agenttrial.flow import StubView
 from flow_support import Harness, bundle, doc, entry, flow_for, read_json, stage, statuses
+from stub_environment import StubView
 
 
 def _all_run_text(root: Path) -> str:
@@ -159,7 +159,7 @@ def test_bad_results_are_infrastructure_errors_not_task_failures(tmp_path: Path)
         {"status": "done", "summary": "x"},
         {"status": "pass"},
         {"status": "pass", "summary": "x", "score": 1},
-        {"status": "pass", "summary": "x", "usage": {"cost": -1}},
+        {"status": "pass", "summary": "x", "usage": 5},
     )
     for i, bad in enumerate(bad_results):
         sub = tmp_path / f"bad{i}"
@@ -175,7 +175,7 @@ def test_bad_results_are_infrastructure_errors_not_task_failures(tmp_path: Path)
 def test_a_missing_declared_input_stops_the_stage_from_running(tmp_path: Path) -> None:
     def add_wipe(b: dict[str, Any]) -> None:
         b["flows"]["default"]["spec"]["task"].insert(1, entry("wipe", [], ["src"]))
-        wipe = stage("wipe", environment=None, unenforced=["read", "write", "network"])
+        wipe = stage("wipe", environment=None, unenforced=["read", "write"])
         wipe["spec"]["run"]["command"] = [
             sys.executable,
             "-c",
@@ -191,7 +191,7 @@ def test_a_missing_declared_input_stops_the_stage_from_running(tmp_path: Path) -
         and rows["build-check"]["check"] == "RT_INPUT_MISSING"
     )
     assert ("build-check", "task_01", 1) not in h.stub.calls
-    assert rows["wipe"]["unenforced"] == ["read", "write", "network"]
+    assert rows["wipe"]["unenforced"] == ["read", "write"]
 
 
 def test_a_real_host_stage_runs_and_its_result_is_recorded(tmp_path: Path) -> None:
@@ -205,7 +205,7 @@ def test_a_real_host_stage_runs_and_its_result_is_recorded(tmp_path: Path) -> No
         s = stage(
             "report",
             environment=None,
-            unenforced=["read", "write", "network"],
+            unenforced=["read", "write"],
             env={"GREETING": "hello"},
         )
         s["spec"]["run"]["command"] = [sys.executable, "-c", script]
@@ -216,13 +216,13 @@ def test_a_real_host_stage_runs_and_its_result_is_recorded(tmp_path: Path) -> No
     row = summary.stages("task_02")[-1]
     assert (row["stage"], row["status"], row["summary"]) == ("report", "pass", "hello")
     assert (h.workspace / "report/host.txt").read_text(encoding="utf-8") == "hi"
-    assert row["unenforced"] == ["read", "write", "network"]
+    assert row["unenforced"] == ["read", "write"]
 
 
 def test_a_host_stage_over_its_time_is_an_error_with_the_timeout_check(tmp_path: Path) -> None:
     def slow(b: dict[str, Any]) -> None:
         s = stage(
-            "report", environment=None, unenforced=["read", "write", "network"], timeout_seconds=1
+            "report", environment=None, unenforced=["read", "write"], timeout_seconds=1
         )
         s["spec"]["run"]["command"] = [sys.executable, "-c", "import time; time.sleep(30)"]
         b["stages"]["report"] = s

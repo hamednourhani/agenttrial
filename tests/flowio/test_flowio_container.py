@@ -25,7 +25,22 @@ def image() -> str:
     return IMAGE
 
 
-def _call(tmp: Path, **kw: Any) -> StageCall:
+def _call(
+    tmp: Path,
+    *,
+    command: tuple[str, ...] = ("python", "-c", "pass"),
+    env: dict[str, str] | None = None,
+    pass_env: tuple[str, ...] = (),
+    host: dict[str, str] | None = None,
+    network: str = "none",
+    limits: dict[str, Any] | None = None,
+    **kw: Any,
+) -> StageCall:
+    run: dict[str, Any] = {"command": list(command), "env": env or {"K": "v"}, "network": network}
+    if pass_env:
+        run["pass_env"] = list(pass_env)
+    if limits:
+        run["limits"] = limits
     ws = tmp / "ws"
     for d in ("a", "b", "c"):
         (ws / d).mkdir(parents=True, exist_ok=True)
@@ -34,15 +49,14 @@ def _call(tmp: Path, **kw: Any) -> StageCall:
         "stage": "s",
         "unit": "u",
         "attempt": 1,
-        "command": ("python", "-c", "pass"),
-        "env": {"K": "v"},
         "workspace": ws,
         "read": ("a",),
         "write": ("b",),
         "result_dir": tmp / "res",
         "results": {},
         "timeout_seconds": 20,
-        "network": "none",
+        "run": run,
+        "host": host or {},
         "settings": {"image": IMAGE},
     }
     base.update(kw)
@@ -72,7 +86,10 @@ def test_a_temp_folder_can_run_programs_only_when_the_environment_says_so(tmp_pa
 
 def test_secret_values_never_appear_in_the_command_line(tmp_path: Path) -> None:
     call = _call(
-        tmp_path, env={"API_TOKEN": "tok-" + "123456", "MODE": "x"}, secrets=("API_TOKEN",)
+        tmp_path,
+        env={"MODE": "x"},
+        pass_env=("API_TOKEN",),
+        host={"API_TOKEN": "tok-" + "123456"},
     )
     cmd = build_command(call, "n", 1, 1)
     assert "tok-123456" not in " ".join(cmd) and "API_TOKEN" in cmd and "MODE=x" in cmd
@@ -101,8 +118,9 @@ def test_a_real_container_sees_only_its_folders_and_cannot_use_the_network(tmp_p
     call = _call(
         tmp_path,
         command=("python", "-c", script),
-        env={"K": "v", "API_TOKEN": "s3cret"},
-        secrets=("API_TOKEN",),
+        env={"K": "v"},
+        pass_env=("API_TOKEN",),
+        host={"API_TOKEN": "s3cret"},
     )
     out = ContainerEnvironment().run(call)
     assert out.kind == "exited" and out.exit_code == 0, out.log
@@ -127,13 +145,15 @@ def test_a_container_over_its_time_is_stopped(tmp_path: Path) -> None:
 def test_requirements_list_a_missing_image_and_an_unknown_engine() -> None:
     from agenttrial.flow.model import EnvDef, StageDef
 
-    s = StageDef("s", ("x",), "e")
+    s = StageDef("s", "e", {"command": ["x"]})
     comp = ContainerEnvironment()
-    assert comp.requirements([(s, EnvDef("e", "container", {"image": IMAGE}))]) == []
-    missing = comp.requirements([(s, EnvDef("e", "container", {"image": "no-such-image:never"}))])
+    assert comp.requirements([(s, EnvDef("e", "container", {"image": IMAGE}))], {}) == []
+    missing = comp.requirements(
+        [(s, EnvDef("e", "container", {"image": "no-such-image:never"}))], {}
+    )
     assert len(missing) == 1 and "not available locally" in missing[0]
     odd = comp.requirements(
-        [(s, EnvDef("e", "container", {"engine": "no-such-engine", "image": "x", "bogus": 1}))]
+        [(s, EnvDef("e", "container", {"engine": "no-such-engine", "image": "x", "bogus": 1}))], {}
     )
     assert any("was not found" in p for p in odd) and any(
         "unknown setting 'bogus'" in p for p in odd
@@ -165,9 +185,30 @@ def test_a_flow_runs_a_stage_in_a_container_end_to_end(tmp_path: Path) -> None:
 
 def test_engine_args_cannot_widen_access_and_stage_limits_win(tmp_path: Path) -> None:
     env = EnvDef("e", "container", {"image": IMAGE, "engine_args": ["--privileged", "-v=/:/x"]})
-    stage = StageDef("s", ("true",), "e")
-    problems = ContainerEnvironment().requirements([(stage, env)])
+    stage = StageDef("s", "e", {"command": ["true"]})
+    problems = ContainerEnvironment().requirements([(stage, env)], {})
     assert sum("engine_args may not use" in p for p in problems) == 2
     call = _call(tmp_path, settings={"image": IMAGE, "limits": {"cpus": 1}}, limits={"cpus": 2})
     cmd = build_command(call, "n", 1, 1)
     assert cmd[cmd.index("--cpus") + 1] == "2"
+
+
+def test_the_container_environment_owns_its_run_block_and_checks_it() -> None:
+    comp = ContainerEnvironment()
+    good = {"command": ["x"], "env": {"A": "b"}, "pass_env": ["K"], "network": "none"}
+    assert comp.check_run(good) == []
+    bad = comp.check_run({"command": "x y", "network": 5, "limits": {"gpus": 1}, "zzz": 1})
+    assert len(bad) == 4  # command, network, limits, unknown key
+    # a stage that names a host variable that is not set is stopped before the run
+    missing = comp.requirements(
+        [(StageDef("s", "e", good), EnvDef("e", "container", {"image": IMAGE}))], {}
+    )
+    assert any("takes K from the host" in p for p in missing)
+
+
+def test_the_container_environment_tells_the_plan_about_its_own_settings() -> None:
+    comp = ContainerEnvironment()
+    cell, notes = comp.describe({"command": ["x"], "network": "bridge", "pass_env": ["K"]})
+    assert "net:bridge" in cell and "K" in cell
+    assert notes == ["network is 'bridge'", "receives K from the host environment"]
+    assert comp.describe({"command": ["x"]}) == ("net:none  -", [])

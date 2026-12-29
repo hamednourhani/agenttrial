@@ -20,7 +20,7 @@ The runner keeps no notes file; read the run itself and state each of these and 
 
 | What you see | What it means for comparison |
 | --- | --- |
-| A different `--max-rounds` or `--max-task-tokens` on a resume | The run had different limits for part of it; say which task and the old and new values |
+| A different `--max-rounds` on a resume | The run had a different round limit for part of it; say which task and the old and new values |
 | `results/stalled/` exists | A task was restarted after a stall; cost includes the earlier attempt |
 | Attempt 2 or more of a stage in `record.jsonl` | A retry happened (see its `check` code) |
 | `--fork-from` in the arm or run | The run started from another run's code; inherited tasks and their cost belong to the source |

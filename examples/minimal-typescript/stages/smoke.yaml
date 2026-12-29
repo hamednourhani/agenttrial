@@ -4,8 +4,9 @@
   "name": "smoke",
   "title": "Smoke check: does the TypeScript (Node.js 24, types stripped, no build step) program build?",
   "spec": {
+    "environment": "checks-image",
+    "timeout_seconds": 900,
     "run": {
-      "environment": "checks-image",
       "command": [
         "python3",
         "/opt/stage/check.py",
@@ -14,8 +15,7 @@
       "env": {
         "BUILD_COMMAND": "node -e \"require('node:module').stripTypeScriptTypes(require('node:fs').readFileSync('src/main.ts','utf8'))\"",
         "TIMEOUT_SECONDS": "120"
-      },
-      "timeout_seconds": 900
+      }
     }
   }
 }

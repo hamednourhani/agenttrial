@@ -18,7 +18,6 @@ from agenttrial.flow import (
     FlowRunner,
     ForkSpec,
     FrozenMismatch,
-    HostEnvironment,
     NotConfirmed,
     PreflightError,
     RunOptions,
@@ -28,7 +27,6 @@ from agenttrial.flow import (
 from agenttrial.flow.state import StateStore
 from agenttrial.flowio.armgen import arm_matches, copy_suite_arm, write_arm
 from agenttrial.flowio.bundle import LoadError
-from agenttrial.flowio.container import ContainerEnvironment
 from agenttrial.flowio.experiment import (
     GITIGNORE,
     Experiment,
@@ -40,6 +38,7 @@ from agenttrial.flowio.experiment import (
     suite_matches,
 )
 from agenttrial.flowio.locks import LockHeld, RunLock
+from agenttrial.flowio.registry import default_registry
 
 _FORK_RE = re.compile(
     r"^(?:(?P<exp>[^/:@]+)/)?(?P<arm>[^/:@]+)(?::(?P<run>[^/:@]+))?(?:@(?P<task>[^/:@]+))?$"
@@ -58,7 +57,6 @@ class RunRequest:
     fork_from: str | None = None
     confirm: Callable[[str], bool] = lambda plan: True
     max_iters: int | None = None
-    max_task_tokens: int | None = None
 
 
 @dataclass
@@ -85,14 +83,9 @@ def _fail(req: RunRequest, code: int, err: str, message: str) -> RunOutcome:
     )
 
 
-def _registry() -> dict[str, Any]:
-    return {"host": HostEnvironment(), "container": ContainerEnvironment()}
-
-
-def _environ(flow: CompiledFlow) -> dict[str, str]:
-    """Only the host variables that stage definitions ask for (`pass_env`), by their own names."""
-    wanted = {n for s in flow.stages.values() for n in s.pass_env}
-    return {n: os.environ[n] for n in sorted(wanted) if n in os.environ}
+def _environ() -> dict[str, str]:
+    """The host's variables. Each environment takes only what its stages' `run` blocks name."""
+    return dict(os.environ)
 
 
 def _ensure_arm(exp: Experiment, req: RunRequest) -> None:
@@ -177,7 +170,7 @@ def _fork_spec(req: RunRequest, exp: Experiment) -> ForkSpec:
 
 
 def _options(req: RunRequest, until: str | None, fork: ForkSpec | None) -> RunOptions:
-    return RunOptions(req.max_iters, req.max_task_tokens, None, until, fork)
+    return RunOptions(req.max_iters, until, fork)
 
 
 def _export_code(exp: Experiment, arm: str, run_id: str) -> None:
@@ -272,9 +265,9 @@ def _execute(req: RunRequest) -> RunOutcome:
             flow,
             run_dir,
             workspace,
-            _registry(),
+            default_registry(),
             req.confirm,
-            environ=_environ(flow),
+            environ=_environ(),
             options=_options(req, until, fork),
         )
         summary = runner.run(resume=resume)

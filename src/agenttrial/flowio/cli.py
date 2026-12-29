@@ -17,6 +17,7 @@ from typing import Any
 from agenttrial.flow import render_plan
 from agenttrial.flowio.bundle import validate_suite
 from agenttrial.flowio.experiment import ExperimentError, open_experiment
+from agenttrial.flowio.registry import default_registry
 from agenttrial.flowio.report import render_report
 from agenttrial.flowio.running import RunRequest, execute, run_status
 
@@ -41,7 +42,7 @@ def _inspect(args: argparse.Namespace) -> int:
     _emit(
         args,
         {"ok": True, "hash": flow.hash, "tasks": [t.id for t in flow.tasks]},
-        render_plan(flow),
+        render_plan(flow, default_registry()),
     )
     return 0
 
@@ -70,7 +71,6 @@ def _run(args: argparse.Namespace) -> int:
         fork_from=args.fork_from,
         confirm=_confirm(args),
         max_iters=args.max_rounds,
-        max_task_tokens=args.max_task_tokens,
     )
     out = execute(req)
     doc: dict[str, Any] = {
@@ -160,7 +160,6 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--yes", action="store_true")
     r.add_argument("--treatment")
     r.add_argument("--max-rounds", "--max-iters", dest="max_rounds", type=_non_negative)
-    r.add_argument("--max-task-tokens", type=_non_negative)
     r.set_defaults(fn=_run)
     return p
 

@@ -40,12 +40,9 @@ def _doc(kind: str, version: str, name: str, spec: dict[str, Any]) -> str:
 
 
 def _stage(name: str, script: str, env: dict[str, str] | None = None) -> str:
-    run = {
-        "command": [sys.executable, f"scripts/{script}"],
-        "env": env or {},
-        "environment": "here",
-    }
-    return _doc("Stage", "v1", name, {"run": run, "unenforced": ["read", "write", "network"]})
+    run = {"command": [sys.executable, f"scripts/{script}"], "env": env or {}}
+    spec = {"run": run, "environment": "here", "unenforced": ["read", "write"]}
+    return _doc("Stage", "v1", name, spec)
 
 
 def make_suite(root: Path, tasks: int = 3) -> Path:

@@ -47,7 +47,7 @@ Three families. A code is stable; the wording may be improved.
 
 **Suite compile (`validate`, exit 3).** `SHAPE` (a file does not match its kind; also a duplicate task id), `NAME_MISMATCH`, `FLOW_UNKNOWN`, `STAGE_UNKNOWN`, `STAGE_TWICE`, `ENV_UNKNOWN`, `FILE_MISSING`, `DATA_OVERLAP`, `READ_UNPROVIDED`, `WRITE_OVERLAPS_SUITE`, `RESULTS_NOT_EARLIER`, `ARM_UNKNOWN`, `ARM_STAGE_UNKNOWN`, `ARM_INSERT_POINT`, `ARM_STAGE_EXISTS`, `ARM_STAGE_MISSING`, `LOOP_DECIDER`.
 
-**Preflight (before the first stage).** `ENV_TYPE_MISSING`, `UNENFORCED`, `REQUIREMENT` (for example a missing image or engine), `PASS_ENV_UNSET` (a variable a stage takes from the host is not set), `GIT_MISSING`.
+**Preflight (before the first stage).** `ENV_TYPE_MISSING`, `UNENFORCED`, `REQUIREMENT` (for example a missing image or engine, or a variable a stage takes from the host that is not set), `RUN_INVALID` (a stage's `run` block is not accepted by its environment), `GIT_MISSING`.
 
 **Runtime (recorded in the run).** `RT_INPUT_MISSING`, `RT_RESULT_MISSING`, `RT_RESULT_INVALID`, `RT_TIMEOUT`, `RT_CRASH` (all are infrastructure errors), `RT_SCRUB`, `RT_SKIPPED`, `RT_BRAKE_TASK_TIMEOUT` and `RT_BRAKE_TOKEN_CAP` (a task stopped by a limit, not a fail), `RT_LOOP_STALLED` (a loop used all its rounds without a pass; resumable), `RT_LOOP_STAGE_ERROR` (a stage error inside a loop; resumable), `RT_ATTEMPTS_EXHAUSTED`, `RT_FROZEN_MISMATCH` (a resume with a changed flow or arm is refused), `RT_NOT_CONFIRMED`.
 

@@ -26,10 +26,9 @@ The plan is the important part. In this suite the stage that writes the code can
 
 ## 3. Run it for free with the stub arm
 
-An **arm** is a folder with a `treatment.yaml`: what differs in this run. The suite ships one, `examples/minimal/treatments/stub/`, which makes the code stage replay a script, so the run costs nothing.
+An **arm** is a folder with a `treatment.yaml`: what differs in this run. The suite ships one, `examples/minimal/treatments/stub/`, which makes the code stage replay a script and take no key, so the run costs nothing.
 
 ```bash
-export AGENT_API_KEY=unused      # the blueprint's code stage declares a key; the stub ignores it
 uv run agenttrial run --runs-root ~/runs --experiment try-01 \
   --suite examples/minimal --arm stub --yes
 ```
@@ -76,6 +75,6 @@ Have a 0.x suite (a folder with `suite.json`)? The blueprint has a script for it
 
 - **Compare setups:** a second arm folder in the same experiment (for example the first one plus a context guide listed under `files:`); arms never share a workspace. See [running experiments](experiments.md).
 - **Fork:** `--fork-from other-arm:run-01@task_05 --run-id run-02` starts from another run's code after `task_05`; `--fork-from other-experiment/arm:run-01@task_05` takes it from another experiment.
-- **Limits:** `--max-rounds` (rounds per task; `--max-iters` still works) and `--max-task-tokens`.
+- **Limits:** `--max-rounds` (rounds per task; `--max-iters` still works). A stage's own budget (the Python agent's `MAX_TASK_TOKENS`) is set in its `run.env`.
 - **Your own flow, stages or language:** edit the files of the blueprint (see its [README](../../blueprints/longitudinal-python/README.md), "What you can change"), or read [the schemas](../../schemas/README.md) and [ADR-0013](../adr/0013-flow-runner-and-stage-model.md).
 - **All commands and flags:** [cli.md](../reference/cli.md).

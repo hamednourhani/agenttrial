@@ -3,6 +3,6 @@ version: v1
 name: report
 title: Report (any script, any image)
 spec:
+  environment: report-image
   run:
-    environment: report-image
     command: [python, /workspace/scripts/make_report.py]

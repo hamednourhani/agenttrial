@@ -4,8 +4,9 @@
   "name": "gate",
   "title": "Gate (cumulative black-box scenarios over JSON lines)",
   "spec": {
+    "environment": "checks-image",
+    "timeout_seconds": 900,
     "run": {
-      "environment": "checks-image",
       "command": [
         "python3",
         "/opt/stage/check.py",
@@ -16,8 +17,7 @@
         "RUN_COMMAND": "java -cp build/classes/java/main Main",
         "TIMEOUT_SECONDS": "300",
         "STEP_TIMEOUT_SECONDS": "10"
-      },
-      "timeout_seconds": 900
+      }
     }
   }
 }

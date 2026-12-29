@@ -12,14 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from agenttrial.flow import (
-    CHECKS,
-    PREFLIGHT_CHECKS,
-    RUNTIME_CHECKS,
-    Environment,
-    HostEnvironment,
-    StubEnvironment,
-)
+from agenttrial.flow import CHECKS, PREFLIGHT_CHECKS, RUNTIME_CHECKS, Environment, HostEnvironment
+from stub_environment import StubEnvironment
 
 ROOT = Path(__file__).resolve().parents[2]
 FLOW = ROOT / "src/agenttrial/flow"
@@ -30,19 +24,20 @@ MODULES = sorted(p for p in FLOW.glob("*.py"))
 # Lower layers never import higher ones. Pure modules also import no I/O module.
 LAYERS: dict[str, int] = {
     "errors": 0,
+    "contract": 0,
     "paths": 0,
     "model": 0,
     "kinds": 1,
     "scrub": 1,
     "environment": 1,
     "state": 1,
+    "process": 1,
     "arm": 2,
     "plan": 2,
     "recording": 2,
     "options": 0,
     "snapshot": 2,
     "host": 2,
-    "stub": 2,
     "attempt": 2,
     "compile": 3,
     "preflight": 3,
@@ -50,7 +45,7 @@ LAYERS: dict[str, int] = {
     "runner": 4,
     "__init__": 5,
 }
-PURE = ("errors", "paths", "model", "kinds", "arm", "compile", "plan", "scrub")
+PURE = ("errors", "contract", "paths", "model", "kinds", "arm", "compile", "plan", "scrub")
 IO_MODULES = {
     "os",
     "subprocess",
@@ -64,6 +59,7 @@ IO_MODULES = {
     "secrets",
     "tempfile",
 }
+ENV_METHODS = ("check_run", "requirements", "secrets", "describe", "capabilities", "run")
 MAX_MODULE_LINES = 430  # ratchet: lower it when runner.py is split, never raise it
 MAX_FUNCTION_LINES = 60
 BANNED_TERMS = (
@@ -218,19 +214,19 @@ def test_the_runner_is_blind_it_never_names_pass_or_fail() -> None:
 
 def test_the_runner_only_talks_to_environments_through_the_contract() -> None:
     imports = _imports(FLOW / "runner.py")
-    assert not {"agenttrial.flow.host", "agenttrial.flow.stub"} & imports
+    assert not {"agenttrial.flow.host", "agenttrial.flow.process"} & imports
 
 
 def test_environment_components_implement_the_contract() -> None:
     for component in (HostEnvironment, StubEnvironment):
-        for method in ("requirements", "capabilities", "run"):
+        for method in ENV_METHODS:
             assert callable(getattr(component, method)), f"{component.__name__}.{method}"
-    assert {"requirements", "capabilities", "run"} <= set(vars(Environment))
+    assert set(ENV_METHODS) <= set(vars(Environment))
 
 
 def test_enforced_scopes_are_a_subset_of_the_known_scopes() -> None:
     assert HostEnvironment().capabilities().enforces == frozenset()
-    assert StubEnvironment({}).capabilities().enforces <= {"read", "write", "network"}
+    assert StubEnvironment({}).capabilities().enforces <= {"read", "write"}
 
 
 def test_every_code_in_the_source_is_declared_and_every_declared_code_is_used() -> None:
@@ -311,6 +307,5 @@ def test_the_command_line_has_no_flag_that_changes_a_stage() -> None:
     allowed = {
         "-h", "--help", "--runs-root", "--experiment", "--suite", "--arm", "--treatment",
         "--run-id", "--tasks", "--fork-from", "--yes", "--max-rounds", "--max-iters",
-        "--max-task-tokens",
     }  # fmt: skip
     assert flags == allowed, f"unexpected run flags: {sorted(flags ^ allowed)}"

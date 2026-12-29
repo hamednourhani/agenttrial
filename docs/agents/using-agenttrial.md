@@ -16,7 +16,7 @@ Results and `--json` go to standard output; progress and warnings go to standard
 
 1. **New experiment:** `--suite <path> --arm <name> --runs-root <dir> --experiment <id>`. The suite is compiled first; a bad suite creates nothing. It is then frozen.
 2. **Another arm:** omit `--suite`; give `--arm <new> --treatment <folder>` (a folder with a `treatment.yaml` whose `name` is the arm).
-3. **Resume:** repeat the same command. The same `--treatment` folder is fine; a changed one is refused (use a new arm). Limits (`--max-rounds`, `--max-task-tokens`) may change.
+3. **Resume:** repeat the same command. The same `--treatment` folder is fine; a changed one is refused (use a new arm). The round limit (`--max-rounds`) may change.
 4. **Fork:** `--arm <new> --run-id <new> --fork-from [<experiment>/]<arm>[:<run>][@<task>]`.
 
 ## 3. Read the exit code
@@ -34,7 +34,7 @@ Results and `--json` go to standard output; progress and warnings go to standard
 
 ## 4. Safety and cost rules
 
-- **Before a real run:** show the plan, the task count and the token limit; offer the free stub arm first (an arm folder whose treatment makes the code stage replay a script; the example suite ships one).
+- **Before a real run:** show the plan, the task count and the stage's own token budget; offer the free stub arm first (an arm folder whose treatment makes the code stage replay a script; the example suite ships one).
 - **Never edit** `snapshot/`, `arms/` or anything under `runs/` by hand.
 - **Never pass a secret value:** keys are host variables that a stage file lists under `pass_env`; export them in the shell, never on a command line or in a file.
 - **Never re-run finished tasks by hand;** resume skips them.

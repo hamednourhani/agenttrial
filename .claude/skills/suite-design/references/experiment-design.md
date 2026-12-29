@@ -9,7 +9,7 @@ An experiment answers one question by changing **one thing**. If the user wants 
 What can vary (the treatment flags of the blueprint; another flow changes its own treatment file):
 - **Context** (files the arm's `treatment.yaml` places in the workspace): rules, guides, architecture notes, prompts, skill text. This is how guides and skills are tested.
 - **Model** (`MODEL` in the arm) behind the same OpenAI-compatible endpoint.
-- **Limits** (`--max-rounds`, `--max-task-tokens`): useful only when the question is about budgets.
+- **Limits** (`--max-rounds`, and a stage's own budget such as `MAX_TASK_TOKENS` in the agent stage's `run.env`): useful only when the question is about budgets.
 
 ## 2. Number of arms
 

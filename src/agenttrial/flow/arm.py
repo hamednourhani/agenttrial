@@ -56,13 +56,21 @@ def _change_stage(
         entry["enabled"] = False
     for key, add in (("read", "read_add"), ("write", "write_add"), ("results", "results_add")):
         entry[key] += [x for x in change.get(add, []) if x not in entry[key]]
-    if "env" in change or "command" in change:
+    if "run" in change:
         doc = copy.deepcopy(stage_docs[name])
-        run = doc["spec"]["run"]
-        run.setdefault("env", {}).update(change.get("env", {}))
-        if "command" in change:
-            run["command"] = list(change["command"])
+        doc["spec"]["run"] = _merge(doc["spec"]["run"], change["run"])
         stage_docs[name] = doc
+
+
+def _merge(base: Mapping[str, Any], over: Mapping[str, Any]) -> dict[str, Any]:
+    """Mappings merge key by key; anything else (text, list, number) is replaced."""
+    out = dict(base)
+    for key, value in over.items():
+        if isinstance(value, Mapping) and isinstance(out.get(key), Mapping):
+            out[key] = _merge(out[key], value)
+        else:
+            out[key] = copy.deepcopy(value)
+    return out
 
 
 def _add_stage(

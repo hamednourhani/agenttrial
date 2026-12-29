@@ -85,7 +85,7 @@ class FlowRunner:
         self.snap = Snapshots(self.run_dir / "git", self.workspace, flow.tracked_paths())
         self.store = StateStore(self.run_dir / "state.yaml")
         self.exec = StageExecutor(
-            flow, self.recorder, registry, self.environ, self.workspace, clock, self.opts.env or {}
+            flow, self.recorder, registry, self.environ, self.workspace, clock
         )
         self._last = 0.0
 
@@ -123,10 +123,6 @@ class FlowRunner:
                 break
         return self.summary()
 
-    def _task_cap(self) -> int | None:
-        given = self.opts.task_tokens
-        return given if given is not None else self.flow.task_token_limit
-
     def _round_cap(self, declared: int) -> int:
         given = self.opts.max_rounds
         return given if given is not None else declared
@@ -137,8 +133,6 @@ class FlowRunner:
             {
                 "event": "limits",
                 "max_rounds": o.max_rounds,
-                "task_tokens": o.task_tokens,
-                "env_overrides": {k: sorted(v) for k, v in (o.env or {}).items()},
                 "until": o.until,
             }
         )
@@ -172,7 +166,7 @@ class FlowRunner:
         marker = self.run_dir / "confirmed"
         if marker.is_file() and marker.read_text(encoding="utf-8") == self.flow.hash:
             return
-        plan = render_plan(self.flow)
+        plan = render_plan(self.flow, self.registry)
         if not self.confirm(plan):
             why = "RT_NOT_CONFIRMED: the access plan was not confirmed; nothing was run"
             raise NotConfirmed(why)
@@ -218,8 +212,10 @@ class FlowRunner:
         target.write_text(text, encoding="utf-8")
 
     def _make_scrubber(self) -> Scrubber:
-        names = {n for s in self.flow.stages.values() for n in s.pass_env}
-        secret_values = {n: self.environ[n] for n in names if n in self.environ}
+        secret_values: dict[str, str] = {}
+        for s in self.flow.stages.values():
+            component = self.registry[self.flow.environments[s.environment].type]
+            secret_values.update(component.secrets(s.run, self.environ))
         canaries = {
             label: (self.workspace / rel).read_text(encoding="utf-8").strip()
             for label, rel in self.flow.canaries
@@ -244,7 +240,7 @@ class FlowRunner:
             resuming = False
         if not resuming:
             st.task, st.position, st.task_elapsed_seconds = unit.name, unit.entries[0].stage, 0.0
-            st.stop_reason, st.stalled, st.round, st.task_tokens = None, False, 0, 0
+            st.stop_reason, st.stalled, st.round = None, False, 0
             st.base_commit = st.last_commit
             st.stages = {e.stage: StageProgress() for e in unit.entries}
         if unit.kind == "task":
@@ -292,9 +288,6 @@ class FlowRunner:
         limit = self.flow.task_timeout_seconds if unit.kind == "task" else None
         if limit is not None and st.task_elapsed_seconds >= limit:
             return "task_timeout"
-        cap = self._task_cap()
-        if cap is not None and unit.kind == "task" and st.task_tokens >= cap:
-            return "token_cap"
         return None
 
     def _stop(self, unit: Unit, reason: str, check: str) -> None:
@@ -304,7 +297,7 @@ class FlowRunner:
         )
 
     def _brake(self, unit: Unit, reason: str) -> None:
-        check = "RT_BRAKE_TASK_TIMEOUT" if reason == "task_timeout" else "RT_BRAKE_TOKEN_CAP"
+        check = "RT_BRAKE_TASK_TIMEOUT"
         self._stop(unit, reason, check)
         for entry in unit.entries:
             if self.state.stages[entry.stage].status not in FINAL:
@@ -368,7 +361,7 @@ class FlowRunner:
         prog = self.state.stages[entry.stage]
         result = runner_result("skipped", check, reason)
         self.exec.record_not_run(
-            unit, entry, max(prog.attempts, 1), self._loop_round(entry), result
+            unit, entry, max(prog.attempts, 1), self._loop_round(entry), result, check
         )
         prog.status = "skipped"
         self.store.save(self.state)
@@ -379,9 +372,6 @@ class FlowRunner:
             "AGENTTRIAL_ROUND": str(rnd),
             "AGENTTRIAL_ATTEMPT": str(n),
         }
-        cap = self._task_cap()
-        if cap is not None and unit.kind == "task":
-            env["AGENTTRIAL_TOKENS_LEFT"] = str(max(0, cap - self.state.task_tokens))
         return env
 
     def _run_stage(self, unit: Unit, entry: Entry) -> None:
@@ -396,7 +386,9 @@ class FlowRunner:
                     "an interrupted attempt still counts"
                 )
                 result = runner_result("error", "RT_ATTEMPTS_EXHAUSTED", msg)
-                self.exec.record_not_run(unit, entry, prog.attempts + 1, rnd, result)
+                self.exec.record_not_run(
+                    unit, entry, prog.attempts + 1, rnd, result, "RT_ATTEMPTS_EXHAUSTED"
+                )
                 prog.status = "error"
                 self.store.save(self.state)
                 return
@@ -408,17 +400,9 @@ class FlowRunner:
             extra = self._extra_env(unit, prog.attempts, rnd)
             result, cause = self.exec.run_attempt(unit, entry, prog.attempts, rnd, extra)
             prog.status = result["status"]
-            self._count_tokens(result)
             self._advance()
             self.store.save(self.state)
             retry = cause in stage.retry_when and prog.attempts < stage.retry_max
             if result["status"] == "error" and retry:
                 continue
             return
-
-    def _count_tokens(self, result: Mapping[str, Any]) -> None:
-        usage = result.get("usage")
-        if isinstance(usage, dict):
-            self.state.task_tokens += int(usage.get("tokens_in", 0)) + int(
-                usage.get("tokens_out", 0)
-            )

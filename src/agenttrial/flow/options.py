@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,7 +20,5 @@ class RunOptions:
     """What may change between invocations of the same frozen run (operational limits)."""
 
     max_rounds: int | None = None
-    task_tokens: int | None = None
-    env: Mapping[str, Mapping[str, str]] | None = None  # stage -> extra variables
     until: str | None = None  # stop after this task
     fork: ForkSpec | None = None

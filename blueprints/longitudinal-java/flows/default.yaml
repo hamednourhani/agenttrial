@@ -19,5 +19,3 @@ spec:
     - stage: metrics
       read: [code]
       write: []
-  limits:
-    task_tokens: 20000000

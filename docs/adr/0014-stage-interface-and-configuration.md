@@ -9,11 +9,11 @@
 If every stage is an image (or a host command) plus a command, the runner needs one small contract with the stage, independent of language, model or provider.
 
 ## Decision
-1. **A stage is configured only through command arguments and environment variables.** `run.env` holds fixed, non-secret values; `run.pass_env` holds names whose values come from the host (secrets such as an API key). There is no settings file and no other channel. If a program needs its own config, a small wrapper inside the image reads the arguments and variables and acts on them. The wrapper belongs to the image and the blueprints, not to core.
+1. **A stage is configured only through command arguments and environment variables.** `run.env` holds fixed, non-secret values; `run.pass_env` holds names whose values come from the host (secrets such as an API key). There is no settings file and no other channel. The whole `run` block is the environment's: the runner never opens it ([ADR-0023](0023-the-runner-is-blind-to-stages.md)). If a program needs its own config, a small wrapper inside the image reads the arguments and variables and acts on them. The wrapper belongs to the image and the blueprints, not to core.
 2. **Files in, files out.** A stage sees the workspace paths the flow lists, at the same relative paths under `/workspace` (read paths read only, write paths writable), a writable `/result` where it writes `result.json`, and read-only `/results/<stage>/` for the results of stages the flow lists ([ADR-0015](0015-access-enforcement.md)). Nothing else is mounted.
-3. **Result:** `{status: pass|fail|error|skipped, summary, details?, usage?}`. `usage` (tokens, cost, steps) is optional and self-reported; reports label it so. A stage that omits it is recorded as `usage: not reported`, never silently blank and never a failure.
+3. **Result:** `{status: pass|fail|error|skipped, summary, details?, usage?}`. `usage` is optional, free-form and self-reported (a model stage reports tokens and cost; another stage reports what it likes); the runner never reads it and the report sums the numbers by key name. A stage that omits it is recorded as `usage: not reported`, never silently blank and never a failure.
 4. **Run-time checks:** an invalid or missing `result.json` is `error`; a crash or timeout is an infrastructure `error`, never a task failure. A stage cannot write outside its write paths and `/result` because nothing else is writable.
-5. **Who limits what:** the runner enforces wall time, CPU and memory. Step and token caps are the stage's own job.
+5. **Who limits what:** the runner keeps the attempt's time limit and the loop's round limit; the environment enforces CPU and memory. Step and token caps are the stage's own job.
 
 ## Consequences & Trade-Offs
 - **Pros:** any language and any tool can be a stage; no library to install in the image; easy to test with stubs; no model schema in core.

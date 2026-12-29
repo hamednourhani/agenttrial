@@ -3,8 +3,8 @@ $id: urn:agenttrial:schema:stage:v1
 title: Stage (v1)
 description: >-
   What to run and where. A stage file grants NO access (the flow does) and
-  knows no role. A program is configured only through command arguments and
-  environment variables.
+  knows no role. What a stage runs is its `run` block, which the runner never
+  looks inside.
 type: object
 additionalProperties: false
 required: [kind, version, name, spec]
@@ -24,48 +24,27 @@ properties:
     required: [run]
     properties:
       description: {type: string}
+      environment:
+        description: >-
+          A name (an Environment file) or an inline environment spec. Omitted
+          means the host. The runner reads only this: it picks the component
+          that runs the stage.
+        oneOf:
+          - type: string
+          - type: object
       run:
+        description: >-
+          How to run the stage. OPAQUE to the runner: it is handed to the stage's
+          environment, which checks it against its own rules (a process
+          environment takes `command`, `env`, `pass_env`; the container one adds
+          `network` and `limits`). A treatment changes it by a deep merge.
         type: object
-        additionalProperties: false
-        required: [command]
-        properties:
-          environment:
-            description: >-
-              A name (an Environment file) or an inline environment spec. Omitted
-              means the host.
-            oneOf:
-              - type: string
-              - type: object
-          command:
-            description: Argument list. Never a shell string.
-            type: array
-            minItems: 1
-            items: {type: string}
-          env:
-            description: >-
-              Fixed, non-secret environment variables. With the command arguments,
-              the only way a stage is configured. A wrapper in the image may turn
-              them into whatever the program needs. A treatment may override them.
-            type: object
-            propertyNames: {pattern: "^[A-Z_][A-Z0-9_]*$"}
-            additionalProperties: {type: string}
-          pass_env:
-            description: >-
-              Names of variables whose values come from the host (secrets). Values
-              never appear in a file. The scrubber registers the names.
-            type: array
-            items: {type: string, pattern: "^[A-Z_][A-Z0-9_]*$"}
-            uniqueItems: true
-          network:
-            description: Passed unchanged to the environment's engine. Default none.
-            type: string
-          timeout_seconds: {type: integer, minimum: 1}
-          limits:
-            type: object
-            additionalProperties: false
-            properties:
-              cpus: {type: number, exclusiveMinimum: 0}
-              memory: {type: string, pattern: "^[0-9]+[kmgKMG]?$"}
+      timeout_seconds:
+        description: >-
+          The runner's own clock for one attempt. An attempt over it is recorded
+          as a timeout (an infrastructure error, never a task failure).
+        type: integer
+        minimum: 1
       retry:
         description: >-
           Applied by the RUNNER, never seen by the stage. Re-runs the stage when it
@@ -87,5 +66,5 @@ properties:
           Explicit, recorded opt-out for scopes the environment cannot enforce.
           Printed in the plan and written to the run log and the report.
         type: array
-        items: {enum: [read, write, network]}
+        items: {enum: [read, write]}
         uniqueItems: true

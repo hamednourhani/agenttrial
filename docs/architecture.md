@@ -35,16 +35,16 @@ flowchart LR
 
 - **Phase 1, blind.** The runner runs the stages in order and records each result. It knows folders, statuses and numbers; it does not know what is right.
 - **Phase 2, loops.** A `loop` runs its stages again (round 2, 3, ...) until its `decides` stage reports `pass`, or `max_rounds` is reached. The runner reads only that one status. Running out of rounds is a **stall**: the run stops, keeps everything, and resumes with the same command.
-- **Brakes.** A task has an optional token limit and time limit. A brake stops a task and notes why; it is not a fail.
+- **Brakes.** A task has a time limit and a loop has a round limit; the runner reads no result for either. A brake stops a task and notes why; it is not a fail. A stage that spends keeps its own budget.
 - **Retries.** A stage can be retried for the outcomes the flow names (for example a timeout), from a clean copy of its folders.
 
 The runner talks to a stage only through the `Environment` contract: a command, the folders to expose, environment variables, a timeout, limits. A stage writes `result.json` (`status`, `summary`, optional `details` and `usage`) and the runner stores it per attempt.
 
-**The runner is blind** ([ADR-0023](adr/0023-the-runner-is-blind-to-stages.md)). It runs the stages a flow lists, in order, and loops where the flow says so; it does not know which stage writes code, which judges, or whether a model exists. There is no command-line flag that changes a stage. What a stage is lives in its own file; what differs between arms is a treatment folder; a secret is a host variable a stage file names (`pass_env`). A test fails if the runner's source names a stage purpose.
+**The runner is blind** ([ADR-0023](adr/0023-the-runner-is-blind-to-stages.md)). It runs the stages a flow lists, in order, and loops where the flow says so; it does not know which stage writes code, which judges, or whether a model exists. There is no command-line flag that changes a stage. What a stage is lives in its own file; what differs between arms is a treatment folder; a secret is a host variable a stage names in its `run.pass_env`. The `run` block is opaque to the runner; only the stage's environment reads it. A test fails if the runner's source names a stage purpose.
 
 ## 4. What a stage can see
 
-There is **one shared workspace** per run. The flow lists, per stage, the folders it may `read` and `write`, and which earlier stages' `results` it receives. The environment enforces the list (a container mounts only those folders; the network is the stage's own setting, off by default). The runner shows this as an access matrix before the run and asks you to confirm it (`--yes` skips the question).
+There is **one shared workspace** per run. The flow lists, per stage, the folders it may `read` and `write`, and which earlier stages' `results` it receives. The environment enforces the list (a container mounts only those folders; the network is the stage's own `run` setting, off by default). The runner shows this as an access matrix before the run and asks you to confirm it (`--yes` skips the question).
 
 This is how hidden scenarios stay hidden: the stage that writes the code does not list the checks folder, so it is not mounted. A stage on the `host` environment cannot be enforced; the flow must say so with `unenforced`, and the plan prints a warning.
 

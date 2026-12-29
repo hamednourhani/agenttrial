@@ -24,12 +24,12 @@ Passing `--suite` creates the experiment: the suite is compiled first (a bad sui
 agenttrial run --runs-root <runs-root> --experiment <id> --suite <suite> --arm <control> --treatment <control-folder> --yes
 ```
 
-Optional flags, ask before adding: `--tasks task_01..task_03` (run a slice), `--max-rounds`, `--max-task-tokens`. `--max-iters` is an alias of `--max-rounds`. If the suite ships the arm in its `treatments/<arm>/` folder (the example ships `stub`), omit `--treatment`.
+Optional flags, ask before adding: `--tasks task_01..task_03` (run a slice), `--max-rounds`. `--max-iters` is an alias of `--max-rounds`. If the suite ships the arm in its `treatments/<arm>/` folder (the example ships `stub`), omit `--treatment`.
 
-Offline dry run with the scripted stub arm (no model, no cost). The stage may still list a key variable, so set any value:
+Offline dry run with the scripted stub arm (no model, no cost, no key; the arm drops the key the stage would take):
 
 ```bash
-AGENT_API_KEY=unused agenttrial run --runs-root <scratch-dir> --experiment <proof-id> --suite <suite> --arm reference --treatment <stub-arm-folder> --max-rounds 1 --yes
+agenttrial run --runs-root <scratch-dir> --experiment <proof-id> --suite <suite> --arm reference --treatment <stub-arm-folder> --max-rounds 1 --yes
 ```
 
 ## 3. Add another arm
@@ -52,7 +52,7 @@ agenttrial run --runs-root <runs-root> --experiment <id> --arm <arm> --run-id ru
 
 ## 5. Resume
 
-Run the same command again. A finished task is never repeated; a stalled task restarts from its start (its old results are kept aside). Raising `--max-rounds` or `--max-task-tokens` is allowed and is a deviation to disclose. A `--tasks` range that is already finished is refused (exit `5`): give the next range or drop `--tasks`.
+Run the same command again. A finished task is never repeated; a stalled task restarts from its start (its old results are kept aside). Raising `--max-rounds` is allowed and is a deviation to disclose. A `--tasks` range that is already finished is refused (exit `5`): give the next range or drop `--tasks`.
 
 ## 6. Fork
 

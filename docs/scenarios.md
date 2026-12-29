@@ -43,7 +43,7 @@ Today's loop: the gate says fail, the agent gets capped feedback, tries again, u
   - tests: {read: [src, scenarios], write: [build, feedback]}
 ```
 In the flow this is a `loop` group (ADR-0022): `loop: {max_rounds: 5, decides: tests, stages: [agent, tests]}`. The gate writes the capped `feedback/` folder, and the agent's `read` list includes it.
-**Verdict: Works.** Built: the loop, the deciding stage, stalls and the token brake.
+**Verdict: Works.** Built: the loop, the deciding stage, stalls and the time brake.
 
 ## S5. A stage crashes or times out
 
@@ -71,7 +71,7 @@ Arm `model-b` sets `MODEL: model-b` in the agent stage's environment variables. 
 
 ## S9. An extra stage that writes to a database
 
-A `persist` stage reads `report/`, needs the network and a password: `pass_env: [DB_PASSWORD]`, `network: bridge`. The plan warns: network on, and the variable name passed from the host (never the value). The scrubber labels any finding.
+A `persist` stage reads `report/`, needs the network and a password: `run.pass_env: [DB_PASSWORD]`, `run.network: bridge`. The plan warns: network on, and the variable name passed from the host (never the value). The scrubber labels any finding.
 **Verdict: Works.**
 
 ## S10. No container engine on this machine

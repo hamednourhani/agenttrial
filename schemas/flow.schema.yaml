@@ -49,12 +49,6 @@ properties:
             description: Active time per task. Time while a run was stopped does not count.
             type: integer
             minimum: 1
-          task_tokens:
-            description: >-
-              Tokens (in plus out, as the stages report them) one task may use. The runner
-              only counts; it tells stages how many are left in AGENTTRIAL_TOKENS_LEFT.
-            type: integer
-            minimum: 1
 $defs:
   loop:
     type: object

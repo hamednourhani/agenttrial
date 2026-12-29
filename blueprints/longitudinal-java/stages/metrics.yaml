@@ -4,13 +4,13 @@
   "name": "metrics",
   "title": "Code size (never gates)",
   "spec": {
+    "environment": "checks-image",
+    "timeout_seconds": 600,
     "run": {
-      "environment": "checks-image",
       "command": [
         "python3",
         "/opt/stage/metrics.py"
-      ],
-      "timeout_seconds": 600
+      ]
     }
   }
 }

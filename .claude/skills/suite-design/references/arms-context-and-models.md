@@ -14,7 +14,7 @@ An arm is a **folder**: `treatment.yaml` plus the files it brings. The `agenttri
 | Temperature, reasoning | `TEMPERATURE`, `REASONING_EFFORT` in the same `env` | sampling or reasoning effect |
 | Prices | `PRICE_INPUT_UNCACHED`, `PRICE_INPUT_CACHED`, `PRICE_OUTPUT` (USD per 1M tokens) | a cost in the report; keep identical across arms |
 
-`<stage>` is the name of the stage that talks to the model in this blueprint's flow (see its README); another flow names its own stage and settings. The key is never in the folder: the stage file lists the host variable it takes (`pass_env`), and you export it in the shell. Limits are not part of the arm: `--max-rounds` and `--max-task-tokens` are flags of `run`, may change on resume, and must be disclosed.
+`<stage>` is the name of the stage that talks to the model in this blueprint's flow (see its README); another flow names its own stage and settings. The key is never in the folder: the stage file lists the host variable it takes (`pass_env`), and you export it in the shell. `--max-rounds` is a flag of `run`; it may change on resume and must be disclosed. A stage's own budget (for example `MAX_TASK_TOKENS`) is part of its `run.env`, so it belongs to the arm. A treatment sets any stage value under `stages.<stage>.run`, and can also drop a key the stage would take (`pass_env: []`), as the stub arm does.
 
 The suite itself never changes between arms. Anything about an arm (guide, model, prices) stays in its folder, outside the suite (or in the suite's `treatments/` folder if you want it shipped, which is not treatment in the suite's data). A different flow or stage change is also written in the treatment (see the schemas).
 

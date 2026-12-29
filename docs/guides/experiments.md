@@ -43,7 +43,7 @@ Run the same command again. A finished task is never repeated.
 | exit 5 | a conflict: another process holds the run, the suite or arm changed, or the `--tasks` range is already finished | read the message; use a new `--arm` for a changed treatment |
 | exit 0 with `--tasks` | you asked for part of the tasks | give the next range, or drop `--tasks` |
 
-Raise a limit when resuming with `--max-rounds` or `--max-task-tokens`; limits are operational and may differ between invocations. The treatment may not change.
+Raise the round limit when resuming with `--max-rounds`; it is operational and may differ between invocations. The treatment may not change.
 
 ## Fork
 
@@ -73,5 +73,5 @@ uv run agenttrial report --runs-root ~/runs --experiment guide-test
 
 - Run the free stub first.
 - Use `--tasks` for a first look.
-- Set `--max-task-tokens` (the default flow brakes at 20 million tokens per task).
+- Check the stage's own budget (the Python agent stage stops spending at `MAX_TASK_TOKENS`, 20 million per task by default) and `--max-rounds`.
 - Keep keys in your shell: a stage's `pass_env` names the variable it takes from the host; the value is never written to a file or a command line.

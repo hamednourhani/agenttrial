@@ -4,8 +4,9 @@
   "name": "gate",
   "title": "Gate (cumulative black-box scenarios)",
   "spec": {
+    "environment": "checks-image",
+    "timeout_seconds": 900,
     "run": {
-      "environment": "checks-image",
       "command": [
         "python",
         "/opt/stage/gate.py"
@@ -15,8 +16,7 @@
         "TARGET": "app:create_system",
         "INVARIANT_HOOK": "",
         "TIMEOUT_SECONDS": "30"
-      },
-      "timeout_seconds": 900
+      }
     }
   }
 }

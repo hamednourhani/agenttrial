@@ -38,9 +38,7 @@ class StageExecutor:
         environ: Mapping[str, str],
         workspace: Path,
         clock: Callable[[], float],
-        overrides: Mapping[str, Mapping[str, str]] | None = None,
     ) -> None:
-        self.overrides = overrides or {}
         self.flow, self.recorder, self.registry = flow, recorder, registry
         self.environ, self.workspace, self.clock = environ, workspace, clock
         self.scrubber = Scrubber()
@@ -73,50 +71,53 @@ class StageExecutor:
         started = self.clock()
         exit_code: int | None = None
         cause: str | None = None
+        check: str | None = None
         if missing:
             result = runner_result("error", "RT_INPUT_MISSING", missing)
+            check = "RT_INPUT_MISSING"
             info, log = {"kind": "not_run"}, ""
         else:
-            env = {
-                **stage.env,
-                **self.overrides.get(entry.stage, {}),
-                **{k: self.environ[k] for k in stage.pass_env},
-                **extra_env,
-            }
             env_def = self.flow.environments[stage.environment]
             call = StageCall(
-                entry.stage,
-                unit.name,
-                n,
-                stage.command,
-                env,
-                self.workspace,
-                entry.read,
-                entry.write,
-                folder,
-                results,
-                stage.timeout_seconds,
-                stage.network,
-                env_def.spec,
-                stage.pass_env,
-                stage.limits,
+                stage=entry.stage,
+                unit=unit.name,
+                attempt=n,
+                workspace=self.workspace,
+                read=entry.read,
+                write=entry.write,
+                result_dir=folder,
+                results=results,
+                timeout_seconds=stage.timeout_seconds,
+                run=stage.run,
+                settings=env_def.spec,
+                facts=extra_env,
+                host=self.environ,
             )
             outcome = self.registry[env_def.type].run(call)
-            result, cause = interpret(outcome, folder, stage.timeout_seconds)
+            result, cause, check = interpret(outcome, folder, stage.timeout_seconds)
             info, log = {"kind": outcome.kind, "exit_code": outcome.exit_code}, outcome.log
             exit_code = outcome.exit_code
         findings = self._scrub_and_store(unit, entry, n, rnd, folder, result, info, log)
         self.record(
-            unit, entry, n, rnd, result, cause, exit_code, len(findings), self.clock() - started
+            unit,
+            entry,
+            n,
+            rnd,
+            result,
+            cause,
+            check,
+            exit_code,
+            len(findings),
+            self.clock() - started,
         )
         return result, cause
 
     def record_not_run(
-        self, unit: Unit, entry: Entry, n: int, rnd: int, result: dict[str, Any]
+        self, unit: Unit, entry: Entry, n: int, rnd: int, result: dict[str, Any], check: str
     ) -> None:
         folder = self.recorder.fresh_result_dir(unit.name, unit.kind, entry.stage, n, rnd)
         self.recorder.write_attempt(folder, result, {"kind": "not_run"}, "")
-        self.record(unit, entry, n, rnd, result, None, None, 0, 0.0)
+        self.record(unit, entry, n, rnd, result, None, check, None, 0, 0.0)
 
     def _scrub_and_store(
         self,
@@ -176,11 +177,11 @@ class StageExecutor:
         rnd: int,
         result: dict[str, Any],
         cause: str | None,
+        check: str | None,
         exit_code: int | None,
         findings: int,
         seconds: float,
     ) -> None:
-        details = result.get("details")
         loop = self.flow.loops.get(entry.loop) if entry.loop else None
         self.recorder.append_record(
             {
@@ -192,7 +193,7 @@ class StageExecutor:
                 "attempt": n,
                 "status": result["status"],
                 "summary": result["summary"],
-                "check": details.get("check") if isinstance(details, dict) else None,
+                "check": check,
                 "cause": cause,
                 "exit_code": exit_code,
                 "usage": result.get("usage", "not reported"),

@@ -9,9 +9,10 @@ from typing import Any
 
 import pytest
 
-from agenttrial.flow import HostEnvironment, StubEnvironment, preflight, render_plan
+from agenttrial.flow import HostEnvironment, preflight, render_plan
 from agenttrial.flow.snapshot import Snapshots
 from flow_support import flow_for, stage
+from stub_environment import StubEnvironment
 
 
 def _workspace(tmp_path: Path) -> tuple[Path, Snapshots]:
@@ -73,20 +74,17 @@ def test_the_plan_shows_who_reads_and_writes_where() -> None:
     )
 
 
-def test_the_plan_warns_about_unenforced_scopes_secrets_and_network() -> None:
+def test_the_plan_warns_about_unenforced_scopes_and_what_the_environment_reports() -> None:
     def risky(b: dict[str, Any]) -> None:
-        s = stage(
-            "report",
-            environment=None,
-            unenforced=["read", "write", "network"],
-            pass_env=["API_TOKEN"],
-            network="bridge",
-        )
+        s = stage("report", environment=None, unenforced=["read", "write"], pass_env=["API_TOKEN"])
         s["spec"]["run"]["command"] = [sys.executable, "-c", "pass"]
         b["stages"]["report"] = s
 
-    plan = render_plan(flow_for("plain", risky))
-    assert "UNENFORCED" in plan and "receives API_TOKEN" in plan and "network is 'bridge'" in plan
+    flow = flow_for("plain", risky)
+    registry = {"stub": StubEnvironment({}), "host": HostEnvironment()}
+    plan = render_plan(flow, registry)
+    assert "UNENFORCED" in plan and "receives API_TOKEN" in plan
+    assert "network" not in plan  # the runner knows no network setting; a container warns itself
 
 
 def test_preflight_is_clean_for_a_wired_flow() -> None:

@@ -4,8 +4,9 @@
   "name": "smoke",
   "title": "Smoke check: does the Go 1.22 program build?",
   "spec": {
+    "environment": "checks-image",
+    "timeout_seconds": 900,
     "run": {
-      "environment": "checks-image",
       "command": [
         "python3",
         "/opt/stage/check.py",
@@ -14,8 +15,7 @@
       "env": {
         "BUILD_COMMAND": "go build -o \"$OUT/app\" .",
         "TIMEOUT_SECONDS": "180"
-      },
-      "timeout_seconds": 900
+      }
     }
   }
 }

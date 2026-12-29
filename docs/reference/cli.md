@@ -16,11 +16,11 @@ Exit codes: 0 done, 1 unexpected error, 2 bad usage, 3 invalid suite, 4 not foun
 
 `--fork-from` takes `[<experiment>/]<arm>[:<run_id>][@<task_id>]` (run id defaults to `run-01`, task to the last finished one) and needs a new `--run-id`. `--run-id` defaults to `run-01`.
 
-**The runner is blind.** It knows stages only as the flow names them, and it has no flag that changes a stage: no model, endpoint, key, price, context or stub flags exist. What differs between arms is a treatment folder (`treatment.yaml` plus the files it brings, frozen with the arm); what a stage is and reads is in its own stage file. A secret is never a value on the command line: a stage file lists the host variables it takes (`pass_env`), and the runner passes those, by the same names, from your shell. The report is built from `record.jsonl` and uses the stage that ends each loop (`decides` in the flow). Converting a 0.x suite is a script in the blueprint, not a command.
+**The runner is blind.** It knows stages only as the flow names them, and it has no flag that changes a stage: no model, endpoint, key, price, context or stub flags exist. What differs between arms is a treatment folder (`treatment.yaml` plus the files it brings, frozen with the arm); what a stage is and reads is in its own stage file. A secret is never a value on the command line: a stage's `run.pass_env` lists the host variables it takes, and its environment passes those, by the same names, from your shell. The `run` block is the environment's: the runner never opens it, and a treatment changes it by a deep merge (so the stub arm sets `pass_env: []` and needs no key). The report is built from `record.jsonl` and uses the stage that ends each loop (`decides` in the flow). Converting a 0.x suite is a script in the blueprint, not a command.
 
 `--treatment DIR` names the arm's folder (it must hold `treatment.yaml` whose `name` equals `--arm`). Repeating the same folder for an arm that exists is fine (that is how you resume); a different one is an error because a treatment never changes. Without `--treatment`, the arm is taken from the suite's `treatments/<arm>/`.
 
-Operational limits (may differ between invocations): `--max-rounds` (alias `--max-iters`), `--max-task-tokens`, `--tasks a..b`. A `--tasks` range that is already finished is refused (exit 5).
+Operational limits (may differ between invocations): `--max-rounds` (alias `--max-iters`), `--tasks a..b`. A `--tasks` range that is already finished is refused (exit 5).
 
 ## What lands on disk
 

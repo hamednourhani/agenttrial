@@ -5,4 +5,5 @@ spec:
   description: Same as plain, with another model for the agent stage.
   stages:
     agent:
-      env: {MODEL: model-b}
+      run:
+        env: {MODEL: model-b}

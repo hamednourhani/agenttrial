@@ -5,7 +5,6 @@ Two tiny tasks for an agent that writes a TypeScript program, using the [`longit
 ```bash
 docker/build.sh longitudinal-python && docker/build.sh longitudinal-typescript   # once
 uv run agenttrial validate examples/minimal-typescript
-export AGENT_API_KEY=unused      # the stage lists a key; the stub ignores it
 uv run agenttrial run --runs-root ~/runs --experiment try-typescript --suite examples/minimal-typescript \
   --arm stub --yes
 ```

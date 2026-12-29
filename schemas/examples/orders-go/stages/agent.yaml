@@ -3,8 +3,8 @@ version: v1
 name: agent
 title: Coding agent
 spec:
+  environment: agent-image
   run:
-    environment: agent-image
     command: [agent-run]
     env:                             # fixed values; a wrapper in the image reads them
       MODEL: model-a

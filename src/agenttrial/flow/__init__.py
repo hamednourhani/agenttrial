@@ -19,9 +19,8 @@ from agenttrial.flow.host import HostEnvironment
 from agenttrial.flow.model import CompiledFlow
 from agenttrial.flow.options import ForkSpec, RunOptions
 from agenttrial.flow.plan import render_plan
-from agenttrial.flow.preflight import PREFLIGHT_CHECKS, preflight
+from agenttrial.flow.preflight import PREFLIGHT_CHECKS, check_runs, preflight
 from agenttrial.flow.runner import RUNTIME_CHECKS, FlowRunner, RunSummary
-from agenttrial.flow.stub import StubEnvironment, StubTimeout, StubView
 
 __all__ = [
     "CHECKS",
@@ -44,9 +43,7 @@ __all__ = [
     "Problem",
     "RunSummary",
     "StageCall",
-    "StubEnvironment",
-    "StubTimeout",
-    "StubView",
+    "check_runs",
     "compile_flow",
     "preflight",
     "render_plan",

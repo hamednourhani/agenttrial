@@ -182,3 +182,32 @@ def test_round_two_continues_the_saved_conversation(tmp_path: Path) -> None:
     assert roles == ["system", "user", "assistant", "user"]
     assert "step_mismatch" in second[-1]["content"]
     assert "Task" in second[1]["content"] or "task" in second[1]["content"].lower()
+
+
+def test_the_agent_keeps_its_own_token_budget_across_rounds(tmp_path: Path) -> None:
+    ws = _workspace(tmp_path)
+
+    def _says_done(_b: dict[str, Any], _h: dict[str, str]) -> tuple[int, dict[str, Any]]:
+        return 200, completion({"role": "assistant", "content": "done"})
+
+    with serve(_says_done) as endpoint:
+        env = {
+            "MODEL": "m",
+            "BASE_URL": endpoint.base_url,
+            "AGENT_API_KEY": KEY_VALUE,
+            "MAX_TASK_TOKENS": "100",
+        }
+        first = _run("agent.py", ws, **env)
+        spent = json.loads((ws / "agent-state" / "spent.json").read_text(encoding="utf-8"))
+        calls_after_first = len(endpoint.requests)
+        second = _run("agent.py", ws, AGENTTRIAL_ROUND="2", **env)
+        calls_after_second = len(endpoint.requests)
+    assert first["status"] == "pass" and spent == {"unit": "task_01", "tokens": 120}
+    assert second["status"] == "fail" and "MAX_TASK_TOKENS" in second["summary"]
+    assert calls_after_second == calls_after_first  # a used-up budget makes no model call
+
+
+def test_an_agent_with_no_budget_set_has_no_limit(tmp_path: Path) -> None:
+    ws = _workspace(tmp_path)
+    result = _run("agent.py", ws, AGENT="stub", STUB_SCRIPT="stub_script.json", AGENT_API_KEY="x")
+    assert result["status"] == "pass"

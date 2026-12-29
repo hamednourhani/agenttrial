@@ -44,17 +44,13 @@ class StageDef:
     """A stage as the arm runs it."""
 
     name: str
-    command: tuple[str, ...]
     environment: str
-    env: dict[str, str] = field(default_factory=dict)
-    pass_env: tuple[str, ...] = ()
-    network: str = "none"
+    run: dict[str, Any] = field(default_factory=dict)  # opaque here: the environment reads it
     timeout_seconds: int | None = None
     retry_max: int = 1
     retry_when: tuple[str, ...] = ()
     unenforced: tuple[str, ...] = ()
     title: str = ""
-    limits: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -81,7 +77,6 @@ class CompiledFlow:
     tasks: tuple[Task, ...]
     task_file: str
     task_timeout_seconds: int | None
-    task_token_limit: int | None
     loops: dict[str, LoopDef]
     canaries: tuple[tuple[str, str], ...]
     frozen: dict[str, Any]

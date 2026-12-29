@@ -7,15 +7,8 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
-from agenttrial.flow import (
-    CompiledFlow,
-    FlowRunner,
-    HostEnvironment,
-    RunSummary,
-    StubEnvironment,
-    StubView,
-    compile_flow,
-)
+from agenttrial.flow import CompiledFlow, FlowRunner, HostEnvironment, RunSummary, compile_flow
+from stub_environment import StubEnvironment, StubView
 
 
 def doc(kind: str, version: str, name: str, spec: dict[str, Any]) -> dict[str, Any]:
@@ -24,10 +17,10 @@ def doc(kind: str, version: str, name: str, spec: dict[str, Any]) -> dict[str, A
 
 def stage(name: str, *, environment: str | None = "stubs", **extra: Any) -> dict[str, Any]:
     run: dict[str, Any] = {"command": ["stub", name]}
-    if environment is not None:
-        run["environment"] = environment
     spec: dict[str, Any] = {"run": run}
-    for key in ("env", "pass_env", "timeout_seconds", "network"):
+    if environment is not None:
+        spec["environment"] = environment
+    for key in ("env", "pass_env", "network"):
         if key in extra:
             run[key] = extra.pop(key)
     spec.update(extra)
@@ -94,7 +87,10 @@ def bundle() -> dict[str, Any]:
             "plain": {"treatment": doc("Treatment", "v6", "plain", {})},
             "model-b": {
                 "treatment": doc(
-                    "Treatment", "v6", "model-b", {"stages": {"agent": {"env": {"MODEL": "b"}}}}
+                    "Treatment",
+                    "v6",
+                    "model-b",
+                    {"stages": {"agent": {"run": {"env": {"MODEL": "b"}}}}},
                 )
             },
             "off": {
@@ -225,7 +221,7 @@ def read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def loop_bundle(max_rounds: int = 3, tokens: int | None = None) -> dict[str, Any]:
+def loop_bundle(max_rounds: int = 3) -> dict[str, Any]:
     """The suite with the task phase as a loop: agent and gate, then a metrics stage."""
     b = bundle()
     names = ("agent", "gate", "metrics")
@@ -245,8 +241,6 @@ def loop_bundle(max_rounds: int = 3, tokens: int | None = None) -> dict[str, Any
     ]
     spec = b["flows"]["default"]["spec"]
     spec["task"] = task
-    if tokens:
-        spec["limits"]["task_tokens"] = tokens
     return b
 
 

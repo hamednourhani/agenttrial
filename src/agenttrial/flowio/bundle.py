@@ -5,7 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from agenttrial.flow import CompiledFlow, CompileError, Problem, compile_flow
+from agenttrial.flow import CompiledFlow, CompileError, Problem, check_runs, compile_flow
+from agenttrial.flowio.registry import default_registry
 from agenttrial.flowio.yamlio import YamlProblem, load_file
 
 CONFIG_DIRS = ("flows", "stages", "environments")
@@ -104,6 +105,8 @@ def validate_suite(
     """Everything `validate` reports: file problems and compile problems, never an exception."""
     try:
         bundle = read_bundle(suite_dir)
-        return compile_flow(bundle, arm), []
+        flow = compile_flow(bundle, arm)
     except (LoadError, CompileError) as exc:
         return None, list(exc.problems)
+    problems = check_runs(flow, default_registry())
+    return (None, problems) if problems else (flow, [])

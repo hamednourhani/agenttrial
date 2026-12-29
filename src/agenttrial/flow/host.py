@@ -5,10 +5,17 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 from agenttrial.flow.environment import Capabilities, Outcome, StageCall
 from agenttrial.flow.model import EnvDef, StageDef
+from agenttrial.flow.process import (
+    check_process_run,
+    parse_process_run,
+    secret_values,
+    unset_names,
+)
 
 _KEEP = ("PATH", "LANG", "LC_ALL", "TMPDIR")
 
@@ -18,29 +25,47 @@ class HostEnvironment:
 
     type_name = "host"
 
-    def requirements(self, uses: Sequence[tuple[StageDef, EnvDef]]) -> list[str]:
+    def check_run(self, run: Mapping[str, Any]) -> list[str]:
+        return check_process_run(run)
+
+    def requirements(
+        self, uses: Sequence[tuple[StageDef, EnvDef]], host: Mapping[str, str]
+    ) -> list[str]:
         out = []
         for s, _ in uses:
-            first = s.command[0]
+            first = parse_process_run(s.run).command[0]
             if "/" not in first and shutil.which(first) is None:  # paths are the workspace's
-                out.append(
-                    f"stage '{s.name}': command '{s.command[0]}' was not found on this machine"
-                )
+                out.append(f"stage '{s.name}': command '{first}' was not found on this machine")
+            out += [
+                f"stage '{s.name}' takes {n} from the host, but it is not set"
+                for n in unset_names(s.run, host)
+            ]
         return out
+
+    def secrets(self, run: Mapping[str, Any], host: Mapping[str, str]) -> dict[str, str]:
+        return secret_values(run, host)
+
+    def describe(self, run: Mapping[str, Any]) -> tuple[str, list[str]]:
+        names = parse_process_run(run).pass_env
+        note = [f"receives {', '.join(names)} from the host environment"] if names else []
+        return (",".join(names) or "-"), note
 
     def capabilities(self) -> Capabilities:
         return Capabilities()
 
     def run(self, call: StageCall) -> Outcome:
+        run = parse_process_run(call.run)
         env = {k: os.environ[k] for k in _KEEP if k in os.environ}
-        env.update(call.env)
+        env.update(run.env)
+        env.update({n: call.host[n] for n in run.pass_env})
+        env.update(call.facts)
         env["AGENTTRIAL_WORKSPACE"] = str(call.workspace)
         env["AGENTTRIAL_RESULT_DIR"] = str(call.result_dir)
         for stage, path in call.results.items():
             env["AGENTTRIAL_RESULTS_" + stage.upper().replace("-", "_")] = str(path)
         try:
             done = subprocess.run(
-                list(call.command),
+                list(run.command),
                 cwd=call.workspace,
                 env=env,
                 capture_output=True,

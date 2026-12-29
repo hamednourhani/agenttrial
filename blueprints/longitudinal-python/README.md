@@ -28,7 +28,7 @@ The programs do not import `agenttrial`. They run inside images that hold only t
 
 ## The settings of each stage
 
-`agenttrial` has no flag for any of these: they are the `env:` of the stage files, and a treatment (an arm folder) changes them for one arm under `stages.<stage>.env`. Names are exact.
+`agenttrial` has no flag for any of these: they are the `run.env` of the stage files, and a treatment (an arm folder) changes them for one arm under `stages.<stage>.run.env`. Names are exact.
 
 | Stage | Setting | Meaning |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ The programs do not import `agenttrial`. They run inside images that hold only t
 | `agent` | `PRICE_INPUT_UNCACHED`, `PRICE_INPUT_CACHED`, `PRICE_OUTPUT` | USD per 1M tokens; all three give a cost in the report, otherwise `n/a` |
 | `agent` | `MAX_RESPONSE_TOKENS`, `STEP_CAP`, `REQUEST_TIMEOUT`, `PROVIDER_RETRIES` | per-turn limits |
 | `agent` | `STUB_SCRIPT` | the script file for `AGENT=stub`, relative to the workspace |
-| `agent` | host variable `AGENT_API_KEY` | the key; listed under `pass_env`, so export it in your shell (any value for the stub) |
+| `agent` | host variable `AGENT_API_KEY` | the key; listed under `run.pass_env`, so export it in your shell (the stub treatment sets `pass_env: []` and needs none) |
 | `smoke`, `gate` | `PACKAGE`, `TARGET`, `TIMEOUT_SECONDS` | which package and factory to check |
 | `smoke` | `EXPECT_METHOD` | a method the built object must have |
 | `gate` | `INVARIANT_HOOK` | an optional `file.py:function` run after the scenarios |
@@ -50,5 +50,5 @@ Context for an arm: put files in the arm folder and list them under `files:` in 
 - **More or fewer rounds:** `max_rounds` in `flows/default.yaml`, or `--max-rounds` on a run (the loop is the runner's own mechanism, so this one is a flag).
 - **Another language:** replace the `smoke`, `gate` and `metrics` stage files and the checks image; the flow does not change.
 - **Add a judge or any other stage:** add a stage file and list it in the flow (or in a treatment, to test it as an arm).
-- **Token limit per task:** `limits.task_tokens` in the flow, or `--max-task-tokens`.
+- **Token budget per task:** `MAX_TASK_TOKENS` in the agent stage's `env` (set to 20 million in the stage file; a treatment may change it). The agent stage counts its own use across rounds. When the budget is used up, a round ends with a `fail` and no model call, and the loop runs out its rounds. The runner itself has no token limit.
 - **Your own blueprint:** copy this folder, change the files, build your images, and say how to get them in each environment's `how_to_get`. `agenttrial` needs nothing else from you; it never learns the stage names.

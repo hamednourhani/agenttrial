@@ -4,7 +4,6 @@ Two tiny Python tasks, in the flow format, using the `longitudinal-python` bluep
 
 ```bash
 uv run agenttrial validate examples/minimal
-export AGENT_API_KEY=unused     # the stage lists a key; the stub ignores it
 uv run agenttrial run --runs-root ~/runs --experiment try-01 --suite examples/minimal \
   --arm stub --yes
 ```

@@ -5,7 +5,6 @@ Two tiny tasks for an agent that writes a Go program, using the [`longitudinal-g
 ```bash
 docker/build.sh longitudinal-python && docker/build.sh longitudinal-go   # once
 uv run agenttrial validate examples/minimal-go
-export AGENT_API_KEY=unused      # the stage lists a key; the stub ignores it
 uv run agenttrial run --runs-root ~/runs --experiment try-go --suite examples/minimal-go \
   --arm stub --yes
 ```

@@ -6,11 +6,11 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 from agenttrial.flow.errors import Problems
-from agenttrial.flow.paths import ENV_NAME_RE, is_slug, is_valid_path
+from agenttrial.flow.paths import is_slug, is_valid_path
 
 SHAPE = "SHAPE"
 _RETRY_WHEN = ("error", "timeout")
-_SCOPES = ("read", "write", "network")
+_SCOPES = ("read", "write")
 
 
 def _keys(
@@ -156,56 +156,33 @@ def check_flow(doc: Any, where: str, p: Problems) -> bool:
         for phase in ("setup", "task", "finish"):
             _phase_entries(spec.get(phase, []), phase, f"{where}.spec.{phase}", p)
         limits = spec.get("limits", {})
-        if _keys(limits, f"{where}.spec.limits", (), ("task_timeout_seconds", "task_tokens"), p):
-            for key in ("task_timeout_seconds", "task_tokens"):
-                t = limits.get(key, 1)
-                if not isinstance(t, int) or isinstance(t, bool) or t < 1:
-                    p.add(SHAPE, f"{where}.spec.limits.{key}: must be an integer >= 1")
+        if _keys(limits, f"{where}.spec.limits", (), ("task_timeout_seconds",), p):
+            t = limits.get("task_timeout_seconds", 1)
+            if not isinstance(t, int) or isinstance(t, bool) or t < 1:
+                p.add(SHAPE, f"{where}.spec.limits.task_timeout_seconds: must be an integer >= 1")
     return len(p.items) == start
-
-
-def _env_map(value: Any, where: str, p: Problems) -> None:
-    if not isinstance(value, dict):
-        p.add(SHAPE, f"{where}: must be a mapping")
-        return
-    for k, v in value.items():
-        if not ENV_NAME_RE.match(str(k)) or not isinstance(v, str):
-            p.add(SHAPE, f"{where}: '{k}' must be an UPPER_CASE name with a text value")
-
-
-def _command(value: Any, where: str, p: Problems) -> None:
-    if not isinstance(value, list) or not value or not all(isinstance(x, str) for x in value):
-        p.add(SHAPE, f"{where}: must be a non-empty list of text arguments (never a shell string)")
 
 
 def check_stage(doc: Any, where: str, p: Problems) -> bool:
     if not envelope(doc, "Stage", ("v1",), where, p):
         return False
     spec, start = doc["spec"], len(p.items)
-    if not _keys(spec, f"{where}.spec", ("run",), ("description", "retry", "unenforced"), p):
+    if not _keys(
+        spec,
+        f"{where}.spec",
+        ("run",),
+        ("description", "environment", "timeout_seconds", "retry", "unenforced"),
+        p,
+    ):
         return False
-    run = spec["run"]
-    keys = ("environment", "env", "pass_env", "network", "timeout_seconds", "limits")
-    if _keys(run, f"{where}.spec.run", ("command",), keys, p):
-        _command(run["command"], f"{where}.spec.run.command", p)
-        if "env" in run:
-            _env_map(run["env"], f"{where}.spec.run.env", p)
-        if "pass_env" in run:
-            _list_of(
-                run["pass_env"],
-                f"{where}.spec.run.pass_env",
-                lambda x: isinstance(x, str) and bool(ENV_NAME_RE.match(x)),
-                "variable name",
-                p,
-            )
-        env = run.get("environment")
-        if env is not None and not (isinstance(env, dict) or is_slug(env)):
-            p.add(SHAPE, f"{where}.spec.run.environment: must be a name or an inline spec")
-        if "network" in run and not isinstance(run["network"], str):
-            p.add(SHAPE, f"{where}.spec.run.network: must be text")
-        t = run.get("timeout_seconds", 1)
-        if not isinstance(t, int) or isinstance(t, bool) or t < 1:
-            p.add(SHAPE, f"{where}.spec.run.timeout_seconds: must be an integer >= 1")
+    if not isinstance(spec["run"], dict):
+        p.add(SHAPE, f"{where}.spec.run: must be a mapping (its keys belong to the environment)")
+    env = spec.get("environment")
+    if env is not None and not (isinstance(env, dict) or is_slug(env)):
+        p.add(SHAPE, f"{where}.spec.environment: must be a name or an inline spec")
+    t = spec.get("timeout_seconds", 1)
+    if not isinstance(t, int) or isinstance(t, bool) or t < 1:
+        p.add(SHAPE, f"{where}.spec.timeout_seconds: must be an integer >= 1")
     if "retry" in spec and _keys(
         spec["retry"], f"{where}.spec.retry", ("max_attempts",), ("when",), p
     ):
@@ -241,15 +218,13 @@ def check_environment(doc: Any, where: str, p: Problems) -> bool:
 
 
 def _treatment_stage(name: str, ch: Any, where: str, p: Problems) -> None:
-    keys = ("enabled", "env", "command", "read_add", "write_add", "results_add")
+    keys = ("enabled", "run", "read_add", "write_add", "results_add")
     if not _keys(ch, where, (), keys, p):
         return
     if "enabled" in ch and not isinstance(ch["enabled"], bool):
         p.add(SHAPE, f"{where}.enabled: must be true or false")
-    if "env" in ch:
-        _env_map(ch["env"], f"{where}.env", p)
-    if "command" in ch:
-        _command(ch["command"], f"{where}.command", p)
+    if "run" in ch and not isinstance(ch["run"], dict):
+        p.add(SHAPE, f"{where}.run: must be a mapping")
     for key in ("read_add", "write_add"):
         if key in ch:
             _paths(ch[key], f"{where}.{key}", p)

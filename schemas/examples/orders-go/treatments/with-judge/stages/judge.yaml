@@ -3,8 +3,8 @@ version: v1
 name: judge
 title: Rubric judge (report only)
 spec:
+  environment: agent-image
   run:
-    environment: agent-image
     command: [judge-run]
     env:
       MODEL: model-c

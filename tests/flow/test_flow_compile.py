@@ -38,7 +38,7 @@ def _flow_unknown(b: dict[str, Any]) -> None:
 
 
 def _env_unknown(b: dict[str, Any]) -> None:
-    b["stages"]["agent"]["spec"]["run"]["environment"] = "nowhere"
+    b["stages"]["agent"]["spec"]["environment"] = "nowhere"
 
 
 def _file_missing(b: dict[str, Any]) -> None:
@@ -152,9 +152,6 @@ def test_shape_rules_from_the_schemas() -> None:
     def retry_on_fail(b: dict[str, Any]) -> None:
         b["stages"]["agent"]["spec"]["retry"] = {"max_attempts": 2, "when": ["fail"]}
 
-    def shell_string(b: dict[str, Any]) -> None:
-        b["stages"]["agent"]["spec"]["run"]["command"] = "go build ./..."
-
     def reserved_task(b: dict[str, Any]) -> None:
         b["suite"]["spec"]["tasks"][0]["id"] = "setup"
 
@@ -162,7 +159,6 @@ def test_shape_rules_from_the_schemas() -> None:
         (stage_with_access, None),
         (model_on_treatment, "model-b"),
         (retry_on_fail, None),
-        (shell_string, None),
         (reserved_task, None),
     ):
         b = bundle()
@@ -195,7 +191,7 @@ def test_arm_changes_show_up_in_the_compiled_flow() -> None:
     assert names.index("judge") == names.index("acceptance") - 1
     assert "judge" in next(e for e in judge.entries if e.stage == "report").read
     assert judge.files["rubric/rubric.md"] == "Be fair."
-    assert flow_for("model-b").stages["agent"].env == {"MODEL": "b"}
+    assert flow_for("model-b").stages["agent"].run["env"] == {"MODEL": "b"}
     assert flow_for("off").entries[1].enabled is False
     canary = flow_for("with-canary")
     assert canary.canaries == (("canary-1", "notes/secret.txt"),)

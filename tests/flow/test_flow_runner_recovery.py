@@ -7,15 +7,9 @@ from typing import Any
 
 import pytest
 
-from agenttrial.flow import (
-    FlowError,
-    FrozenMismatch,
-    NotConfirmed,
-    PreflightError,
-    StubTimeout,
-    StubView,
-)
+from agenttrial.flow import FlowError, FrozenMismatch, NotConfirmed, PreflightError
 from flow_support import Harness, flow_for, read_json, statuses
+from stub_environment import StubTimeout, StubView
 
 
 def _retry(stage: str, attempts: int, when: list[str] | None = None) -> Any:
@@ -183,15 +177,14 @@ def test_preflight_lists_every_problem_before_anything_runs(tmp_path: Path) -> N
             "name": "boxed",
             "spec": {"type": "container"},
         }
-        b["stages"]["build-check"]["spec"]["run"]["environment"] = "boxed"
+        b["stages"]["build-check"]["spec"]["environment"] = "boxed"
         b["stages"]["agent"]["spec"]["run"]["pass_env"] = ["API_TOKEN"]
-        b["stages"]["report"]["spec"]["run"].pop(
-            "environment"
-        )  # the host cannot enforce its folders
+        b["stages"]["report"]["spec"].pop("environment")  # the host cannot enforce its folders
 
     h = Harness(tmp_path, flow_for("plain", broken))
     with pytest.raises(PreflightError) as caught:
         h.run()
     codes = {p.code for p in caught.value.problems}
-    assert {"ENV_TYPE_MISSING", "PASS_ENV_UNSET", "UNENFORCED"} <= codes
+    assert {"ENV_TYPE_MISSING", "REQUIREMENT", "UNENFORCED"} <= codes
+    assert any("takes API_TOKEN from the host" in p.message for p in caught.value.problems)
     assert h.stub.calls == [] and not h.run_dir.exists()

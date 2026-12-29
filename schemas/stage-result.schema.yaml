@@ -15,16 +15,13 @@ properties:
     type: string
     maxLength: 2000
   details:
-    description: Free-form, stage-owned.
+    description: >-
+      Free-form and stage-owned. The runner stores it in the result file and
+      never reads inside it.
     type: object
   usage:
     description: >-
-      Optional and self-reported (the report labels it so). A stage that omits it
-      is recorded as `usage: not reported`.
+      Optional, free-form and self-reported: whatever the stage wants counted. The
+      runner never reads inside it. The report sums the numeric values by key name.
+      A stage that omits it is recorded as `usage: not reported`.
     type: object
-    additionalProperties: false
-    properties:
-      tokens_in: {type: integer, minimum: 0}
-      tokens_out: {type: integer, minimum: 0}
-      cost: {type: number, minimum: 0}
-      steps: {type: integer, minimum: 0}

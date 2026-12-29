@@ -84,7 +84,6 @@ def compile_flow(bundle: Mapping[str, Any], arm: str | None = None) -> CompiledF
         "task_file": spec["task_file"],
         "canaries": canaries,
         "limit": limits.get("task_timeout_seconds"),
-        "token_limit": limits.get("task_tokens"),
         "loops": loops,
     }
     return _freeze(parts)
@@ -216,8 +215,8 @@ def _stage_defs(
     envs: dict[str, EnvDef] = {}
     for e in entries:
         doc = stage_docs[e["stage"]]
-        spec, run = doc["spec"], doc["spec"]["run"]
-        ref = run.get("environment")
+        spec = doc["spec"]
+        ref = spec.get("environment")
         if ref is None:
             env = (
                 EnvDef("host", "host")
@@ -237,17 +236,13 @@ def _stage_defs(
         retry = spec.get("retry", {})
         stages[doc["name"]] = StageDef(
             name=doc["name"],
-            command=tuple(run["command"]),
             environment=env.name,
-            env=dict(run.get("env", {})),
-            pass_env=tuple(run.get("pass_env", ())),
-            network=run.get("network", "none"),
-            timeout_seconds=run.get("timeout_seconds"),
+            run=copy.deepcopy(dict(spec["run"])),
+            timeout_seconds=spec.get("timeout_seconds"),
             retry_max=retry.get("max_attempts", 1),
             retry_when=tuple(retry.get("when", ("error", "timeout"))) if retry else (),
             unenforced=tuple(spec.get("unenforced", ())),
             title=doc.get("title", ""),
-            limits=copy.deepcopy(dict(run.get("limits", {}))),
         )
     return stages, envs
 
@@ -295,7 +290,6 @@ def _frozen_dict(parts: Mapping[str, Any], entries: tuple[Entry, ...]) -> dict[s
         "arm": parts["arm"],
         "task_file": parts["task_file"],
         "task_timeout_seconds": parts["limit"],
-        "task_tokens": parts["token_limit"],
         "loops": {k: [v.max_rounds, v.decides] for k, v in sorted(parts["loops"].items())},
         "entries": [
             [e.phase, e.stage, list(e.read), list(e.write), list(e.results), e.enabled, e.loop]
@@ -303,15 +297,11 @@ def _frozen_dict(parts: Mapping[str, Any], entries: tuple[Entry, ...]) -> dict[s
         ],
         "stages": {
             n: {
-                "command": list(s.command),
                 "environment": s.environment,
-                "env": s.env,
-                "pass_env": list(s.pass_env),
-                "network": s.network,
+                "run": s.run,
                 "timeout_seconds": s.timeout_seconds,
                 "retry": [s.retry_max, list(s.retry_when)],
                 "unenforced": list(s.unenforced),
-                "limits": s.limits,
             }
             for n, s in sorted(stages.items())
         },
@@ -349,7 +339,6 @@ def _freeze(parts: dict[str, Any]) -> CompiledFlow:
         tuple(parts["tasks"]),
         parts["task_file"],
         parts["limit"],
-        parts["token_limit"],
         parts["loops"],
         tuple(parts["canaries"]),
         frozen,

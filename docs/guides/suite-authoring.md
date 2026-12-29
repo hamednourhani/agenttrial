@@ -94,7 +94,6 @@ uv run agenttrial inspect my-suite
 Then write a **reference stub script**: a JSON file with the correct files for each task, put it in an arm folder (copy `examples/minimal/treatments/stub/` and replace `stub/script.json`, name it `reference` in `treatment.yaml`), and run it. Every task must pass. Then break one rule on purpose and check that the gate fails at the intended scenario. This proves the checks can both pass and fail before you spend any money.
 
 ```bash
-export AGENT_API_KEY=unused
 uv run agenttrial run --runs-root /tmp/proof --experiment proof --suite my-suite \
   --arm reference --treatment arms/reference --max-rounds 1 --yes
 ```

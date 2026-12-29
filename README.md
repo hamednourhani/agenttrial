@@ -47,7 +47,6 @@ docker/build.sh                                    # step 3: builds the two stag
 uv run agenttrial validate examples/minimal        # the suite is valid
 uv run agenttrial inspect examples/minimal         # who may read and write what
 
-export AGENT_API_KEY=unused                        # the stage asks for a key; the stub ignores it
 uv run agenttrial run --runs-root ~/runs --experiment try-01 \
   --suite examples/minimal --arm stub --yes
 ```
@@ -94,7 +93,7 @@ Results and `--json` go to standard output; logs to standard error. Exit codes `
 ## Going further (advanced)
 
 - **Other languages or stages:** a flow is YAML and the runner knows no stage by name. Write a blueprint: its flow, its stage files, its images. This repository ships blueprints and a minimal example for [Python](blueprints/longitudinal-python/README.md), [TypeScript](blueprints/longitudinal-typescript/README.md), [Go](blueprints/longitudinal-go/README.md) and [Java with Gradle](blueprints/longitudinal-java/README.md). See the [blueprint README](blueprints/longitudinal-python/README.md#what-you-can-change-advanced) and the [schemas](schemas/README.md).
-- **Limits and brakes:** `--max-rounds`, `--max-task-tokens`, per-stage timeouts and retries, CPU and memory limits per stage.
+- **Limits and brakes:** `--max-rounds`, a time limit per task, per-stage timeouts and retries, CPU and memory limits per stage. A stage that spends (a model) keeps its own budget.
 - **Upgrading from 0.x:** version 1 cannot read runs made by 0.x (it names them and refuses); open them with 0.7.x. A suite carries over with the blueprint's `tools/migrate_0x_suite.py`. See the [changelog](CHANGELOG.md).
 
 ## Learn more
