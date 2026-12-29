@@ -1,0 +1,32 @@
+# Proof runs
+
+What was run on the flow runner, so you can repeat it. Results are kept outside every repository.
+
+## Free (stub agent, real containers)
+
+| Suite (migrated copy) | What ran | Result |
+| --- | --- | --- |
+| `karvian-facts-v1` | the reference code through the full flow | passed |
+| `codebase-decay-b2b-retail-py-compact-v1` | last task with the reference code | passed |
+| `codebase-decay-b2b-retail-py-v1` | last task with the reference code | passed |
+
+The reference code only passes the last task's cumulative gate (earlier tasks changed behavior later), so the free proof runs the last task alone.
+
+## Real model (deepseek-flash, `direct_api`)
+
+| Suite | Tasks | Rounds | Cost (USD) |
+| --- | --- | --- | --- |
+| `karvian-facts-v1` | task_01 | 2 (the gate feedback was used) | 0.0013 |
+| `codebase-decay-b2b-retail-py-compact-v1` | task_01, task_02 | 1 and 1 | 0.0248 |
+| `codebase-decay-b2b-retail-py-v1` | task_01, task_02 | 1 and 1 | 0.0108 |
+
+About 0.04 USD in total. One run each, so these show that the new runner works, not how good the model is.
+
+## Repeat
+
+```bash
+docker/build.sh
+python -m agenttrial.flowio run --runs-root ~/runs --experiment karvian --suite <suites>/karvian-facts-v1 \
+  --arm flash --model deepseek-flash --base-url https://api.deepseek.com/v1 --api-key-env DEEPSEEK_API_KEY \
+  --price-input-uncached 0.15 --price-input-cached 0.003 --price-output 0.6 --yes
+```
