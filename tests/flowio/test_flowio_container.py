@@ -210,3 +210,52 @@ def test_the_container_environment_tells_the_plan_about_its_own_settings() -> No
     assert "net:bridge" in cell and "K" in cell
     assert notes == ["network is 'bridge'", "receives K from the host environment"]
     assert comp.describe({"command": ["x"]}) == ("net:none  -", [])
+
+
+def _env_def(**spec: Any) -> EnvDef:
+    return EnvDef("box", "container", dict(spec))
+
+
+def test_prepare_builds_the_image_from_the_blueprint_dockerfile(tmp_path: Path) -> None:
+    (tmp_path / "images").mkdir()
+    (tmp_path / "images" / "Dockerfile").write_text(f"FROM {IMAGE}\nCOPY note.txt /note.txt\n")
+    (tmp_path / "note.txt").write_text("from the blueprint root\n")
+    tag = "agenttrial-prepare-test:dev"
+    env = _env_def(image=tag, build={"dockerfile": "images/Dockerfile"})
+    try:
+        (step,) = ContainerEnvironment().prepare([env], tmp_path)
+        assert step.ok, step.message
+        out = subprocess.run(
+            ["docker", "run", "--rm", tag, "cat", "/note.txt"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert out.stdout == "from the blueprint root\n"
+    finally:
+        subprocess.run(["docker", "rmi", "-f", tag], capture_output=True, check=False)
+
+
+def test_prepare_says_why_when_the_build_fails_or_the_dockerfile_is_missing(tmp_path: Path) -> None:
+    (tmp_path / "Dockerfile").write_text(f"FROM {IMAGE}\nRUN exit 3\n")
+    broken = _env_def(image="agenttrial-prepare-broken:dev", build={"dockerfile": "Dockerfile"})
+    (bad,) = ContainerEnvironment().prepare([broken], tmp_path)
+    assert not bad.ok and bad.message
+    absent = _env_def(
+        image="agenttrial-prepare-absent:dev", build={"dockerfile": "nope/Dockerfile"}
+    )
+    (gone,) = ContainerEnvironment().prepare([absent], tmp_path)
+    assert not gone.ok and "nope/Dockerfile" in gone.message
+
+
+def test_prepare_without_a_build_only_checks_the_image_and_names_how_to_get_it(
+    tmp_path: Path,
+) -> None:
+    present = _env_def(image=IMAGE)
+    missing = _env_def(image="agenttrial-never-built:dev", how_to_get="run the build")
+    ok, absent = (
+        ContainerEnvironment().prepare([present], tmp_path)[0],
+        ContainerEnvironment().prepare([missing], tmp_path)[0],
+    )
+    assert ok.ok
+    assert not absent.ok and "run the build" in absent.message
