@@ -74,9 +74,10 @@ Copy an example suite from the catalog (or [`examples/starter`](examples/starter
 
 ## Let an AI assistant guide you
 
-Two vendor-agnostic skills (plain Markdown, work with any assistant):
+Three vendor-agnostic skills (plain Markdown, work with any assistant). Say "show me how it works" and the first one runs a free demo with no questions:
 
-- [`suite-design`](.claude/skills/suite-design/SKILL.md) turns an idea into a validated, proven suite, starting from a blueprint if you have no flow of your own.
+- [`suite-design`](.claude/skills/suite-design/SKILL.md) turns an idea into a validated, proven suite; with no goal it runs the free demo and asks only whether to accept it, know more, or make your own.
+- [`blueprint-design`](.claude/skills/blueprint-design/SKILL.md) picks the blueprint for you (an example from the catalog), says what it picked and why with a picture of its flow, and helps you copy, change or create your own when you want.
 - [`run-experiment`](.claude/skills/run-experiment/SKILL.md) checks readiness, asks once before spending money, runs the arms, monitors, and writes an honest summary.
 
 Open this repo in your assistant and say: *"Use the suite-design skill. I want to find out whether ..."*

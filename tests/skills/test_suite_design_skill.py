@@ -1,4 +1,7 @@
-"""Mechanical checks of the user skills (suite-design, run-experiment) against the real tool."""
+"""Mechanical checks of the three user skills against the real tool.
+
+The skills are suite-design, blueprint-design and run-experiment.
+"""
 
 from __future__ import annotations
 
@@ -13,6 +16,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SKILLS_ROOT = REPO_ROOT / ".claude" / "skills"
 SKILL_DIR = SKILLS_ROOT / "suite-design"
 RUN_SKILL_DIR = SKILLS_ROOT / "run-experiment"
+BLUEPRINT_SKILL_DIR = SKILLS_ROOT / "blueprint-design"
 TEMPLATE_SUITE = SKILL_DIR / "templates" / "suite"
 EXAMPLE = REPO_ROOT / "examples" / "starter"
 STARTER = REPO_ROOT / "blueprints" / "starter"
@@ -34,6 +38,11 @@ SKILLS: dict[str, tuple[Path, int, set[str]]] = {
         RUN_SKILL_DIR,
         5,
         {"commands.md", "interpreting-results.md", "monitoring-and-triage.md"},
+    ),
+    "blueprint-design": (
+        BLUEPRINT_SKILL_DIR,
+        6,
+        {"adjusting-a-blueprint.md", "blueprint-catalog.md", "creating-a-blueprint.md"},
     ),
 }
 
@@ -81,6 +90,8 @@ _REQUIRED_TOPICS: dict[str, tuple[str, ...]] = {
         "provider and model",
         "say nothing about the results",
         "no flow of your own? start from a blueprint",
+        "just trying it? start here (no interview)",
+        "blueprint-design",
     ),
     "run-experiment": (
         "the one spend gate",
@@ -93,6 +104,18 @@ _REQUIRED_TOPICS: dict[str, tuple[str, ...]] = {
         "invalid",
         "results folder",
         "--yes",
+        "if nothing will be spent",
+        "blueprint-design",
+    ),
+    "blueprint-design": (
+        "examples, not requirements",
+        "do you accept this, do you want to know more, or do you want to create your own?",
+        "pick one, say what and why, then one question",
+        "start of its own loop",
+        "agenttrial validate",
+        "agenttrial inspect",
+        "blueprint lines",
+        "never ask the user to choose between blueprints by name",
     ),
 }
 
@@ -220,3 +243,10 @@ def test_skills_link_each_other_and_share_one_brief_template() -> None:
     assert "../suite-design/templates/EXPERIMENT.md" in run_text
     assert (SKILL_DIR / "templates" / "EXPERIMENT.md").is_file()
     assert not (RUN_SKILL_DIR / "templates" / "EXPERIMENT.md").exists()
+    blueprint_text = (BLUEPRINT_SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+    assert (
+        "../suite-design/SKILL.md" in blueprint_text
+        and "../run-experiment/SKILL.md" in blueprint_text
+    )
+    assert "../blueprint-design/SKILL.md" in suite_text
+    assert "../blueprint-design/SKILL.md" in run_text

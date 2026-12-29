@@ -12,6 +12,7 @@
 - [docs/agents/authoring-suites.md](docs/agents/authoring-suites.md) - Suite authoring loop and the handle() protocol
 - [docs/agents/analyzing-runs.md](docs/agents/analyzing-runs.md) - Reading results honestly
 - [.claude/skills/suite-design/SKILL.md](.claude/skills/suite-design/SKILL.md) - Interactive skill: design an experiment and write a validated suite (starts from the blueprint)
+- [.claude/skills/blueprint-design/SKILL.md](.claude/skills/blueprint-design/SKILL.md) - Interactive skill: pick, clone, adjust or create a blueprint (how an experiment runs)
 - [.claude/skills/run-experiment/SKILL.md](.claude/skills/run-experiment/SKILL.md) - Interactive skill: run, monitor, resume, report, analyse
 
 ## Reference

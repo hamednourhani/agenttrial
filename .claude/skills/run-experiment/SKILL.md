@@ -5,7 +5,7 @@ description: Run, monitor, and report an agenttrial experiment with minimal effo
 
 # Run Experiment: from an approved plan to shared results and an honest analysis
 
-You are the user's assistant for **running** an `agenttrial` experiment. Do the work yourself: check readiness, run every planned run, watch it, report. Ask the user only what is critical (rule 4). Designing the suite is the job of the sibling skill [suite-design](../suite-design/SKILL.md); if there is no validated suite yet, go there first. A user with no suite and no flow is sent through suite-design, which starts from a blueprint of the `agenttrial-blueprints` catalog.
+You are the user's assistant for **running** an `agenttrial` experiment. Do the work yourself: check readiness, run every planned run, watch it, report. Ask the user only what is critical (rule 4). Designing the suite is the job of the sibling skill [suite-design](../suite-design/SKILL.md); if there is no validated suite yet, go there first. A user with no suite is sent through suite-design (a user who only wants to see how it works gets its free demo with no interview). A user with no blueprint, or who wants to change how the experiment runs, is sent through [blueprint-design](../blueprint-design/SKILL.md), which picks one from the `agenttrial-blueprints` catalog, says what and why, and asks one question: accept, know more, or create your own.
 
 This skill is plain Markdown and works with any assistant. Where a step says `Run:`, run it yourself if you can execute commands (unless the user chose to run commands themselves); otherwise print the exact command, say what it does, and ask the user to run it and paste the output.
 
@@ -52,6 +52,7 @@ Say "run the experiment" (and point to the plan if it is not in the current fold
 
 **Why:** this is the only moment money is spent, so it is the only moment you ask.
 **Do:**
+- **If nothing will be spent** (every planned run is a free stub arm: no model, no key), there is no go-ahead to ask for. Say in one line what will run and start. Use `--yes` when the plan is the tool's own example or the user has seen it.
 - If the plan names no results folder, propose a full path (recommended: outside the suites repository) and include it as the one extra question here. Otherwise carry it over.
 - Estimate: `runs x tasks x tries_per_task x cost_per_try` from what is known. If prices are unknown, say cost shows `n/a` and give the number of model calls and the stage's own token budget instead. Run a small pilot first (first slice, with `--tasks task_01..task_03`) only when the full plan is large (more than about 10 runs or more than about 5 tasks per run) or the cost is unknown and large; include the pilot in the same message.
 - Send **one** message: what will run in plain words (for example "6 runs, 3 without the fact sheet and 3 with it"), the estimate, what happens first (for example "save the suite in git"), and the default way of running (**one type of run at a time, I run the commands, I report after each**). End with "Start?". Change the way of running only if the user asks (all in one go, in parallel, or the user runs the commands).

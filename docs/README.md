@@ -13,7 +13,7 @@ This is the map of the docs. If you are new, read the [project README](../README
 ## Working with an AI assistant
 
 - [Using agenttrial](agents/using-agenttrial.md) · [Authoring suites](agents/authoring-suites.md) · [Analyzing runs](agents/analyzing-runs.md): short playbooks.
-- The guided skills `suite-design` and `run-experiment` live in `.claude/skills/` (see the [README](../README.md#let-an-ai-assistant-guide-you)). With no flow of your own, they start from the blueprint.
+- The guided skills `suite-design`, `blueprint-design` and `run-experiment` live in `.claude/skills/` (see the [README](../README.md#let-an-ai-assistant-guide-you)). With no flow of your own, `blueprint-design` picks a blueprint for you.
 
 ## Reference
 

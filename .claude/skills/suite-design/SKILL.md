@@ -22,13 +22,17 @@ Playbooks in this skill (read each when its stage starts): `references/experimen
 
 Say what you want to find out, for example: "I want to see whether giving the model this document makes it answer better." You may also point to material (a document, a spec, a codebase). You will be asked for the goal, maybe the provider and model, and where to save the suite and the results. Everything else is decided for you, written down, and summarised at the end so you can change it.
 
+## Just trying it? Start here (no interview)
+
+If the user only wants to see how agenttrial works ("try it", "show me", "demo", or no goal at all), do not interview them. Say in one line what will happen, then do it: use the tool's own example, `examples/starter` with the dummy `blueprints/starter` (from the tool's repository; clone it if only the tool is installed). It needs no model, no Docker and no key and costs nothing. Build it and run the arm `stub` (it finishes) and the arm `wrong` (it stalls on purpose) into a scratch results folder, then show the report in plain words: what each task was, what the checks said, and what a stall looks like. Use `--yes`: the plan is the tool's own and runs only its own stub programs. Then ask one question: **"Do you accept this as the demo, do you want to know more, or do you want to create your own?"** "Know more" gets an explanation with the picture of the flow; "your own" continues with step 2 below. Ask nothing else before that.
+
 ## No flow of your own? Start from a blueprint
 
 Stages that run a model or generated code belong in a `container` environment: the `host` environment enforces nothing, it only warns, and you propose a container instead.
 
-If the user has no defined flow, or does not know flows exist, do not design one from scratch. A suite holds only the content (tasks, hidden scenarios, brief, arms) and **names a blueprint**; the blueprint holds how it runs (flow, stages, environments, programs, images). Pick one from the `agenttrial-blueprints` catalog repository (for example `python-dev-one-gate`: an agent builds a Python program task by task and the same hidden scenarios are re-run after each task; there are also Go, Java and TypeScript ones). Tell the user in one line what it does. Start the suite from that blueprint's example suite in the catalog (`examples/<blueprint-name>`), and read the blueprint's README for what a suite must supply (`needs` in its `blueprint.yaml`). The dummy `blueprints/starter` that ships with the tool is only for trying the tool: no model, no Docker, no key. The blueprint is built with `agenttrial build`, so there is no separate image script.
+If the user has no defined flow, or does not know flows exist, do not design one from scratch and do not ask them to choose. A suite holds only the content (tasks, hidden scenarios, brief, arms) and **names a blueprint**; the blueprint holds how it runs. Use the sibling skill [blueprint-design](../blueprint-design/SKILL.md): it picks the best existing blueprint for what the user wants, says what it picked and why with a picture of its flow, and asks one question: accept, know more, or create your own. It also adjusts a copy or creates a new one when the user asks. Record its answer in the Blueprint lines of `EXPERIMENT.md` (section 1) and start the suite from that blueprint's example suite in the catalog (`examples/<blueprint-name>`); read the blueprint's README for what a suite must supply (`needs` in its `blueprint.yaml`). The blueprint is built with `agenttrial build`, so there is no separate image script.
 
-Mention in one more line that extra stages (a judge) and limits can be changed later (the blueprint README, "Extend it"). Do not list the advanced options unless asked.
+Do not list advanced options (extra stages, limits) unless the user asks; blueprint-design handles them when asked.
 
 ## Interaction rules (apply at every step)
 
@@ -37,7 +41,7 @@ Mention in one more line that extra stages (a judge) and limits can be changed l
 3. **Discover before asking.** What a read-only command or the files can tell you (how the tool runs, which key variables exist by name, existing suites and results folders, material the user pointed to) you find yourself.
 4. **Ask only what is critical.** The only questions: (a) the goal, if not stated; (b) provider and model, only when the environment does not settle it; (c) where to store the suite and the results (always propose full paths, never assume); (d) anything unsupported or so ambiguous that you cannot go on; (e) the spend gate in run-experiment. Decide everything else yourself with the playbooks. One question per message.
 5. **Decide and disclose.** Every decision you make for the user goes into `EXPERIMENT.md` under "Decided for you" with its reason, and into the final feedback message with how to change it.
-6. **Never ask twice.** A decision already given in this conversation or in `EXPERIMENT.md` is carried over.
+6. **Never ask twice.** A decision already given in this conversation or in `EXPERIMENT.md` is carried over. A user who only wants to see how it works is asked nothing until the one final choice (accept, know more, or create your own); never interview a user who did not ask for a design.
 7. **Secrets:** only the **name** of the key variable. Never ask for, print, or write the value.
 8. **Never hide problems.** Report validation failures and surprising results as they are. Do not loosen a scenario to make a check pass.
 9. **Scope honesty, only when it applies.** If the user asks for something the tool does not support, say so in one line and offer the nearest supported options.
@@ -58,7 +62,7 @@ Mention in one more line that extra stages (a judge) and limits can be changed l
 **Why:** one variable and one outcome make a result readable.
 **Do:**
 - Ask for the goal only if it is missing. Restate it silently as a hypothesis with one variable (a guide, facts, a prompt or skill text, a model, or a limit) and one primary outcome. Default outcome: scenarios passed, plus tries and tokens.
-- **Check fit.** The Python blueprint tests a system built by the agent: a Python package whose `create_system()` returns an object with `handle(request) -> dict`. If the goal needs another language, another kind of system, or an answer graded as free text, say so in one line and offer the nearest design. For example, a fact question becomes a system that returns one word per question, so exact matching grades it. Another language: use the TypeScript, Go or Java blueprint from the catalog (same scenario files, JSON lines over stdin and stdout); any other language is a new blueprint (a checks image and the two settings `BUILD_COMMAND` and `RUN_COMMAND`, see the TypeScript blueprint as the smallest example), an advanced step to offer only if the user needs it.
+- **Check fit.** The Python blueprint tests a system built by the agent: a Python package whose `create_system()` returns an object with `handle(request) -> dict`. If the goal needs another language, another kind of system, or an answer graded as free text, say so in one line and offer the nearest design. For example, a fact question becomes a system that returns one word per question, so exact matching grades it. Another language: blueprint-design picks the TypeScript, Go or Java blueprint from the catalog (same scenario files, JSON lines over stdin and stdout); any other language is a new blueprint (a checks image and the two settings `BUILD_COMMAND` and `RUN_COMMAND`, see the TypeScript blueprint as the smallest example), an advanced step to offer only if the user needs it.
 - Map the goal to measures with `references/experiment-design.md`.
 
 **Done when:** hypothesis, variable, outcome, and fit are recorded in `EXPERIMENT.md` (kept in the conversation until the location is known).
@@ -90,7 +94,7 @@ Mention in one more line that extra stages (a judge) and limits can be changed l
 ## Step 5: Locations (critical, always ask)
 
 **Why:** files and results must live where the user expects.
-**Do:** propose two full paths and ask once, in one message: the **suite folder** (for example `<suites-repo>/<suite-id>`, using a suites repository you found) and the **results folder** (`--runs-root`; recommended: outside the suites repository). The brief and guide files go beside the suite. Propose the experiment id (letters, digits, `.`, `_`, `-`) without asking.
+**Do:** if the user is only trying it, use a scratch folder and do not ask. Otherwise propose two full paths and ask once, in one message: the **suite folder** (for example `<suites-repo>/<suite-id>`, using a suites repository you found) and the **results folder** (`--runs-root`; recommended: outside the suites repository). The brief and guide files go beside the suite. Propose the experiment id (letters, digits, `.`, `_`, `-`) without asking.
 
 **Done when:** the user gave or accepted both paths.
 

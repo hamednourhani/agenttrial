@@ -29,7 +29,7 @@ Governance model: [ADR-0010](docs/adr/0010-invariant-governance-and-gatekeeper.m
 
 - Keep PRs small and focused; cover every change with tests in the same PR. The flow runner is tested end to end with host-environment suites in `tests/flowio/`; container behavior is tested with a real engine in `tests/flowio/test_flowio_container.py`. Run an end-to-end check by hand (`agenttrial build` and `agenttrial run` with the starter in the [quick start](docs/guides/quickstart.md), and with a real container blueprint from the catalog when you touch the container environment) for any change to how an experiment is built or run.
 - **Before opening a PR, run the gatekeeper** ([.claude/skills/gatekeep/SKILL.md](.claude/skills/gatekeep/SKILL.md)). In Claude Code a hook blocks PR creation until it has passed on the current commit.
-- **Stop and ask** before: adding environments, CLI commands or skills; changing a schema or an invariant; editing snapshots or baselines; adding `noqa`, `type: ignore`, `skip`, or `xfail`. Current skills: `suite-design`, `run-experiment` (for users), `gatekeep` (for contributors).
+- **Stop and ask** before: adding environments, CLI commands or skills; changing a schema or an invariant; editing snapshots or baselines; adding `noqa`, `type: ignore`, `skip`, or `xfail`. Current skills: `suite-design`, `blueprint-design`, `run-experiment` (for users), `gatekeep` (for contributors).
 - When a check fails, fix the code, not the check.
 - **Precedence on conflict:** accepted ADR -> `docs/reference/` -> `docs/guides/`.
 - **Design proposals are not rules:** `docs/design/` holds draft and historical RFCs. Follow only accepted ADRs and `docs/reference/`.
@@ -50,6 +50,6 @@ Run **`scripts/check.sh`** (must exit `0`): `ruff`, `pyright`, `import-linter`, 
 | Changing the starter blueprint, or how a blueprint is read or built | [blueprints/starter/README.md](blueprints/starter/README.md), [ADR-0024](docs/adr/0024-suites-name-a-blueprint-and-build-comes-before-run.md) (real blueprints live in the `agenttrial-blueprints` repository) |
 | Changing logs, check codes, statuses or exit codes | [docs/reference/observability.md](docs/reference/observability.md) |
 | Checking terminology | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
-| Changing the user skills (`.claude/skills/`) | [.claude/skills/suite-design/SKILL.md](.claude/skills/suite-design/SKILL.md), [.claude/skills/run-experiment/SKILL.md](.claude/skills/run-experiment/SKILL.md) |
+| Changing the user skills (`.claude/skills/`) | [.claude/skills/suite-design/SKILL.md](.claude/skills/suite-design/SKILL.md), [.claude/skills/blueprint-design/SKILL.md](.claude/skills/blueprint-design/SKILL.md), [.claude/skills/run-experiment/SKILL.md](.claude/skills/run-experiment/SKILL.md) |
 | Opening a PR or cutting a release | [.claude/skills/gatekeep/SKILL.md](.claude/skills/gatekeep/SKILL.md) |
 | Changing a schema major version or an invariant | [docs/adr/README.md](docs/adr/README.md) (append-only ADR first) |

@@ -10,7 +10,9 @@ Every decision the assistant made without asking, each with its reason and how t
 - How the tool is run (installed command or checkout):
 - Runner version (`agenttrial --version`):
 - Docker running (for container blueprints), and the blueprint folder used (the images are built by `agenttrial build`):
-- Blueprint used (or the flow you wrote):
+- Blueprint used (name and full path), and where it came from (catalog as it is, a copy of which blueprint, or new):
+- What was changed from the catalog one, and why (or "nothing"):
+- The flow in one picture, what the suite must supply (`needs`), and what the report shows:
 
 ## 2. Question
 - Question (one sentence):

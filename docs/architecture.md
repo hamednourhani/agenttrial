@@ -78,7 +78,7 @@ schemas/       # 9 YAML schemas, frozen by a hash snapshot, with examples
 examples/      the starter suite, which runs for free
 docs/          guides, reference, ADRs, design record
 tests/         flow/, flowio/, architecture/ (governance), docs/, schemas/, repo/
-.claude/       skills for users (suite-design, run-experiment) and contributors (gatekeep)
+.claude/       skills for users (suite-design, blueprint-design, run-experiment) and contributors (gatekeep)
 ```
 
 Dependency direction: `flow/` imports only the standard library; `flowio/` imports `flow/` (and PyYAML in one file); blueprint programs import nothing from `agenttrial`, because they run inside images (or, for the starter, on the host) that have only their own libraries.

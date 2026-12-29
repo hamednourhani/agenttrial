@@ -9,7 +9,7 @@ Real blueprints (Python, Go, Java, TypeScript, and more to come) are in the cata
 ```
 for each task:
 
-  +---------- loop: up to 3 tries, stops when the gate passes ----------+
+  +---------- loop: up to 3 tries, ends when both pass      ----------+
   |                                                                       |
   |   agent ------------------------> gate -----+                         |
   |     ^   (stub: writes the answer      (every answer so far must      |
@@ -52,5 +52,5 @@ agenttrial run   --runs-root <runs folder> --experiment try-01 --arm stub --yes
 
 ## Extend it
 
-- **Add a stage:** add `stages/<name>.yaml`, list it in `flows/default.yaml` with the folders it may read and write, and give it an environment. An arm can also add or turn off a stage by itself.
+- **Add a stage:** add `stages/<name>.yaml`, list it in `flows/default.yaml` with the folders it may read and write, and give it an environment. An arm can turn a stage off, but it cannot add one: stages belong to the flow.
 - **Make it real:** copy this folder under a new name, point its stages at a container environment (`type: container`, with a `build:` Dockerfile) and your own programs. The `agenttrial-blueprints` catalog has full examples.

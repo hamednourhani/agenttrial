@@ -10,7 +10,7 @@ What 1.0 includes and what is open. Informative, not normative. The rule stays: 
 - Blueprints in their own repository (`agenttrial-blueprints`), a dummy starter in the tool, suites that only name a blueprint, and `build` before `run`. A helper to carry a 0.x suite over is planned.
 - A runner that is blind to stages: arms are treatment folders, no stage flags ([ADR-0023](adr/0023-the-runner-is-blind-to-stages.md)).
 - Blueprints for TypeScript, Go and Java (Gradle) with minimal example suites, each proven in real containers with the stub and with a real model.
-- Skills for users: `suite-design` and `run-experiment`.
+- Skills for users: `suite-design`, `blueprint-design` and `run-experiment`.
 
 ## Open
 
