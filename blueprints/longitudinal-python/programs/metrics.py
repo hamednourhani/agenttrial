@@ -5,8 +5,9 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from agenttrial.adapters.python_ast import PythonAstMetrics
 from common import jsonable, workspace, write_result
+
+from agenttrial.adapters.python_ast import PythonAstMetrics
 
 
 def _totals(root: Path) -> dict[str, int]:
@@ -27,7 +28,14 @@ def main() -> None:
     if os.environ.get("PACKAGE_ROOT"):
         config["package_root"] = os.environ["PACKAGE_ROOT"]
     res = PythonAstMetrics().collect(code, None, config)
-    details = {"baseline": _totals(code), "python_ast": {"available": res.available, "values": jsonable(res.values), "error": res.error}}
+    details = {
+        "baseline": _totals(code),
+        "python_ast": {
+            "available": res.available,
+            "values": jsonable(res.values),
+            "error": res.error,
+        },
+    }
     write_result("pass", "metrics collected", details)
 
 

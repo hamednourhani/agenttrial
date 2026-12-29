@@ -22,6 +22,10 @@ Playbooks in this skill (read each when its stage starts): `references/experimen
 
 Say what you want to find out, for example: "I want to see whether giving the model this document makes it answer better." You may also point to material (a document, a spec, a codebase). You will be asked for the goal, maybe the provider and model, and where to save the suite and the results. Everything else is decided for you, written down, and summarised at the end so you can change it.
 
+## No flow of your own? Start from a blueprint
+
+If the user has no defined flow, or does not know flows exist, do not design one from scratch. Offer the ready-made [longitudinal-python blueprint](../../../blueprints/longitudinal-python/README.md): an agent builds a Python program task by task and the same hidden scenarios are re-run after each task. Tell the user in one line what it does, then use the [flow runner quick start](../../../docs/v1/guides/quickstart.md): write the suite folder (tasks, scenarios, standing brief) and run `python -m agenttrial.flowio migrate-suite` or copy `docs/v1/examples/orders-go`, then `validate`. Mention in one more line that other languages, extra stages (a judge) and limits are changeable later (see the blueprint README, "What you can change"). Do not list the advanced options unless asked.
+
 ## Interaction rules (apply at every step)
 
 1. **Announce each step in one line:** what you are doing and why it matters.

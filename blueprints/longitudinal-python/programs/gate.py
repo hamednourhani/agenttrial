@@ -5,10 +5,11 @@ from __future__ import annotations
 import os
 import sys
 
+from common import env_int, jsonable, workspace, write_feedback, write_result
+
 from agenttrial.adapters.python_subprocess import PythonSubprocessGate
 from agenttrial.core.feedback import FeedbackFormatter
 from agenttrial.core.scrubber import PathScrubber
-from common import env_int, jsonable, workspace, write_feedback, write_result
 
 
 def main() -> None:
@@ -33,11 +34,15 @@ def main() -> None:
         "failed_ids": list(res.failed_ids)[:200],
         "regression_ids": regressions[:200],
         "failure_kinds": sorted({f.kind for f in res.failures}),
-        "feedback_truncated": None if truncated is None else {"shown": truncated.shown, "total": truncated.total},
+        "feedback_truncated": None
+        if truncated is None
+        else {"shown": truncated.shown, "total": truncated.total},
         "wall_time_ms": res.wall_time_ms,
     }
     status = "pass" if res.passed else "fail"
-    write_result(status, f"{res.active_passed}/{res.active_total} active scenarios pass", jsonable(details))
+    write_result(
+        status, f"{res.active_passed}/{res.active_total} active scenarios pass", jsonable(details)
+    )
     sys.exit(0)
 
 

@@ -1,5 +1,7 @@
 # 1.0.0 work area (proposed)
 
+**Just want to run something? Go to the [quick start](guides/quickstart.md).**
+
 Everything for the 1.0.0 rewrite is built in **new folders** (this one, and `docs/design/flow-v1/`) so the existing docs stay untouched as the reference until the end. Nothing here is binding. On the merge day, what is accepted replaces the old folders in one step.
 
 ## Where things are
@@ -10,7 +12,10 @@ Everything for the 1.0.0 rewrite is built in **new folders** (this one, and `doc
 | **Scenarios** (the whole picture, start here) | [scenarios.md](scenarios.md) | For review |
 | **Proposed ADRs** (step 1, for review) | [adr/](adr/README.md) | Proposed |
 | Draft YAML schemas and an example suite (step 2) | [flow-v1](../design/flow-v1/README.md) | Draft, **out of date**: written before ADR-0015 changed access to flow wiring; rewritten in step 2 |
-| Core and contracts with stub stages, tests (step 3) | not started | |
+| **Quick start** and commands | [guides/quickstart.md](guides/quickstart.md), [guides/cli.md](guides/cli.md) | New |
+| Blueprint (ready-made flow) | [blueprints/longitudinal-python](../../blueprints/longitudinal-python/README.md) | New |
+| Full plan, decisions for review | [plan.md](plan.md), [decisions-for-review.md](decisions-for-review.md) | For review |
+| Core and contracts with stub stages, tests (step 3) | `src/agenttrial/flow/`, `src/agenttrial/flowio/` | Built |
 
 ## Start here: the scenarios
 

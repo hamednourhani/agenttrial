@@ -1,11 +1,12 @@
-"""Smoke stage: does the agent's package compile, import and boot? Reveals nothing about scenarios."""
+"""Smoke stage: does the agent package compile, import and boot? Shows nothing about scenarios."""
 
 from __future__ import annotations
 
 import os
 
-from agenttrial.adapters.python_callable import PythonCallableSmokeCheck
 from common import env_int, workspace, write_feedback, write_result
+
+from agenttrial.adapters.python_callable import PythonCallableSmokeCheck
 
 
 def main() -> None:
@@ -20,14 +21,20 @@ def main() -> None:
     folder = ws / "feedback" / "smoke"
     if res.passed:
         write_feedback(folder, "")
-        write_result("pass", "smoke check passed", {"kind": res.kind, "wall_time_ms": res.wall_time_ms})
+        write_result(
+            "pass", "smoke check passed", {"kind": res.kind, "wall_time_ms": res.wall_time_ms}
+        )
         return
     text = (
         f"Smoke check failed ({res.kind}): {res.summary}\n"
         "Fix the issue so the package imports and initializes cleanly."
     )
     write_feedback(folder, text)
-    write_result("fail", f"smoke check failed ({res.kind})", {"kind": res.kind, "wall_time_ms": res.wall_time_ms})
+    write_result(
+        "fail",
+        f"smoke check failed ({res.kind})",
+        {"kind": res.kind, "wall_time_ms": res.wall_time_ms},
+    )
 
 
 if __name__ == "__main__":
