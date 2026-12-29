@@ -44,6 +44,10 @@ Each entry says what was chosen, why, and how to undo it. This file is temporary
 19. **Small hardening:** `--mount` for paths containing `:` or `,`, scrubbing of very short secrets (both recommended before 1.0); Windows paths in the scrubber and the stub's `smoke_fail_turns` across rounds (document as limits).
 20. **Churn in the report:** deferred (computable from the git snapshots).
 
+## Questions to discuss later
+
+21. **Where should blueprints live?** Entry 5 is accepted (blueprints are not in the pip package, by design, to keep the tool small). Idea from review: keep blueprints out of the tool repo, either inside the suites repo or in a separate blueprints repo. To discuss: what happens to the suites in that case, and what is the relation between a blueprint and a suite (a suite today copies a blueprint's flows, stages and environments; a test checks that the copy equals the blueprint)? Options to compare: (a) blueprints stay in the tool repo; (b) blueprints move into the suites repo, next to the suites that use them; (c) a separate blueprints repo that suites reference or copy from.
+
 ## Still to review by you
 
 ADRs 0013 to 0022 and the YAML schemas have not been read by you yet. Read the [scenarios](scenarios.md) first; they are the quickest way to see the whole design.
