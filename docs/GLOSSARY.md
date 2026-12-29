@@ -7,7 +7,7 @@ This page defines the terms used in the code, schemas, CLI and docs. Check it wh
 | **Suite** | A folder (kind `Suite`) with the ordered tasks, the data stages may use (briefs, hidden checks), the default flow and the stage and environment files. It has no model, agent or guide in it: those are treatments. |
 | **Task** | One ordered requirement of a suite (`task_01`, `task_02`, ...). Tasks run in order on the same workspace, so each builds on the last. |
 | **Flow** | The order of the stages for each task (and before or after all tasks), with the folders each stage may read and write. Written in `flows/<name>.yaml`. |
-| **Stage** | One step of a flow: a command with its environment variables and timeout. "Agent", "smoke", "gate", "metrics", "judge" are stage names, not special roles. |
+| **Stage** | One step of a flow: a command with its environment variables and timeout. The runner knows no stage by name: "agent", "smoke", "gate", "metrics" and "judge" are names a blueprint chose, not roles of the tool. |
 | **Environment** | Where a stage runs: `host`, `container` or `stub`. It enforces the folder lists. |
 | **Blueprint** | A ready-made flow, with its stage programs and image files, that you copy as the start of a suite. Shipped: `longitudinal-python`. |
 | **Loop** | A group of stages repeated in rounds until its deciding stage passes or `max_rounds` is reached. |
@@ -17,7 +17,7 @@ This page defines the terms used in the code, schemas, CLI and docs. Check it wh
 | **Stall** | A loop used all its rounds without a pass, or a stage error stopped it. The run keeps everything and resumes with the same command (exit 6). |
 | **Infrastructure error** | A stage that crashed, timed out, wrote no valid result, or a machine problem (Docker, git, image). Never counted as a task failure (exit 7). |
 | **Brake** | A limit on a task (tokens, time) that stops it and notes why. Not a fail. |
-| **Treatment** | What one arm changes about the flow: stage settings (model, base URL, prices), extra files (a guide), an added stage. Frozen with the arm. |
+| **Treatment** | What one arm changes about the flow, written in a folder (`treatment.yaml` plus its files): stage settings, extra files (a guide), an added stage. Given with `--treatment` or shipped in the suite's `treatments/<arm>/`; frozen with the arm. There is no command-line flag for any of it. |
 | **Arm** | A named setup inside an experiment: the flow plus one treatment, frozen and hashed when created. |
 | **Run** | One replicate of an arm (`run-01`, `run-02`, ...). Reports list runs separately, with no averaging. |
 | **Experiment** | One folder under the runs root: a frozen suite snapshot plus its arms and runs. |

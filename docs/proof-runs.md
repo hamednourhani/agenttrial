@@ -20,13 +20,14 @@ The reference code only passes the last task's cumulative gate (earlier tasks ch
 | `codebase-decay-b2b-retail-py-compact-v1` | task_01, task_02 | 1 and 1 | 0.0248 |
 | `codebase-decay-b2b-retail-py-v1` | task_01, task_02 | 1 and 1 | 0.0108 |
 
-About 0.04 USD in total, plus a second pass after the final cutover (first task only, one run per suite, about 0.02 USD) that gave the same outcomes: the first task passed in 2, 1 and 1 rounds. The karvian run was repeated once more with the final images, as the one that needs a second round (the conversation is continued through the agent's public `conversation()` API). One run each, so these show that the new runner works, not how good the model is.
+About 0.04 USD in total, plus a second pass after the final cutover (first task only, one run per suite, about 0.02 USD) that gave the same outcomes: the first task passed in 2, 1 and 1 rounds. The karvian run was repeated once more with the final images, as the one that needs a second round (the conversation is continued through the code stage's public `conversation()` API). One run each, so these show that the new runner works, not how good the model is.
 
 ## Repeat
 
 ```bash
 docker/build.sh
+export AGENT_API_KEY="$DEEPSEEK_API_KEY"
+# arms/flash/treatment.yaml sets MODEL, BASE_URL and the PRICE_* values (see the blueprint's treatment template)
 agenttrial run --runs-root ~/runs --experiment karvian --suite <suites>/karvian-facts-v1 \
-  --arm flash --model deepseek-flash --base-url https://api.deepseek.com/v1 --api-key-env DEEPSEEK_API_KEY \
-  --price-input-uncached 0.15 --price-input-cached 0.003 --price-output 0.6 --yes
+  --arm flash --treatment arms/flash --yes
 ```

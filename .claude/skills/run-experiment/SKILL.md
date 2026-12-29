@@ -38,13 +38,13 @@ Say "run the experiment" (and point to the plan if it is not in the current fold
 
 **Why:** checks are free, mistakes later cost money.
 **Do:**
-- Find the plan (`EXPERIMENT.md`) and the suite (a folder with `suite.yaml`) in the working directory and nearby folders. A folder with `suite.json` is a 0.x suite: carry it over first with `agenttrial migrate-suite` (see the CLI reference).
+- Find the plan (`EXPERIMENT.md`) and the suite (a folder with `suite.yaml`) in the working directory and nearby folders. A folder with `suite.json` is a 0.x suite: carry it over first with the blueprint's `tools/migrate_0x_suite.py` (see its README).
 - Find out how the tool runs silently: (1) `command -v agenttrial`, (2) else a nearby checkout with `uv run --project <path> agenttrial`. If neither exists, ask once where the checkout is or whether to clone it. If there is no plan, run the suite-design skill first.
 - Run: `agenttrial validate <suite>` and `agenttrial inspect <suite>`. Check that Docker is running and the stage images exist (`docker/build.sh` builds them, once).
-- Check that the key variable named in the plan is set (non-empty, never printed), that context files exist and are text, and whether the suite folder is committed in git.
+- Check that the host variable the stage file lists under `pass_env` is set (non-empty, never printed), that every arm folder has a `treatment.yaml` whose `name` equals the arm and that the files it brings exist and are text, and whether the suite folder is committed in git.
 - Report in one line only if something is wrong.
 
-**Done when:** the suite validates, the plan shows no surprise, Docker and the images are ready, the key variable is set, and the context files exist.
+**Done when:** the suite validates, the plan shows no surprise, Docker and the images are ready, the key variable is set, and the arm folders are complete.
 
 ## Step 2: Go-ahead (the one spend gate)
 

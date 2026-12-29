@@ -30,10 +30,10 @@ Each scenario is independent: it gets a fresh system instance, so it must create
 
 ## 3. Reference implementation and mutants (the quality gate)
 
-The goal is to show that the scenarios (a) are satisfiable, in order, and (b) catch real defects. Use only the existing `stub` agent.
+The goal is to show that the scenarios (a) are satisfiable, in order, and (b) catch real defects. Use only the `stub` arm (a stub script, no model).
 
-1. **Reference.** For each task, write the code that satisfies the contract so far. Put each task's files in a stub script (format: `{"schema_version": "1", "tasks": [{"task_id": ..., "files": {path: text}}]}`; example: `templates/suite/stub_script.json`). Later tasks overwrite or extend files.
-2. **Run it as an arm.** Run: `agenttrial run --runs-root <scratch-dir> --experiment <ref-id> --suite <suite> --arm reference --agent stub --stub-script <reference_script> --max-rounds 1 --yes`. Every task must pass, and cumulative scenarios from earlier tasks must still pass. A failure means a scenario is wrong, the order is wrong, or the reference is wrong; find out which, do not loosen the scenario to match.
+1. **Reference.** For each task, write the code that satisfies the contract so far. Put each task's files in a stub script (format: `{"schema_version": "1", "tasks": [{"task_id": ..., "files": {path: text}}]}`; example: `templates/suite/treatments/stub/stub/script.json`). Later tasks overwrite or extend files.
+2. **Run it as an arm.** Run: `AGENT_API_KEY=unused agenttrial run --runs-root <scratch-dir> --experiment <ref-id> --suite <suite> --arm reference --treatment <reference-arm-folder> --max-rounds 1 --yes` (the arm folder is a copy of `templates/suite/treatments/stub/` with your script). Every task must pass, and cumulative scenarios from earlier tasks must still pass. A failure means a scenario is wrong, the order is wrong, or the reference is wrong; find out which, do not loosen the scenario to match.
 3. **Mutants.** For each important rule, copy the reference script and break that rule (wrong error code, skipped validation, off-by-one, state not updated). Run each as its own arm with `--max-rounds 1` (and a separate experiment id per mutant, or separate arm names). The run must **stop at the task that owns the rule**. A mutant that still passes means the scenarios are too weak: add or tighten one.
 4. **Keep the scripts** (reference and mutants) with the suite, outside the files the agent will ever see; they are authoring assets, not part of the snapshot.
 

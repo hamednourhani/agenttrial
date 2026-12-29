@@ -6,25 +6,30 @@ A reminder of the words: an **experiment** is one folder holding a frozen suite;
 
 ## Compare two setups (arms)
 
-Two arms of one experiment share the same frozen suite and differ only in their treatment flags.
+Two arms of one experiment share the same frozen suite and differ only in their **treatment folder**: a folder with a `treatment.yaml` (and any files it brings). The runner has no flag that changes a stage; everything that differs is written down in the arm.
 
-```bash
-uv run agenttrial run --runs-root ~/runs --experiment guide-test --suite my-suite \
-  --arm control --model my-model --base-url https://api.example.com/v1 --api-key-env MY_KEY --yes
-uv run agenttrial run --runs-root ~/runs --experiment guide-test \
-  --arm with-guide --context guide.md \
-  --model my-model --base-url https://api.example.com/v1 --api-key-env MY_KEY --yes
+```
+arms/control/treatment.yaml            # stage settings only (model, endpoint)
+arms/with-guide/treatment.yaml         # the same, plus: files: [{from: context, to: prompts/context}]
+arms/with-guide/context/guide.md       # the guide the stage will find in its workspace
 ```
 
-`--suite` is needed the first time only. Change **one** thing between arms. `--context` takes a file or folder (repeatable); the guide is shown to the agent as context, and it is frozen with the arm. Keep a control arm with nothing extra.
+```bash
+export AGENT_API_KEY="$MY_KEY"          # the stage reads this name; the value stays in your shell
+uv run agenttrial run --runs-root ~/runs --experiment guide-test --suite my-suite \
+  --arm control --treatment arms/control --yes
+uv run agenttrial run --runs-root ~/runs --experiment guide-test \
+  --arm with-guide --treatment arms/with-guide --yes
+```
+
+`--suite` is needed the first time only. The arm folder is copied into the experiment and frozen. Its `name` in `treatment.yaml` must equal the arm name. Change **one** thing between arms, and keep a control arm with nothing extra. A suite may also ship arms of its own in `treatments/<arm>/` (the minimal example ships `stub`); then no `--treatment` is needed. What a treatment can change is in the [treatment schema](../../schemas/README.md); which settings a stage reads is in its blueprint's README.
 
 ## Replicate (more runs of one arm)
 
 One run is one sample. To see the spread, run the same arm again with a new run id; runs are listed separately and never averaged.
 
 ```bash
-uv run agenttrial run --runs-root ~/runs --experiment guide-test --arm control --run-id run-02 \
-  --model my-model --base-url https://api.example.com/v1 --api-key-env MY_KEY --yes
+uv run agenttrial run --runs-root ~/runs --experiment guide-test --arm control --run-id run-02 --yes
 ```
 
 ## Resume
@@ -38,7 +43,7 @@ Run the same command again. A finished task is never repeated.
 | exit 5 | a conflict: another process holds the run, the suite or arm changed, or the `--tasks` range is already finished | read the message; use a new `--arm` for a changed treatment |
 | exit 0 with `--tasks` | you asked for part of the tasks | give the next range, or drop `--tasks` |
 
-Raise a limit when resuming with `--max-rounds` or `--max-task-tokens`; limits are operational and may differ between invocations. Treatment flags may not.
+Raise a limit when resuming with `--max-rounds` or `--max-task-tokens`; limits are operational and may differ between invocations. The treatment may not change.
 
 ## Fork
 
@@ -46,8 +51,7 @@ Start a new run from another run's code after a chosen task, to test a change fr
 
 ```bash
 uv run agenttrial run --runs-root ~/runs --experiment guide-test \
-  --arm variant --run-id run-02 --fork-from control:run-01@task_05 \
-  --model my-model --base-url https://api.example.com/v1 --api-key-env MY_KEY --yes
+  --arm variant --treatment arms/variant --run-id run-02 --fork-from control:run-01@task_05 --yes
 ```
 
 The syntax is `[<experiment>/]<arm>[:<run_id>][@<task_id>]`; it needs a new `--run-id`.
@@ -63,11 +67,11 @@ uv run agenttrial status --runs-root ~/runs --experiment guide-test
 uv run agenttrial report --runs-root ~/runs --experiment guide-test
 ```
 
-`REPORT.md` per run lists, for every task: rounds, tokens, cost (when prices were given), whether it passed, and regressions (earlier scenarios that now fail). The agent's final code is in `code/<arm>/<run>/`. Read the numbers honestly: one run per arm is a single sample, a stall or a null result is a result, and usage is self-reported by the stage. See [observability](../reference/observability.md) for every file.
+`REPORT.md` per run lists, for every task: rounds, how the stage that ends the loop finished, tokens and cost (when the stages reported them). Details a stage wrote (for example which earlier checks now fail) are in its `result.json` under `results/`. The code the run produced is in `code/<arm>/<run>/`. Read the numbers honestly: one run per arm is a single sample, a stall or a null result is a result, and usage is self-reported by the stage. See [observability](../reference/observability.md) for every file.
 
 ## Cost control
 
 - Run the free stub first.
 - Use `--tasks` for a first look.
 - Set `--max-task-tokens` (the default flow brakes at 20 million tokens per task).
-- Keep keys in your shell: `--api-key-env NAME` passes a name, never a value.
+- Keep keys in your shell: a stage's `pass_env` names the variable it takes from the host; the value is never written to a file or a command line.

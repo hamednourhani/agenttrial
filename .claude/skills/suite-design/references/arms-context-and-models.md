@@ -2,40 +2,43 @@
 
 Read at step 4. This page covers what each arm can differ in, how to prepare the context files an arm gets, and how to choose a provider and model. The decision rules about the number of arms and runs are in `experiment-design.md`.
 
-## 1. What an arm can differ in (blueprint flags)
+## 1. What an arm is, and what it can differ in
 
-| Lever | Flag | Use it to test | Frozen in |
-| --- | --- | --- | --- |
-| Context files | `--context <file-or-folder>` (repeatable) | guides, rules, architecture notes, prompt or skill text | `arms/<arm>/treatment.yaml` plus a copy of each file |
-| Model | `--model <name>` | model A vs model B | the treatment |
-| Endpoint and key | `--base-url`, `--api-key-env` | provider A vs provider B (the key is a variable name, never a value) | the treatment (the name only) |
-| Temperature, reasoning | `--temperature <float or none>`, `--reasoning-effort <level>` | sampling or reasoning effect | the treatment |
-| Prices | `--price-input-uncached`, `--price-input-cached`, `--price-output` (USD per 1M tokens) | a cost in the report; keep identical across arms | the treatment |
-| Limits | `--max-rounds`, `--max-task-tokens` | budget only; may change on resume (say so) | the run record |
+An arm is a **folder**: `treatment.yaml` plus the files it brings. The `agenttrial` command has no flag for any of this; you write the folder (copy the blueprint's `treatment-templates/model/` and edit it). The folder name and `name:` inside are the arm name. For the blueprint these are the levers:
 
-The suite itself never changes between arms. Anything about an arm (guide, model, caps) stays outside the suite. A different flow or stage change is a treatment file written by hand (see the schemas).
+| Lever | Where in the arm folder | Use it to test |
+| --- | --- | --- |
+| Context files | `files: [{from: context, to: prompts/context}]` and the files under `context/` | guides, rules, architecture notes, prompt or skill text |
+| Model | `stages.<stage>.env.MODEL` | model A vs model B |
+| Endpoint | `stages.<stage>.env.BASE_URL` | provider A vs provider B |
+| Temperature, reasoning | `TEMPERATURE`, `REASONING_EFFORT` in the same `env` | sampling or reasoning effect |
+| Prices | `PRICE_INPUT_UNCACHED`, `PRICE_INPUT_CACHED`, `PRICE_OUTPUT` (USD per 1M tokens) | a cost in the report; keep identical across arms |
+
+`<stage>` is the name of the stage that talks to the model in this blueprint's flow (see its README); another flow names its own stage and settings. The key is never in the folder: the stage file lists the host variable it takes (`pass_env`), and you export it in the shell. Limits are not part of the arm: `--max-rounds` and `--max-task-tokens` are flags of `run`, may change on resume, and must be disclosed.
+
+The suite itself never changes between arms. Anything about an arm (guide, model, prices) stays in its folder, outside the suite (or in the suite's `treatments/` folder if you want it shipped, which is not treatment in the suite's data). A different flow or stage change is also written in the treatment (see the schemas).
 
 ## 2. Preparing context for an arm
 
 - **One concern per file** (for example `architecture.md`, `testing-rules.md`). It keeps ablations clean: an arm can drop one file.
-- **Order matters.** Files and folders are shown to the agent in the order of the flags; folders expand in sorted order. Decide the order once and keep it.
+- **Order matters.** The stage reads the folder in sorted order. Decide the names once and keep them (`01-architecture.md`, `02-testing.md`).
 - **Text only, UTF-8.**
 - **Size is a cost.** Every round pays for the context tokens. Tell the user roughly how many tokens each guide adds (about 4 characters per token); the cost is reported, not hidden.
 - **No answers inside guides.** A guide gives general working rules, never hints about specific tasks or scenarios.
-- **Store guides outside the suite** (for example in a `guides/` folder beside it). They are copied into the experiment when the arm is created, so later edits never change a finished or running arm.
-- **Control arm:** no `--context` at all.
+- **Store the arm folders outside the suite** (for example `arms/` beside it). They are copied into the experiment when the arm is created, so later edits never change a finished or running arm.
+- **Control arm:** the same folder without the `files:` entry for context.
 - Ask who writes the guide. If the user wants help drafting it, draft from what they say works for them; do not invent rules they did not state.
 
 ## 3. Choosing a provider and model
 
-The blueprint's agent speaks the **OpenAI-compatible chat completions API** with native function calling (six file tools). That covers OpenAI, DeepSeek, OpenRouter, Gemini's OpenAI-compatible endpoint, and local servers that speak the same API. Not supported by this blueprint: command-line coding agents, other API shapes (use a compatible gateway), streaming. A command-line agent would be a different stage. The free `stub` agent proves suites and dry runs; it is not for results.
+The blueprint's code stage speaks the **OpenAI-compatible chat completions API** with native function calling (six file tools). That covers OpenAI, DeepSeek, OpenRouter, Gemini's OpenAI-compatible endpoint, and local servers that speak the same API. Not supported by this blueprint: command-line coding agents, other API shapes (use a compatible gateway), streaming. A command-line agent would be a different stage. The free `stub` arm proves suites and dry runs; it is not for results.
 
 Collect and confirm with the user:
-- **Base URL** (`--base-url`) and **key variable name** (`--api-key-env`). The variable must exist in the shell that runs the command. Never ask for the value.
-- **Model name** exactly as the provider spells it. The agent records the served model; if it differs from the requested one, that goes in the write-up.
+- **Base URL** and the **name of the host variable** that holds the key (the user exports it as the name the stage file lists under `pass_env`). The variable must exist in the shell that runs the command. Never ask for the value.
+- **Model name** exactly as the provider spells it. The stage records the served model; if it differs from the requested one, that goes in the write-up.
 - **The same endpoint for all arms** unless the question is about providers.
 
-Pricing: a cost needs all three `--price-...` flags, with the **same values on every arm**. Without them the report shows `n/a`, never `$0`. Ask the user to read the prices from the provider's page and record the date in `EXPERIMENT.md`.
+Pricing: a cost needs all three `PRICE_...` values in the arm, with the **same values on every arm**. Without them the report shows `n/a`, never `$0`. Ask the user to read the prices from the provider's page and record the date in `EXPERIMENT.md`.
 
 ## 4. Fork: share a prefix or swap a treatment mid-stream
 
@@ -44,7 +47,7 @@ Pricing: a cost needs all three `--price-...` flags, with the **same values on e
 ## 5. Checklist before leaving step 4
 
 - [ ] Each arm has a name (letters, digits, `.`, `_`, `-`) and a stated difference.
-- [ ] Each context file is listed, ordered, text-only, and stored outside the suite.
-- [ ] Provider, base URL, key variable name, and model are identical across arms (unless that is the variable).
+- [ ] Each arm folder has `treatment.yaml` (with `name` equal to the arm), and each context file is ordered, text-only, and stored outside the suite.
+- [ ] Provider, base URL, key variable, and model are identical across arms (unless that is the variable).
 - [ ] Prices recorded with a date, or `n/a` accepted explicitly.
 - [ ] Limits and temperature decided once for all arms.

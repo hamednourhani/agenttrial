@@ -27,37 +27,46 @@ flowchart LR
     M --> R["results + REPORT.md"]
 ```
 
+## How you use it (four steps)
+
+1. **Install** `agenttrial` (`pip install agenttrial`, or `uv sync` in a clone).
+2. **Pick a blueprint**: a ready-made flow with its stage programs and Dockerfiles. This repository ships [`longitudinal-python`](blueprints/longitudinal-python/README.md), and you can write your own or use one from another repository. `agenttrial` itself knows no blueprint and no stage.
+3. **Build its images** once (for ours: `docker/build.sh` in a clone). A run that needs an image you have not built stops before it starts and says how to get it.
+4. **Run.**
+
 ## Quick start (free, about ten minutes)
 
-You need Python 3.11+, [uv](https://docs.astral.sh/uv/), Docker, and a clone of this repository.
+You need Python 3.11+, [uv](https://docs.astral.sh/uv/), Docker, and a clone of this repository (it holds the blueprint and the example).
 
 ```bash
 git clone https://github.com/hamednourhani/agenttrial.git
 cd agenttrial
 uv sync
-docker/build.sh                                    # builds the two stage images, once
+docker/build.sh                                    # step 3: builds the two stage images, once
 
 uv run agenttrial validate examples/minimal        # the suite is valid
 uv run agenttrial inspect examples/minimal         # who may read and write what
 
+export AGENT_API_KEY=unused                        # the stage asks for a key; the stub ignores it
 uv run agenttrial run --runs-root ~/runs --experiment try-01 \
-  --suite examples/minimal --arm stub --agent stub \
-  --stub-script examples/minimal/stub_script.json --yes
+  --suite examples/minimal --arm stub --yes
 ```
 
-The stub agent replays a script, so this needs no API key and costs nothing. It ends with `done: 2 task(s) finished`. The full walk-through, including a real model, is the [quick start](docs/guides/quickstart.md).
+The suite ships a `stub` arm that replays a script, so this costs nothing. It ends with `done: 2 task(s) finished`. The full walk-through, including a real model, is the [quick start](docs/guides/quickstart.md).
 
 ## Run with a model
 
+An arm is a folder with a `treatment.yaml`; it says what differs in this run (here: the model). Start from the blueprint's [template](blueprints/longitudinal-python/treatment-templates/model/treatment.yaml).
+
 ```bash
-export MY_KEY=...        # a key stays in your shell; only its name is passed
-uv run agenttrial run --runs-root ~/runs --experiment exp-01 --suite my-suite --arm control \
-  --model my-model --base-url https://api.example.com/v1 --api-key-env MY_KEY \
-  --price-input-uncached 0.15 --price-input-cached 0.003 --price-output 0.6 --tasks task_01..task_01 --yes
+cp -r blueprints/longitudinal-python/treatment-templates/model arms/control   # then edit MODEL, BASE_URL and `name`
+export AGENT_API_KEY="$MY_KEY"     # the stage reads this name; the value stays in your shell
+uv run agenttrial run --runs-root ~/runs --experiment exp-01 --suite my-suite \
+  --arm control --treatment arms/control --tasks task_01..task_01 --yes
 uv run agenttrial report --runs-root ~/runs --experiment exp-01
 ```
 
-Any OpenAI-compatible endpoint works. Run again with the same command to resume; add `--arm with-guide --context guide.md` to compare a second setup. More in [running experiments](docs/guides/experiments.md).
+Any OpenAI-compatible endpoint works. Run the same command again to resume. A second arm is a second folder (for example the same one plus a `context` guide); see [running experiments](docs/guides/experiments.md).
 
 ## Make your own suite
 
@@ -78,16 +87,15 @@ Results and `--json` go to standard output; logs to standard error. Exit codes `
 
 - `validate <suite>`: read and compile a suite; every problem is listed.
 - `inspect <suite>`: print the plan (access matrix, networks, warnings).
-- `run`: create an experiment and an arm, run, or resume; fork with `--fork-from`.
+- `run`: create an experiment and an arm (a treatment folder), run, or resume; fork with `--fork-from`. The runner has no flag that changes a stage: stages are changed in their files and in the arm.
 - `status`: one line per run (`created`, `running`, `partial`, `interrupted`, `stalled`, `finished`).
 - `report`: write `REPORT.md` for every run.
-- `migrate-suite`: copy a 0.x suite into the new format.
 
 ## Going further (advanced)
 
-- **Other languages or stages:** a flow is YAML. Replace the `smoke`, `gate` and `metrics` stage files and the checks image, or add a judge stage. See the [blueprint README](blueprints/longitudinal-python/README.md#what-you-can-change-advanced) and the [schemas](schemas/README.md).
+- **Other languages or stages:** a flow is YAML and the runner knows no stage by name. Write a blueprint: its flow, its stage files, its images. This repository has examples for Python, TypeScript, Go and Java. See the [blueprint README](blueprints/longitudinal-python/README.md#what-you-can-change-advanced) and the [schemas](schemas/README.md).
 - **Limits and brakes:** `--max-rounds`, `--max-task-tokens`, per-stage timeouts and retries, CPU and memory limits per stage.
-- **Upgrading from 0.x:** version 1 cannot read runs made by 0.x (it names them and refuses); open them with 0.7.x. Suites carry over with `migrate-suite`. See the [changelog](CHANGELOG.md).
+- **Upgrading from 0.x:** version 1 cannot read runs made by 0.x (it names them and refuses); open them with 0.7.x. A suite carries over with the blueprint's `tools/migrate_0x_suite.py`. See the [changelog](CHANGELOG.md).
 
 ## Learn more
 

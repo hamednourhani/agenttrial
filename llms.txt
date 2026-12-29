@@ -24,4 +24,4 @@
 - [AGENTS.md](AGENTS.md) - Contributor rules, invariants, doc routing table
 - [docs/architecture.md](docs/architecture.md) - The model, the runner, access, experiments, threat model, layout
 - [docs/roadmap.md](docs/roadmap.md) - What is open and what is not a goal
-- [docs/adr/README.md](docs/adr/README.md) - Architecture Decision Records (ADR-0001 to ADR-0022)
+- [docs/adr/README.md](docs/adr/README.md) - Architecture Decision Records (ADR-0001 to ADR-0023)

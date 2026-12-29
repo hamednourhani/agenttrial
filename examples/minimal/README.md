@@ -4,8 +4,9 @@ Two tiny Python tasks, in the flow format, using the `longitudinal-python` bluep
 
 ```bash
 uv run agenttrial validate examples/minimal
+export AGENT_API_KEY=unused     # the stage lists a key; the stub ignores it
 uv run agenttrial run --runs-root ~/runs --experiment try-01 --suite examples/minimal \
-  --arm stub --agent stub --stub-script examples/minimal/stub_script.json --yes
+  --arm stub --yes
 ```
 
-`stub_script.json` replays a fixed answer per task instead of calling a model, so the run costs nothing. See [the quick start](../../docs/guides/quickstart.md).
+The suite ships one arm, `treatments/stub/`: its script (`stub/script.json`) replays a fixed answer per task instead of calling a model, so the run costs nothing. See [the quick start](../../docs/guides/quickstart.md).

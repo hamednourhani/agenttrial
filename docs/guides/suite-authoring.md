@@ -10,7 +10,7 @@ Want help? The `suite-design` skill in `.claude/skills/` does all of this with y
 
 ```bash
 cp -r examples/minimal my-suite
-rm -rf my-suite/README.md my-suite/stub_script.json
+rm -rf my-suite/README.md my-suite/treatments/stub   # the stub arm replays the example's tasks
 ```
 
 What is in it:
@@ -91,18 +91,19 @@ uv run agenttrial validate my-suite
 uv run agenttrial inspect my-suite
 ```
 
-Then write a **reference stub script**: a JSON file with the correct files for each task, and run it with the stub agent. Every task must pass. Then break one rule on purpose and check that the gate fails at the intended scenario. This proves the checks can both pass and fail before you spend any money.
+Then write a **reference stub script**: a JSON file with the correct files for each task, put it in an arm folder (copy `examples/minimal/treatments/stub/` and replace `stub/script.json`, name it `reference` in `treatment.yaml`), and run it. Every task must pass. Then break one rule on purpose and check that the gate fails at the intended scenario. This proves the checks can both pass and fail before you spend any money.
 
 ```bash
+export AGENT_API_KEY=unused
 uv run agenttrial run --runs-root /tmp/proof --experiment proof --suite my-suite \
-  --arm reference --agent stub --stub-script my-reference.json --max-rounds 1 --yes
+  --arm reference --treatment arms/reference --max-rounds 1 --yes
 ```
 
-The stub script format is the one in `examples/minimal/stub_script.json`: `{"schema_version": "1", "tasks": [{"task_id": ..., "files": {path: text}}, ...]}`, one entry per task.
+The stub script format is the one in `examples/minimal/treatments/stub/stub/script.json`: `{"schema_version": "1", "tasks": [{"task_id": ..., "files": {path: text}}, ...]}`, one entry per task.
 
 ## 7. Keep the suite treatment-neutral
 
-Never put a guide, a model, an agent or a token budget in the suite. Put guides next to the suite and pass them with `--context` on an arm. That is what lets two arms differ in exactly one thing.
+Never put a guide, a model or a token budget in the suite's data. Put guides in the arm folder next to the suite and give it with `--treatment`. That is what lets two arms differ in exactly one thing.
 
 ## Where to keep it
 

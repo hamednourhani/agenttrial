@@ -6,18 +6,17 @@ How to run, resume, fork, monitor and troubleshoot experiments. It is for operat
 
 - `agenttrial validate <suite>` - check a suite before spending money (exit 3 lists every problem).
 - `agenttrial inspect <suite>` - print the plan: who may read and write which folder, networks, warnings.
-- `agenttrial run ...` - create the experiment (`--suite`), create the arm (treatment flags), run, or resume.
+- `agenttrial run ...` - create the experiment (`--suite`), create the arm (a treatment folder), run, or resume. It has no flag that changes a stage.
 - `agenttrial status ...` - one line per run: `created`, `running`, `partial`, `interrupted`, `stalled`, `finished`.
 - `agenttrial report ...` - write `REPORT.md` for every run.
-- `agenttrial migrate-suite ...` - copy a 0.x suite into the new format.
 
-Results and `--json` go to standard output; progress and warnings go to standard error. Needs Docker and the stage images (`docker/build.sh`) for container suites.
+Results and `--json` go to standard output; progress and warnings go to standard error. Needs Docker and the stage images of the blueprint the suite uses (for ours, `docker/build.sh` in a clone) for container suites; a missing image stops the run before it starts and the message says how to get it.
 
 ## 2. Choose: create, add an arm, resume, or fork
 
 1. **New experiment:** `--suite <path> --arm <name> --runs-root <dir> --experiment <id>`. The suite is compiled first; a bad suite creates nothing. It is then frozen.
-2. **Another arm:** omit `--suite`; give `--arm <new>` with its treatment flags.
-3. **Resume:** repeat the same command. Same treatment flags are fine; changed ones are refused (use a new arm). Limits (`--max-rounds`, `--max-task-tokens`) may change.
+2. **Another arm:** omit `--suite`; give `--arm <new> --treatment <folder>` (a folder with a `treatment.yaml` whose `name` is the arm).
+3. **Resume:** repeat the same command. The same `--treatment` folder is fine; a changed one is refused (use a new arm). Limits (`--max-rounds`, `--max-task-tokens`) may change.
 4. **Fork:** `--arm <new> --run-id <new> --fork-from [<experiment>/]<arm>[:<run>][@<task>]`.
 
 ## 3. Read the exit code
@@ -35,9 +34,9 @@ Results and `--json` go to standard output; progress and warnings go to standard
 
 ## 4. Safety and cost rules
 
-- **Before a real run:** show the plan, the task count and the token limit; offer the free stub run first (`--agent stub --stub-script <file>`).
+- **Before a real run:** show the plan, the task count and the token limit; offer the free stub arm first (an arm folder whose treatment makes the code stage replay a script; the example suite ships one).
 - **Never edit** `snapshot/`, `arms/` or anything under `runs/` by hand.
-- **Never pass a secret value:** only `--api-key-env <NAME>`.
+- **Never pass a secret value:** keys are host variables that a stage file lists under `pass_env`; export them in the shell, never on a command line or in a file.
 - **Never re-run finished tasks by hand;** resume skips them.
 - **Watch progress** on standard error, or with `agenttrial status`.
-- Pricing: all three `--price-...` flags are needed for a cost; otherwise the report says `n/a`.
+- Pricing: the stage reports its own cost when its treatment gives the prices; otherwise the report says `n/a`.

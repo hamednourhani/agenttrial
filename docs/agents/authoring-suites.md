@@ -10,8 +10,8 @@ Do not design a flow from scratch. Copy `examples/minimal` (it uses the [longitu
 
 1. Write `prompts/standing_brief.md` (public contract only), `tasks/task_NN.md` (observable behavior only), and `files/checks/scenarios/task_NN.json` (hidden checks). List the tasks in `suite.yaml`.
 2. `agenttrial validate <suite>` until it says `valid`. Fix every listed problem by its code (see [observability](../reference/observability.md#5-check-codes)).
-3. `agenttrial inspect <suite>` and read the access matrix: the agent must not be able to read the checks.
-4. **Prove it for free:** write a reference stub script (the correct files per task) and run it with `--agent stub`. Every task must pass.
+3. `agenttrial inspect <suite>` and read the access matrix: the stage that writes the code must not be able to read the checks.
+4. **Prove it for free:** write a reference stub script (the correct files per task), put it in an arm folder (copy `examples/minimal/treatments/stub/`), and run that arm. Every task must pass.
 5. **Mutation test:** break one rule on purpose per important check and confirm the gate fails at that scenario. A check that cannot fail proves nothing.
 
 ## 3. The `handle()` protocol (Python blueprint)
@@ -20,7 +20,7 @@ The agent builds a package exposing a factory (`create_system()`); the object it
 
 ## 4. Rules that keep it fair
 
-- No treatment in the suite: no model, guide, agent or token budget. Guides go in `--context` on an arm.
+- No treatment in the suite's data: no model, guide or token budget. Guides go in an arm folder, given with `--treatment`.
 - Deterministic scenarios: no clocks, random ids or network.
 - Never hint at the hidden checks or at later tasks in a task or the brief.
 - If gate feedback would reveal expected values, run with `--max-rounds 1`.

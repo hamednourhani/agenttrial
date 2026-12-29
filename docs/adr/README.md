@@ -29,6 +29,7 @@ Short, permanent records of key architectural decisions for `agenttrial` - captu
 | [0020](0020-yaml-schemas-and-multi-file-suites.md) | YAML Schemas, Multi-File Suites and the Parser Dependency | Proposed |
 | [0021](0021-release-1-0-0-and-deprecation.md) | Release 1.0.0 and Deprecating the Old Line | Proposed |
 | [0022](0022-loops-deciding-stage-and-stalls.md) | Loops, the Deciding Stage and Stalls | Proposed |
+| [0023](0023-the-runner-is-blind-to-stages.md) | The Runner Is Blind to Stages and Their Settings | Proposed |
 
 **Proposed** means written during the 1.0 work and accepted when the branch that carries it is merged. ADRs 0001 to 0012 are kept as history; where the 1.0 design replaces one, the Status column says so.
 

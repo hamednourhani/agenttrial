@@ -25,7 +25,7 @@ This is the map of the docs. If you are new, read the [project README](../README
 
 - [Architecture](architecture.md): the model, the runner, access, experiments, resume, threat model, layout.
 - [Scenarios](scenarios.md): fifteen concrete cases walked through the design.
-- [Design decisions (ADRs)](adr/README.md): the decision record. 0013 to 0022 describe the 1.0 design.
+- [Design decisions (ADRs)](adr/README.md): the decision record. 0013 to 0023 describe the 1.0 design.
 - [Proof runs](proof-runs.md): what was run with real containers and a real model, and how to repeat it.
 - [Roadmap](roadmap.md): what is open and what is not a goal.
 - [Design proposals (RFCs)](design/README.md): the design record of the flow runner, and earlier proposals kept as history.

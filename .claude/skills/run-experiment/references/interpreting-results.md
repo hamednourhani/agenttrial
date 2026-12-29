@@ -32,7 +32,7 @@ The runner keeps no notes file; read the run itself and state each of these and 
 - **First-try rate:** how often round 1 passed.
 - **Regressions:** rounds where scenarios from earlier tasks failed, and how many rounds until they were repaired.
 - **Stalls:** where, and with which reason.
-- **Overhead:** input tokens attributable to context (the arm with `--context` pays them every turn).
+- **Overhead:** input tokens attributable to context (an arm whose treatment adds a context file pays for it every turn).
 - **Structure:** the metrics stage numbers (file count, size, complexity) as supporting evidence only. Never use them to say an arm "passed" or "failed".
 
 ## 4. Write-up structure

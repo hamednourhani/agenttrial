@@ -1,6 +1,6 @@
 # Architecture
 
-This page explains how `agenttrial` works: what a flow is, how the runner executes it, what a stage can see, how an experiment is created and frozen, how resume and fork behave, what the threat model covers, and how the repository is laid out. Read it top to bottom once. Terms are defined in the [glossary](GLOSSARY.md). The reasons behind each choice are in the ADRs (0001-0022) and in the design record [RFC-0004](design/0004-flow-runner-and-stage-model.md).
+This page explains how `agenttrial` works: what a flow is, how the runner executes it, what a stage can see, how an experiment is created and frozen, how resume and fork behave, what the threat model covers, and how the repository is laid out. Read it top to bottom once. Terms are defined in the [glossary](GLOSSARY.md). The reasons behind each choice are in the ADRs (0001-0023) and in the design record [RFC-0004](design/0004-flow-runner-and-stage-model.md).
 
 ## 1. What it is
 
@@ -40,11 +40,13 @@ flowchart LR
 
 The runner talks to a stage only through the `Environment` contract: a command, the folders to expose, environment variables, a timeout, limits. A stage writes `result.json` (`status`, `summary`, optional `details` and `usage`) and the runner stores it per attempt.
 
+**The runner is blind** ([ADR-0023](adr/0023-the-runner-is-blind-to-stages.md)). It runs the stages a flow lists, in order, and loops where the flow says so; it does not know which stage writes code, which judges, or whether a model exists. There is no command-line flag that changes a stage. What a stage is lives in its own file; what differs between arms is a treatment folder; a secret is a host variable a stage file names (`pass_env`). A test fails if the runner's source names a stage purpose.
+
 ## 4. What a stage can see
 
 There is **one shared workspace** per run. The flow lists, per stage, the folders it may `read` and `write`, and which earlier stages' `results` it receives. The environment enforces the list (a container mounts only those folders; the network is the stage's own setting, off by default). The runner shows this as an access matrix before the run and asks you to confirm it (`--yes` skips the question).
 
-This is how hidden scenarios stay hidden: the agent stage does not list the checks folder, so it is not mounted. A stage on the `host` environment cannot be enforced; the flow must say so with `unenforced`, and the plan prints a warning.
+This is how hidden scenarios stay hidden: the stage that writes the code does not list the checks folder, so it is not mounted. A stage on the `host` environment cannot be enforced; the flow must say so with `unenforced`, and the plan prints a warning.
 
 The runner snapshots the workspace in git, in a folder outside the workspace, after each attempt. Only folders that some stage may write are tracked, and suite data never enters that git.
 
@@ -62,7 +64,7 @@ A run starts from the frozen snapshot only. A **fork** starts a new run from ano
 
 ## 7. Threat model, in short
 
-The agent is trusted to try, not to behave. It runs in a container with no extra capabilities, a read-only root file system, only the listed folders mounted, and no network unless its stage asks for it. Secrets are passed by name, never written to files, and the scrubber removes local paths and secret values from everything recorded; a planted canary test proves it. A `host` stage has none of this and says so.
+A stage is trusted to try, not to behave (the one that runs a model most of all). It runs in a container with no extra capabilities, a read-only root file system, only the listed folders mounted, and no network unless its stage asks for it. Secrets are passed by name, never written to files, and the scrubber removes local paths and secret values from everything recorded; a planted canary test proves it. A `host` stage has none of this and says so.
 
 ## 8. Repository layout
 

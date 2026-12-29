@@ -31,7 +31,7 @@ This page says what you can see while a run happens, what is written to disk, an
       stalled/             results of earlier attempts of a task that was restarted
     REPORT.md              written by `agenttrial report`
   workspaces/<arm>/<run>/  the shared workspace stages work in
-  code/<arm>/<run>/        a clean export of the agent's code
+  code/<arm>/<run>/        a clean export of the code the stages wrote
   .locks/                  one lock per run (holds the pid)
 ```
 

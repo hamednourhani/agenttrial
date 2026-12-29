@@ -77,7 +77,7 @@ If the user has no defined flow, or does not know flows exist, do not design one
 **Why:** runs must differ in one thing only. Read `references/arms-context-and-models.md`.
 **Do (decide, do not ask, except provider and model when ambiguous):**
 - Default: two arms, a control with nothing extra and one treatment; three repeats of each. Three arms only for an ablation. Keep the control.
-- Write any context file the treatment needs (for example a fact sheet or guide) from the user's material, in the order and one concern per file; ask for a path only if the user must supply the content. Store guides outside the suite.
+- Write one **arm folder** per arm (a `treatment.yaml` plus the files it brings; start from the blueprint's `treatment-templates/model/`), and any context file the treatment needs (for example a fact sheet or guide) from the user's material, one concern per file; ask for a path only if the user must supply the content. Store arm folders and guides outside the suite.
 - Provider and model: infer from the key variable names, earlier experiments, and the user's words. Ask only if more than one fits, or none. Pricing unknown means cost shows `n/a`; do not ask for prices unless the user cares about cost.
 - Limits for all runs, from the experiment design playbook (`--max-rounds 1` when feedback would leak expected values).
 
@@ -94,9 +94,9 @@ If the user has no defined flow, or does not know flows exist, do not design one
 
 **Why:** a validated and proven suite means the first paid run cannot fail on structure, and the checks can both pass and fail.
 **Do:**
-1. Say which files you are creating and where, then copy `templates/suite/` to the suite folder and replace the tasks (`tasks/`), the list in `suite.yaml`, the brief (`prompts/standing_brief.md`), the scenarios (`files/checks/scenarios/`), and the `PACKAGE` and `TARGET` values in `stages/smoke.yaml` and `stages/gate.yaml`. Write the guide files and `EXPERIMENT.md`. Remove `stub_script.json` (it belongs to the template tasks).
-2. Loop until clean: Run: `agenttrial validate <suite>`. Fix problems using `references/validate-errors.md`. Then Run: `agenttrial inspect <suite>` and confirm the agent stage cannot read the checks folder.
-3. **Prove it, free and offline:** write a reference stub script (format: `templates/suite/stub_script.json`) and run it as an arm into a scratch results folder: `agenttrial run --runs-root <scratch-dir> --experiment <proof-id> --suite <suite> --arm reference --agent stub --stub-script <file> --max-rounds 1 --yes`. Every check must pass. Then run a deliberately wrong variant per important rule with `--max-rounds 1`; each must fail at the intended check.
+1. Say which files you are creating and where, then copy `templates/suite/` to the suite folder and replace the tasks (`tasks/`), the list in `suite.yaml`, the brief (`prompts/standing_brief.md`), the scenarios (`files/checks/scenarios/`), and the `PACKAGE` and `TARGET` values in `stages/smoke.yaml` and `stages/gate.yaml`. Write the guide files and `EXPERIMENT.md`. Remove `treatments/stub/` (its script belongs to the template tasks).
+2. Loop until clean: Run: `agenttrial validate <suite>`. Fix problems using `references/validate-errors.md`. Then Run: `agenttrial inspect <suite>` and confirm the stage that writes the code cannot read the checks folder.
+3. **Prove it, free and offline:** write a reference stub script (format: `templates/suite/treatments/stub/stub/script.json`), put it in an arm folder next to a copy of `templates/suite/treatments/stub/treatment.yaml` (name it `reference`), and run it into a scratch results folder: `AGENT_API_KEY=unused agenttrial run --runs-root <scratch-dir> --experiment <proof-id> --suite <suite> --arm reference --treatment <reference-arm-folder> --max-rounds 1 --yes`. Every check must pass. Then run a deliberately wrong variant per important rule with `--max-rounds 1`; each must fail at the intended check.
 
 **Done when:** `validate` says valid, the reference passes everything, and each wrong variant fails where intended.
 
@@ -117,7 +117,7 @@ Re-verify whenever a schema, CLI flag, exit code, check code, the blueprint, or 
 3. **Regenerate `references/validate-errors.md`** from the check codes (one row per code).
 4. **Re-check the fit statement** in step 2 against the blueprint README.
 5. **Re-check suite and scenario rules** by link, not by copying them.
-6. **Re-check the stub script format** (step 6) against `examples/minimal/stub_script.json`.
+6. **Re-check the stub script format** (step 6) against `examples/minimal/treatments/stub/stub/script.json`.
 7. **Keep the two skills aligned:** the sections of `templates/EXPERIMENT.md` are what `run-experiment` reads.
 8. **Run** `tests/skills/` and all end-of-iteration checks in [AGENTS.md](../../../AGENTS.md#enforcement--definition-of-done).
 9. **Update the verification line below.**

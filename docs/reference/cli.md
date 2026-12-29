@@ -6,10 +6,9 @@
 | --- | --- |
 | `validate <suite> [--arm A]` | Reads the suite folder and compiles it. Exit 0 valid, 3 with every problem listed. |
 | `inspect <suite> [--arm A]` | Prints the plan (the access matrix, environments, networks, what the snapshot tracks). |
-| `run --runs-root R --experiment E --arm A [--suite S] [--run-id ID] [--tasks a..b] [--fork-from X] [--yes]` | Creates the experiment from `--suite` (first time), creates the arm from the treatment flags, runs, resumes if the run exists. |
+| `run --runs-root R --experiment E --arm A [--suite S] [--treatment DIR] [--run-id ID] [--tasks a..b] [--fork-from X] [--yes]` | Creates the experiment from `--suite` (first time), creates the arm from `--treatment` (a folder) or from the suite's `treatments/<arm>/`, runs, resumes if the run exists. |
 | `status --runs-root R --experiment E` | One line per run: `created`, `running`, `partial` (some tasks done, stopped between tasks), `interrupted` (stopped inside a task), `stalled` (a task hit its round limit), `finished` (every task and phase done). |
-| `report --runs-root R --experiment E` | Writes `REPORT.md` for every run: rounds, tokens, cost, regressions per task. |
-| `migrate-suite <old-suite> --blueprint B --out O --name N` | Copies a 0.x suite (a folder with `suite.json`) into the flow format. The old folder is untouched. |
+| `report --runs-root R --experiment E` | Writes `REPORT.md` for every run: per unit, the rounds, how the loop's deciding stage ended, tokens and cost as the stages reported them. |
 
 Every `--runs-root` is a folder you choose; results never go inside the suite or the repository.
 
@@ -17,9 +16,9 @@ Exit codes: 0 done, 1 unexpected error, 2 bad usage, 3 invalid suite, 4 not foun
 
 `--fork-from` takes `[<experiment>/]<arm>[:<run_id>][@<task_id>]` (run id defaults to `run-01`, task to the last finished one) and needs a new `--run-id`. `--run-id` defaults to `run-01`.
 
-**These treatment flags and the report assume the longitudinal-python blueprint** (a stage named `agent` that reads `MODEL`, `BASE_URL` and the like, and a stage named `gate`). With another flow, write the arm's `treatment.yaml` by hand (see the schemas) and `run` it with `--arm`; everything else works the same.
+**The runner is blind.** It knows stages only as the flow names them, and it has no flag that changes a stage: no model, endpoint, key, price, context or stub flags exist. What differs between arms is a treatment folder (`treatment.yaml` plus the files it brings, frozen with the arm); what a stage is and reads is in its own stage file. A secret is never a value on the command line: a stage file lists the host variables it takes (`pass_env`), and the runner passes those, by the same names, from your shell. The report is built from `record.jsonl` and uses the stage that ends each loop (`decides` in the flow). Converting a 0.x suite is a script in the blueprint, not a command.
 
-Treatment flags (frozen when the arm is created): `--agent direct_api|stub`, `--model`, `--base-url`, `--api-key-env`, `--temperature`, `--reasoning-effort`, `--context FILE_OR_DIR` (repeatable), `--stub-script`, `--price-input-uncached`, `--price-input-cached`, `--price-output`, `--description`. Repeating the same flags for an arm that exists is fine (that is how you resume); different flags are an error because a treatment never changes. All three `--price-...` flags are needed for a cost in the report.
+`--treatment DIR` names the arm's folder (it must hold `treatment.yaml` whose `name` equals `--arm`). Repeating the same folder for an arm that exists is fine (that is how you resume); a different one is an error because a treatment never changes. Without `--treatment`, the arm is taken from the suite's `treatments/<arm>/`.
 
 Operational limits (may differ between invocations): `--max-rounds` (alias `--max-iters`), `--max-task-tokens`, `--tasks a..b`. A `--tasks` range that is already finished is refused (exit 5).
 
@@ -32,5 +31,5 @@ Operational limits (may differ between invocations): `--max-rounds` (alias `--ma
   arms/<arm>/            the frozen treatment
   runs/<arm>/<run>/      state, results, git snapshots, REPORT.md
   workspaces/<arm>/<run>/  the shared workspace stages work in
-  code/<arm>/<run>/      clean export of the agent's code
+  code/<arm>/<run>/      clean export of the code the stages wrote
 ```

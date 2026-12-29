@@ -7,8 +7,8 @@ Read at step 2 and step 4. These are planning heuristics, not rules. State them 
 An experiment answers one question by changing **one thing**. If the user wants to change two things (a guide and a model), run two experiments, or use arms that isolate each change (see ablations below).
 
 What can vary (the treatment flags of the blueprint; another flow changes its own treatment file):
-- **Context** (`--context`, repeatable): rules, guides, architecture notes, prompts, skill text. This is how guides and skills are tested.
-- **Model** (`--model`) behind the same OpenAI-compatible endpoint.
+- **Context** (files the arm's `treatment.yaml` places in the workspace): rules, guides, architecture notes, prompts, skill text. This is how guides and skills are tested.
+- **Model** (`MODEL` in the arm) behind the same OpenAI-compatible endpoint.
 - **Limits** (`--max-rounds`, `--max-task-tokens`): useful only when the question is about budgets.
 
 ## 2. Number of arms
@@ -21,7 +21,7 @@ What can vary (the treatment flags of the blueprint; another flow changes its ow
 | Dose-response | 3 | none, one page, five pages |
 | Anything larger | avoid | cost grows linearly with arms; split into several experiments |
 
-Always include a **control** arm with no treatment (omit `--context`).
+Always include a **control** arm with no treatment (the same arm folder without the context files).
 
 ## 3. Replicates
 
@@ -36,7 +36,7 @@ Hold these identical across arms:
 - suite snapshot (guaranteed: all arms of one experiment share the frozen snapshot)
 - standing brief and task prompts (part of the suite)
 - limits (decide them once, up front, for all arms)
-- the endpoint (`--base-url`), because providers differ in caching and speed
+- the endpoint (`BASE_URL` in the arm), because providers differ in caching and speed
 
 Known confounds to name in the write-up:
 - **Context size is part of the cost.** A guide adds input tokens on every turn; report it, do not hide it.

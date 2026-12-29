@@ -16,36 +16,38 @@ Output rules: results and `--json` go to stdout; progress, warnings, and errors 
 
 ## 2. Create the first arm (freezes the suite)
 
-Passing `--suite` creates the experiment: the suite is compiled first (a bad suite creates nothing), image tags are resolved to ids, and the suite is frozen. It exits `5` if the experiment already holds a different suite.
+An arm is a **folder** with a `treatment.yaml` (what differs in this run) plus the files it brings. The runner has no flag for a model, an endpoint, a key, prices or context: they are values in that folder or names a stage file declares. The arm folder is written by the suite-design skill (or copied from the blueprint's `treatment-templates/`); `name` in it equals the arm name.
+
+Passing `--suite` creates the experiment: the suite is compiled first (a bad suite creates nothing), image tags are resolved to ids, and the suite is frozen. It exits `5` if the experiment already holds a different suite. Keys are host variables a stage file lists under `pass_env`; export them in the shell first (never put a value on a command line).
 
 ```bash
-agenttrial run --runs-root <runs-root> --experiment <id> --suite <suite> --arm <control> --model <model> --base-url <base-url> --api-key-env <KEY_ENV_NAME> --yes
+agenttrial run --runs-root <runs-root> --experiment <id> --suite <suite> --arm <control> --treatment <control-folder> --yes
 ```
 
-Optional flags, ask before adding: `--tasks task_01..task_03` (run a slice), `--description "<text>"`, `--price-input-uncached`, `--price-input-cached`, `--price-output` (USD per 1M tokens, same on every arm; all three are needed for a cost), `--temperature none` (models that reject it), `--reasoning-effort <level>`, `--max-rounds`, `--max-task-tokens`.
+Optional flags, ask before adding: `--tasks task_01..task_03` (run a slice), `--max-rounds`, `--max-task-tokens`. `--max-iters` is an alias of `--max-rounds`. If the suite ships the arm in its `treatments/<arm>/` folder (the example ships `stub`), omit `--treatment`.
 
-`--max-iters` is an alias of `--max-rounds`. Offline dry run with the scripted agent (no key, no cost):
+Offline dry run with the scripted stub arm (no model, no cost). The stage may still list a key variable, so set any value:
 
 ```bash
-agenttrial run --runs-root <scratch-dir> --experiment <proof-id> --suite <suite> --arm reference --agent stub --stub-script <script> --max-rounds 1 --yes
+AGENT_API_KEY=unused agenttrial run --runs-root <scratch-dir> --experiment <proof-id> --suite <suite> --arm reference --treatment <stub-arm-folder> --max-rounds 1 --yes
 ```
 
 ## 3. Add another arm
 
-Omit `--suite`. Give the new arm its treatment flags. Repeat `--context` once per file or folder, in the order they should be shown.
+Omit `--suite`. Give the new arm its folder.
 
 ```bash
-agenttrial run --runs-root <runs-root> --experiment <id> --arm <treatment> --model <model> --base-url <base-url> --api-key-env <KEY_ENV_NAME> --context <guide-file> --yes
+agenttrial run --runs-root <runs-root> --experiment <id> --arm <treatment> --treatment <treatment-folder> --yes
 ```
 
-Use the same model, endpoint, prices, temperature, and limits as the control. Only the variable differs.
+A context guide is a file in the arm folder that `treatment.yaml` places in the workspace (`files:`). Use the same model, endpoint, prices and limits as the control (copy the control's folder and change one thing). Only the variable differs.
 
 ## 4. More runs of an arm (replicates)
 
-A new run id of an existing arm. Repeat the arm's flags exactly (a different flag is refused, exit `2` or `5`).
+A new run id of an existing arm. The arm is frozen; repeat the same `--treatment` folder or omit it (a different folder is refused, exit `2`).
 
 ```bash
-agenttrial run --runs-root <runs-root> --experiment <id> --arm <arm> --run-id run-02 --model <model> --base-url <base-url> --api-key-env <KEY_ENV_NAME> --yes
+agenttrial run --runs-root <runs-root> --experiment <id> --arm <arm> --run-id run-02 --yes
 ```
 
 ## 5. Resume
@@ -57,7 +59,7 @@ Run the same command again. A finished task is never repeated; a stalled task re
 Start a new run from another run's code after a finished task:
 
 ```bash
-agenttrial run --runs-root <runs-root> --experiment <id> --arm <new-arm> --run-id run-02 --fork-from <source-arm>:run-01@task_05 ... --yes
+agenttrial run --runs-root <runs-root> --experiment <id> --arm <new-arm> --treatment <folder> --run-id run-02 --fork-from <source-arm>:run-01@task_05 --yes
 ```
 
 The source may be in another experiment: `--fork-from <other-exp>/<arm>:<run>@<task>`.
