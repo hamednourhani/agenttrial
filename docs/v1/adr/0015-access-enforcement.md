@@ -22,10 +22,10 @@ Hidden tests only work if the agent cannot read them. Today this holds for the a
  task:
    write        container agent-image   read: task, prompts                        network: bridge
    build-check  container go-image      read: write
-   acceptance   container go-image      read: write, scenarios (hidden)            network: none
+   acceptance   container go-image      read: write, scenarios                     network: none
    report       container report-image  read: build-check.result, acceptance.result
  data flow:  task,prompts -> write -> build-check -> report
-                                  \-> acceptance -> report      scenarios -> acceptance only
+                                  \-> acceptance -> report      scenarios -> acceptance only (as wired)
  warnings:   none          Continue? [y/N]
 ```
 

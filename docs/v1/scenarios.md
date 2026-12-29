@@ -46,8 +46,8 @@ Proposal: a stage may be marked to **carry its own `write` folder across tasks**
   - write:       {read: [task, prompts]}          # scenarios not wired
   - acceptance:  {read: [write, scenarios]}
 ```
-Someone edits `stages/write.yaml`: nothing changes, a stage file grants nothing. Someone edits the **flow** and adds `scenarios` to `write`: the runner mounts it. Protection is then the plan screen (the user sees `scenarios -> write`) and the review of the flow file.
-**Verdict: Hole (small).** Decide: is the confirmation screen enough, or should suite data be marked `hidden`, so the plan shows a red warning when hidden data is wired to a stage that also receives the task? (Marking is one flag, not a second access list.)
+The runner does not know which data is secret and does not know which stage is the agent: every stage is treated the same. Whether the agent gets the hidden tests is decided only by what the flow wires into its folders. Editing a stage file changes nothing; editing the **flow** is what grants access, and the plan screen lists every source going into every stage, so the user sees it before the run.
+**Verdict: Works.** The protection is the single place that grants access (the flow) plus the confirmation of the plan. No `hidden` flag, because the runner must not know roles.
 
 ## S4. The gate fails and the agent must try again (phase 2)
 
@@ -137,7 +137,6 @@ Tags are resolved to digests once at the start and frozen in the arm's hash. A r
 | # | Hole | Needs | When |
 |---|---|---|---|
 | S2, S11 | How the workspace carries from task to task, and into a fork | a `carry` rule (or an `@previous-task` source) | phase 1 (the skeleton must settle it) |
-| S3 | Protecting hidden data from a wrong flow edit | a `hidden` flag on suite data, or rely on the plan screen | phase 1 |
 | S4, S7 | Loops, feedback to the agent, the deciding stage | `@previous-round`, `repeat`, a capped `feedback` file written by the gate | phase 2 |
 
-Everything else works with the design as written.
+Everything else works with the design as written. (S3 is settled: the runner knows no roles, so there is no `hidden` flag.)
