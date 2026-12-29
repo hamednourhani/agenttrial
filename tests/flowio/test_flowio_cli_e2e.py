@@ -190,3 +190,28 @@ def test_an_experiment_from_the_0x_line_is_recognized_named_and_refused(
     assert main(argv) == 5
     out = capsys.readouterr().out
     assert "0.7.0" in out and "cannot read" in out
+
+
+def test_an_arm_is_frozen_only_when_something_is_about_to_run(tmp_path: Path) -> None:
+    runs, _, _ = built(tmp_path)
+    folder = treatment_folder(tmp_path / "late", "late")
+    # the fork source has no finished task: the run cannot start, so no arm is made
+    assert run(runs, "--run-id", "r2", "--fork-from", "ghost:run-01@task_01", arm="late",
+               treatment=folder) != 0  # fmt: skip
+    assert not (runs / "e/arms/late").exists()
+    other = treatment_folder(tmp_path / "late2", "late", "a corrected folder")
+    assert run(runs, "--tasks", "task_01", arm="late", treatment=other) == 0  # a new folder works
+    assert (runs / "e/arms/late/treatment.yaml").read_text(encoding="utf-8") == (
+        other / "treatment.yaml"
+    ).read_text(encoding="utf-8")
+
+
+def test_a_plan_that_is_not_confirmed_leaves_no_arm(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runs, _, _ = built(tmp_path)
+    folder = treatment_folder(tmp_path / "t", "a")
+    monkeypatch.setattr("sys.stdin", __import__("io").StringIO("n\n"))
+    argv = ["run", "--runs-root", str(runs), "--experiment", "e", "--arm", "a"]
+    assert main([*argv, "--treatment", str(folder)]) == 2
+    assert not (runs / "e/arms/a").exists()

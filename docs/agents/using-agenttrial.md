@@ -16,7 +16,7 @@ Results and `--json` go to standard output; progress and warnings go to standard
 ## 2. Choose: create, add an arm, resume, or fork
 
 1. **New experiment:** `agenttrial build --suite <path> --blueprint <blueprint-root> --runs-root <dir> --experiment <id>`, once. It compiles the suite with its blueprint first (a bad one creates nothing), freezes both, builds the images and prints the next command.
-2. **First run of an arm:** `agenttrial run --runs-root <dir> --experiment <id> --arm <name> --treatment <folder>` (a folder with a `treatment.yaml` whose `name` is the arm; omit it for an arm the suite ships). No new `build`.
+2. **First run of an arm:** `agenttrial run --runs-root <dir> --experiment <id> --arm <name> --treatment <folder>` (a folder with a `treatment.yaml` whose `name` is the arm; omit it for an arm the suite ships). No new `build`. The arm is frozen when the plan is confirmed; if the run cannot start, no arm is made.
 3. **Resume or replicate:** repeat the same `run` command (a replicate adds `--run-id`). The round limit (`--max-rounds`) may change. A changed suite or blueprint is refused by `build` (exit 5); a different folder for a frozen arm is refused by `run` (exit 5): use a new arm.
 4. **Fork:** `run --arm <new> --treatment <folder> --run-id <new> --fork-from [<experiment>/]<arm>[:<run>][@<task>]`.
 

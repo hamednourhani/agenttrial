@@ -31,7 +31,7 @@ agenttrial run --runs-root <runs-root> --experiment <id> --arm <control> --treat
 agenttrial run --runs-root <runs-root> --experiment <id> --arm <treatment> --treatment <treatment-folder> --yes
 ```
 
-Optional flags on `run`, ask before adding: `--tasks task_01..task_03` (run a slice), `--max-rounds`. `--max-iters` is an alias of `--max-rounds`. If the suite ships the arm in its `treatments/<arm>/` folder (the examples ship `stub`), omit `--treatment`. A bad arm folder makes no arm (exit `2` or `3`).
+Optional flags on `run`, ask before adding: `--tasks task_01..task_03` (run a slice), `--max-rounds`. `--max-iters` is an alias of `--max-rounds`. If the suite ships the arm in its `treatments/<arm>/` folder (the examples ship `stub`), omit `--treatment`. A bad arm folder (exit `2` or `3`), a failed fork or machine check, or a declined plan makes no arm, so a corrected folder can be given.
 
 Use the same model, endpoint, prices and limits as the control (copy the control's folder and change one thing). Only the variable differs.
 

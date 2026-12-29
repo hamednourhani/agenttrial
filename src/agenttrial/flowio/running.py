@@ -229,22 +229,40 @@ def _open_built(req: RunRequest, root: Path) -> tuple[Experiment, dict[str, Any]
     return open_experiment(root)
 
 
-def _make_arm(req: RunRequest, exp: Experiment, prov: dict[str, Any]) -> None:
-    """The first run of an arm freezes its folder; the arm is checked before anything is made.
+def _confirm_then_freeze(
+    confirm: Callable[[str], bool], freeze: Callable[[], None] | None
+) -> Callable[[str], bool]:
+    """Freeze a new arm the moment its plan is confirmed, after every check has passed."""
 
-    The folder comes from `--treatment` or from the arms the suite ships. Later runs of the arm
-    need no flag; repeating the same folder is fine, a different one is refused.
+    def confirmed(plan: str) -> bool:
+        ok = confirm(plan)
+        if ok and freeze is not None:
+            freeze()
+        return ok
+
+    return confirmed
+
+
+def _arm_bundle(
+    req: RunRequest, exp: Experiment, prov: dict[str, Any]
+) -> tuple[dict[str, Any], Callable[[], None] | None]:
+    """The bundle for this arm, and what freezes the arm's folder (None when it is frozen).
+
+    The folder comes from `--treatment` or from the arms the suite ships. A new arm is checked
+    here but only frozen later, when the plan is confirmed: an arm exists only if something is
+    about to run. A frozen arm given the same folder is fine; another folder is refused.
     """
     assert req.arm is not None
-    shipped = exp.snapshot / "treatments" / req.arm
-    source = req.treatment or (shipped if shipped.is_dir() else None)
-    if exp.arm_dir(req.arm).is_dir():
+    arm = req.arm
+    if exp.arm_dir(arm).is_dir():
         if req.treatment is not None:
-            ensure_arm(exp, req.arm, req.treatment)  # same folder: fine; another: exit 5
-        return
+            ensure_arm(exp, arm, req.treatment)  # same folder: fine; another: exit 5
+        return assemble_bundle(exp, prov, arm), None
+    shipped = exp.snapshot / "treatments" / arm
+    source = req.treatment or (shipped if shipped.is_dir() else None)
     if source is None:
         why = (
-            f"arm '{req.arm}' does not exist in experiment '{req.experiment_id}'; give "
+            f"arm '{arm}' does not exist in experiment '{req.experiment_id}'; give "
             "--treatment <folder> (a folder with a treatment.yaml), or use an arm the suite ships"
         )
         raise ExperimentError(why, 2)
@@ -252,9 +270,13 @@ def _make_arm(req: RunRequest, exp: Experiment, prov: dict[str, Any]) -> None:
         why = f"'{source.name}' has no treatment.yaml: a treatment folder holds that file"
         raise ExperimentError(why, 2)
     bundle = assemble_bundle(exp, prov, None)
-    bundle["arms"] = {req.arm: read_arm(source, req.arm)}
-    compile_flow(bundle, req.arm)  # a bad arm creates nothing
-    ensure_arm(exp, req.arm, req.treatment)
+    bundle["arms"] = {arm: read_arm(source, arm)}
+    compile_flow(bundle, arm)  # a bad arm is refused before anything is made
+    return bundle, lambda: _freeze_arm(exp, arm, req.treatment)
+
+
+def _freeze_arm(exp: Experiment, arm: str, treatment: Path | None) -> None:
+    ensure_arm(exp, arm, treatment)
 
 
 def _read_done(run_dir: Path) -> list[str]:
@@ -269,10 +291,10 @@ def _execute(req: RunRequest) -> RunOutcome:
         why = "--arm is required"
         raise ExperimentError(why, 2)
     exp, prov = _open_built(req, req.runs_root / req.experiment_id)
-    _make_arm(req, exp, prov)
+    bundle, freeze = _arm_bundle(req, exp, prov)
     run_dir, workspace = exp.run_dir(req.arm, req.run_id), exp.workspace(req.arm, req.run_id)
     with RunLock(exp.root, req.arm, req.run_id):
-        flow = compile_flow(assemble_bundle(exp, prov, req.arm), req.arm)
+        flow = compile_flow(bundle, req.arm)
         resume = (run_dir / "state.yaml").is_file()
         if resume and req.fork_from:
             why = f"run '{req.run_id}' already exists; use a new --run-id to fork"
@@ -284,7 +306,7 @@ def _execute(req: RunRequest) -> RunOutcome:
             run_dir,
             workspace,
             default_registry(exp.snapshot / SNAPSHOT_BLUEPRINT),
-            req.confirm,
+            _confirm_then_freeze(req.confirm, freeze),
             options=_options(req, until, fork),
         )
         summary = runner.run(resume=resume)
