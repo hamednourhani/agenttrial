@@ -17,6 +17,7 @@ from typing import Any
 
 import agenttrial.flow.kinds as kinds
 from agenttrial.flow.arm import apply_arm, place
+from agenttrial.flow.contract import DEFAULT_MAX_TRIES
 from agenttrial.flow.errors import CompileError, Problems
 from agenttrial.flow.model import PHASES, CompiledFlow, Entry, EnvDef, LoopDef, StageDef, Task
 from agenttrial.flow.paths import overlaps
@@ -197,7 +198,7 @@ def _walk(
             continue
         group = e["loop"]
         loop_id = f"loop-{len(loops) + 1}"
-        loops[loop_id] = LoopDef(loop_id, group["max_tries"], parent)
+        loops[loop_id] = LoopDef(loop_id, group.get("max_tries", DEFAULT_MAX_TRIES), parent)
         _walk(phase, group["stages"], loop_id, out, loops)
 
 

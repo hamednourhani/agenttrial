@@ -275,3 +275,20 @@ def test_three_loops_that_all_run_out_stall_the_task_after_every_combination(
     assert [t for s, t, _ in rows if s == "gate"] == list(range(1, 9))
     assert summary.stalled == {"unit": "task_01", "reason": "max_tries"}
     assert {r["stage"] for r in summary.stages()} == {"intake", "agent", "fix", "build", "gate"}
+
+
+def test_a_loop_without_max_tries_gets_the_default_and_each_loop_keeps_its_own(
+    tmp_path: Path,
+) -> None:
+    from agenttrial.flow.contract import DEFAULT_MAX_TRIES
+
+    b = nested_bundle(a_tries=5, c_tries=2)
+    loops = b["flows"]["default"]["spec"]["task"][1]["loop"]
+    del loops["max_tries"]  # the outer loop leaves it out
+    flow = compile_flow(b)
+    assert [flow.loops[i].max_tries for i in ("loop-1", "loop-2")] == [DEFAULT_MAX_TRIES, 2]
+    h = Harness(tmp_path, flow, scripted({"gate": ["fail"]}))
+    summary = h.run()
+    outer = [r["try"] for r in summary.records if r["event"] == "try" and r["loop"] == "loop-1"]
+    assert outer == list(range(1, DEFAULT_MAX_TRIES + 1))
+    assert summary.stalled == {"unit": "task_01", "reason": "max_tries"}

@@ -44,6 +44,9 @@ STAGE_RESULT_READ: dict[str, str] = {
 # Stored verbatim (scrubbed) and never read by the runner.
 STAGE_RESULT_OPAQUE: tuple[str, ...] = ("details", "usage")
 
+# How many tries a loop gets when the flow does not say (`max_tries` is optional on a loop).
+DEFAULT_MAX_TRIES = 3
+
 # The brakes the flow can set. They watch a clock and count tries; they read no result.
 FLOW_LIMITS: dict[str, str] = {
     "task_timeout_seconds": "active time per task",

@@ -9,7 +9,7 @@
 Today's agent loop (agent, smoke check, gate, feedback, up to N iterations) must be expressible as data. Phase 1 is blind: it never reads `pass` or `fail`. A flow also needs a fix loop inside a larger loop (a fix stage and a gate that repeat, inside agent, judge, fix, gate), and it must work with any number of stages before, between and after the loops.
 
 ## Decision
-1. **A `loop` group** may appear in the `task` phase of a flow, and inside another loop: `loop: {max_tries, stages: [entries or loops]}`. There is no `decides`. The runner runs the group's stages in order, try after try.
+1. **A `loop` group** may appear in the `task` phase of a flow, and inside another loop: `loop: {max_tries, stages: [entries or loops]}`; `max_tries` is optional and is 3 when left out. There is no `decides`. The runner runs the group's stages in order, try after try.
 2. **One interpreted fact per stage in a loop: its status.** A stage in a loop that ends in `pass` (or `skipped`, because the arm turned it off) lets the loop go on. Any other status (`fail`) sends **that stage's own loop back to its start**: the next try begins and the stages after the failed one do not run in this try. A stage that ends in `error` stalls the task at once. When every stage in the loop passed, the loop has passed. Outside loops no status is read.
 3. **A loop that runs out of tries fails the loop around it.** The outer loop starts its next try, and the inner loop starts again with fresh tries. At the outermost level it is a stall.
 4. **Feedback is a folder.** A stage in a loop may read a folder that a later stage of the same outermost loop writes (it sees the previous try's content). The core knows nothing about its content; the stage that writes it caps its size.
