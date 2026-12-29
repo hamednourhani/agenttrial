@@ -7,7 +7,7 @@ from pathlib import Path
 
 from common import jsonable, workspace, write_result
 
-from agenttrial.adapters.python_ast import PythonAstMetrics
+from lpy.python_ast import PythonAstMetrics
 
 
 def _totals(root: Path) -> dict[str, int]:

@@ -6,8 +6,8 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 blueprint="${1:-longitudinal-python}"
 ctx="$(mktemp -d)"
 trap 'rm -rf "$ctx"' EXIT
-(cd "$here" && uv build --wheel --out-dir "$ctx/dist" >/dev/null)
 cp -r "$here/blueprints/$blueprint/programs" "$ctx/programs"
+cp "$here/blueprints/$blueprint/"requirements-*.txt "$ctx/"
 for image in agent checks; do
   docker build -q -f "$here/docker/$image/Dockerfile" -t "agenttrial-stage-$image:dev" "$ctx" >/dev/null
   printf '%s %s\n' "agenttrial-stage-$image:dev" "$(docker image inspect --format '{{.Id}}' "agenttrial-stage-$image:dev")"

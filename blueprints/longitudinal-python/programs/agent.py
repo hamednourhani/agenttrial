@@ -13,15 +13,9 @@ from typing import Any
 
 from common import env_int, jsonable, workspace, write_result
 
-from agenttrial.adapters import (
-    DirectApiAgent,
-    PricingSnapshot,
-    StubAgent,
-    compute_stub_script_sha256,
-    normalize_base_url,
-    pricing_to_config,
-)
-from agenttrial.contracts.types import AgentRequest, AgentResult, TreatmentSpec
+from lpy.direct_api import DirectApiAgent, PricingSnapshot, normalize_base_url, pricing_to_config
+from lpy.stub_agent import StubAgent, compute_stub_script_sha256
+from lpy.types import AgentRequest, AgentResult, TreatmentSpec
 
 
 def _feedback_prompt(ws: Path) -> str:

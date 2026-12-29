@@ -7,9 +7,9 @@ import sys
 
 from common import env_int, jsonable, workspace, write_feedback, write_result
 
-from agenttrial.adapters.python_subprocess import PythonSubprocessGate
-from agenttrial.core.feedback import FeedbackFormatter
-from agenttrial.core.scrubber import PathScrubber
+from lpy.feedback import FeedbackFormatter
+from lpy.python_subprocess import PythonSubprocessGate
+from lpy.scrubber import PathScrubber
 
 
 def main() -> None:
