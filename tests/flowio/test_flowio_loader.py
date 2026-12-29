@@ -14,6 +14,7 @@ from agenttrial.flowio.yamlio import YamlProblem, load_text
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLE = ROOT / "schemas/examples/orders-go"
+BLUEPRINT = ROOT / "schemas/examples/orders-go-blueprint"
 SCHEMAS = ROOT / "schemas"
 
 
@@ -42,15 +43,15 @@ def test_yaml_one_one_booleans_stay_text() -> None:
 
 def test_the_example_suite_reads_and_every_arm_compiles() -> None:
     for arm in (None, "plain", "model-b", "with-judge", "with-canary"):
-        flow, problems = validate_suite(EXAMPLE, arm)
+        flow, problems = validate_suite(EXAMPLE, arm, BLUEPRINT)
         assert problems == [] and flow is not None, (arm, problems)
-    flow, _ = validate_suite(EXAMPLE, "with-judge")
+    flow, _ = validate_suite(EXAMPLE, "with-judge", BLUEPRINT)
     assert flow is not None and "judge" in [e.stage for e in flow.entries]
 
 
 def test_validate_reports_file_and_compile_problems_without_raising(tmp_path: Path) -> None:
     (tmp_path / "suite.yaml").write_text("kind: Suite\nversion: v2\nname: x\nspec: {a: 1, a: 2}\n")
-    flow, problems = validate_suite(tmp_path)
+    flow, problems = validate_suite(tmp_path, None, BLUEPRINT)
     assert flow is None and problems[0].code == "YAML"
     flow, problems = validate_suite(tmp_path / "missing")
     assert flow is None and "suite.yaml not found" in problems[0].message
@@ -63,7 +64,7 @@ def test_symlinks_and_binary_files_are_refused(tmp_path: Path) -> None:
     (suite / "blob.bin").write_bytes(b"\xff\xfe\x00")
     (suite / "link").symlink_to(tmp_path)
     with pytest.raises(LoadError) as caught:
-        read_bundle(suite)
+        read_bundle(suite, BLUEPRINT)
     assert {p.code for p in caught.value.problems} == {"FILE_UNSAFE"}
     assert len(caught.value.problems) == 2
 
@@ -75,15 +76,16 @@ def _schema_for(doc: dict, name: str) -> dict:
 def test_example_files_match_their_yaml_schemas() -> None:
     kinds = {
         "Suite": "suite",
+        "Blueprint": "blueprint",
         "Flow": "flow",
         "Stage": "stage",
         "Environment": "environment",
         "Treatment": "treatment",
     }
     checked = 0
-    paths = [EXAMPLE / "suite.yaml"]
+    paths = [EXAMPLE / "suite.yaml", BLUEPRINT / "blueprint.yaml"]
     for folder in ("flows", "stages", "environments"):
-        paths += sorted((EXAMPLE / folder).glob("*.yaml"))
+        paths += sorted((BLUEPRINT / folder).glob("*.yaml"))
     paths += sorted((EXAMPLE / "treatments").glob("*/treatment.yaml"))
     paths += sorted((EXAMPLE / "treatments").glob("*/stages/*.yaml"))
     for path in paths:
@@ -100,7 +102,7 @@ def test_cache_folders_are_ignored(tmp_path: Path) -> None:
     shutil.copytree(EXAMPLE, suite)
     (suite / "__pycache__").mkdir()
     (suite / "__pycache__" / "x.pyc").write_bytes(b"\xff\xfe\x00")
-    flow, problems = validate_suite(suite)
+    flow, problems = validate_suite(suite, None, BLUEPRINT)
     assert not problems
     assert flow is not None
 
@@ -124,6 +126,8 @@ def test_yaml_scalars_follow_the_one_two_core_rules(text: str, expected: object)
 def test_a_yml_file_is_a_problem_not_silently_ignored(tmp_path: Path) -> None:
     suite = tmp_path / "s"
     shutil.copytree(EXAMPLE, suite)
-    (suite / "stages" / "extra.yml").write_text("kind: Stage\n", encoding="utf-8")
-    _, problems = validate_suite(suite)
+    blueprint = tmp_path / "bp"
+    shutil.copytree(BLUEPRINT, blueprint)
+    (blueprint / "stages" / "extra.yml").write_text("kind: Stage\n", encoding="utf-8")
+    _, problems = validate_suite(suite, None, blueprint)
     assert any(".yml" in p.message for p in problems)

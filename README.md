@@ -18,7 +18,7 @@
 
 ```mermaid
 flowchart LR
-    S["Suite (frozen)"] --> T["for each task"]
+    S["Suite + blueprint (frozen snapshot)"] --> T["for each task"]
     T --> A["agent stage"]
     A --> K["smoke stage"]
     K --> G["gate stage<br/>(hidden checks)"]
@@ -27,49 +27,49 @@ flowchart LR
     M --> R["results + REPORT.md"]
 ```
 
-## How you use it (four steps)
+## How you use it (five steps)
 
 1. **Install** `agenttrial` (`pip install agenttrial`, or `uv sync` in a clone).
-2. **Pick a blueprint**: a ready-made flow with its stage programs and Dockerfiles. This repository ships [`longitudinal-python`](blueprints/longitudinal-python/README.md), and you can write your own or use one from another repository. `agenttrial` itself knows no blueprint and no stage.
-3. **Build its images** once (for ours: `docker/build.sh` in a clone). A run that needs an image you have not built stops before it starts and says how to get it.
-4. **Run.**
+2. **Pick a blueprint:** the machinery of one kind of experiment (flow, stages, environments, programs, images). Real ones are in the [agenttrial-blueprints](https://github.com/hamednourhani/agenttrial-blueprints) catalog; you can write your own. This repository ships only a dummy, [`starter`](blueprints/starter/README.md), to try the tool. `agenttrial` itself knows no blueprint and no stage.
+3. **Write or pick a suite:** the content (tasks, hidden checks, brief). A suite names its blueprint and holds nothing about how it runs. Example suites are in the blueprints catalog and in [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites).
+4. **Build:** `agenttrial build` checks the suite against the blueprint, freezes a snapshot of both, prepares the environments (a container environment builds its image) and checks your machine. It says what it did, what failed, and what to run next.
+5. **Run:** `agenttrial run` only runs what was built.
 
-## Quick start (free, about ten minutes)
+## Quick start (free, about five minutes, no Docker)
 
-You need Python 3.11+, [uv](https://docs.astral.sh/uv/), Docker, and a clone of this repository (it holds the blueprint and the example).
+You need Python 3.11+ and [uv](https://docs.astral.sh/uv/). The dummy blueprint and its tiny suite are in this repository; the [quick start](docs/guides/quickstart.md) also shows every file, so you can create them without a clone.
 
 ```bash
 git clone https://github.com/hamednourhani/agenttrial.git
 cd agenttrial
 uv sync
-docker/build.sh                                    # step 3: builds the two stage images, once
 
-uv run agenttrial validate examples/minimal        # the suite is valid
-uv run agenttrial inspect examples/minimal         # who may read and write what
-
-uv run agenttrial run --runs-root ~/runs --experiment try-01 \
-  --suite examples/minimal --arm stub --yes
+uv run agenttrial validate examples/starter --blueprint blueprints/starter
+uv run agenttrial build --suite examples/starter --blueprint blueprints/starter \
+  --runs-root ~/runs --experiment try-01 --arm stub
+uv run agenttrial run --runs-root ~/runs --experiment try-01 --arm stub --yes
 ```
 
-The suite ships a `stub` arm that replays a script, so this costs nothing. It ends with `done: 2 task(s) finished`. The full walk-through, including a real model, is the [quick start](docs/guides/quickstart.md).
+`build` ends with the exact `run` command to use. The run ends with `done: 2 task(s) finished`; the `stub` arm needs no model and no key. The dummy blueprint runs on your machine without isolation (the plan says so). For a real experiment pick a blueprint from the catalog, which runs stages in containers.
 
 ## Run with a model
 
-An arm is a folder with a `treatment.yaml`; it says what differs in this run (here: the model). Start from the blueprint's [template](blueprints/longitudinal-python/treatment-templates/model/treatment.yaml).
+An arm is a folder with a `treatment.yaml`; it says what differs in this run (here: the model). Start from the blueprint's `treatment-templates/model/` (in the catalog).
 
 ```bash
-cp -r blueprints/longitudinal-python/treatment-templates/model arms/control   # then edit MODEL, BASE_URL and `name`
+cp -r <blueprint>/treatment-templates/model arms/control   # then edit MODEL, BASE_URL and `name`
 export AGENT_API_KEY="$MY_KEY"     # the stage reads this name; the value stays in your shell
-uv run agenttrial run --runs-root ~/runs --experiment exp-01 --suite my-suite \
-  --arm control --treatment arms/control --tasks task_01..task_01 --yes
+uv run agenttrial build --suite my-suite --blueprint <blueprint-folder> \
+  --runs-root ~/runs --experiment exp-01 --arm control --treatment arms/control
+uv run agenttrial run --runs-root ~/runs --experiment exp-01 --arm control --tasks task_01..task_01 --yes
 uv run agenttrial report --runs-root ~/runs --experiment exp-01
 ```
 
-Any OpenAI-compatible endpoint works. Run the same command again to resume. A second arm is a second folder (for example the same one plus a `context` guide); see [running experiments](docs/guides/experiments.md).
+Any OpenAI-compatible endpoint works. Run the same `run` command again to resume. A second arm is a second folder (for example the same one plus a `context` guide), built into the same experiment with another `build`; see [running experiments](docs/guides/experiments.md).
 
 ## Make your own suite
 
-Copy [`examples/minimal`](examples/minimal/README.md) and change the tasks, the hidden checks and the brief ([guide](docs/guides/suite-authoring.md)), or let an assistant do it.
+Copy an example suite from the catalog (or [`examples/starter`](examples/starter/README.md)) and change the tasks, the hidden checks and the brief ([guide](docs/guides/suite-authoring.md)), or let an assistant do it.
 
 ## Let an AI assistant guide you
 
@@ -84,17 +84,18 @@ Open this repo in your assistant and say: *"Use the suite-design skill. I want t
 
 Results and `--json` go to standard output; logs to standard error. Exit codes `0` to `7` ([reference](docs/reference/cli.md)).
 
-- `validate <suite>`: read and compile a suite; every problem is listed.
-- `inspect <suite>`: print the plan (access matrix, networks, warnings).
-- `run`: create an experiment and an arm (a treatment folder), run, or resume; fork with `--fork-from`. The runner has no flag that changes a stage: stages are changed in their files and in the arm.
+- `validate <suite> --blueprint <folder>`: read and compile a suite with its blueprint; every problem is listed.
+- `inspect <suite> --blueprint <folder>`: print the plan (access matrix, networks, warnings).
+- `build`: get an experiment ready: check the suite against its blueprint, freeze a snapshot of both, create the arm (a treatment folder), prepare the environments and check the machine. Always before `run`.
+- `run`: run what was built, or resume; fork with `--fork-from`. The runner has no flag that changes a stage: stages are changed in their files and in the arm.
 - `status`: one line per run (`created`, `running`, `partial`, `interrupted`, `stalled`, `finished`).
 - `report`: write `REPORT.md` for every run.
 
 ## Going further (advanced)
 
-- **Other languages or stages:** a flow is YAML and the runner knows no stage by name. Write a blueprint: its flow, its stage files, its images. This repository ships blueprints and a minimal example for [Python](blueprints/longitudinal-python/README.md), [TypeScript](blueprints/longitudinal-typescript/README.md), [Go](blueprints/longitudinal-go/README.md) and [Java with Gradle](blueprints/longitudinal-java/README.md). See the [blueprint README](blueprints/longitudinal-python/README.md#what-you-can-change-advanced) and the [schemas](schemas/README.md).
+- **Other languages or stages:** a flow is YAML and the runner knows no stage by name. Write a blueprint (its `blueprint.yaml`, flow, stage files, environments, programs and images); the [agenttrial-blueprints](https://github.com/hamednourhani/agenttrial-blueprints) catalog has Python, TypeScript, Go and Java ones to copy. See the [starter README](blueprints/starter/README.md) and the [schemas](schemas/README.md).
 - **Limits and brakes:** `--max-rounds`, a time limit per task, per-stage timeouts and retries, CPU and memory limits per stage. A stage that spends (a model) keeps its own budget.
-- **Upgrading from 0.x:** version 1 cannot read runs made by 0.x (it names them and refuses); open them with 0.7.x. A suite carries over with the blueprint's `tools/migrate_0x_suite.py`. See the [changelog](CHANGELOG.md).
+- **Upgrading from 0.x:** version 1 cannot read runs made by 0.x (it names them and refuses); open them with 0.7.x. A 0.x suite is not read by version 1; write a new suite for a blueprint (a migration helper is planned). See the [changelog](CHANGELOG.md).
 
 ## Learn more
 

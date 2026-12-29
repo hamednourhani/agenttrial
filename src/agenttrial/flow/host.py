@@ -6,9 +6,10 @@ import os
 import shutil
 import subprocess
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
-from agenttrial.flow.environment import Capabilities, Outcome, StageCall
+from agenttrial.flow.environment import Capabilities, Outcome, PrepareStep, StageCall
 from agenttrial.flow.model import EnvDef, StageDef
 from agenttrial.flow.process import check_process_run, parse_process_run, unset_names
 
@@ -19,6 +20,16 @@ class HostEnvironment:
     """Working folder is the workspace; the result and results folders come in as variables."""
 
     type_name = "host"
+
+    def __init__(self, blueprint: Path | None = None) -> None:
+        # the frozen copy of the blueprint, so a host stage can run its programs
+        self.blueprint = blueprint
+
+    def prepare(self, uses: Sequence[EnvDef], source: Path) -> list[PrepareStep]:
+        return [
+            PrepareStep(e.name, True, "runs directly on this machine; nothing to prepare")
+            for e in uses
+        ]
 
     def check_run(self, run: Mapping[str, Any]) -> list[str]:
         return check_process_run(run)
@@ -54,6 +65,8 @@ class HostEnvironment:
         env.update(run.env)
         env.update({n: os.environ[n] for n in run.pass_env if n in os.environ})
         env.update(call.facts)
+        if self.blueprint is not None:
+            env["AGENTTRIAL_BLUEPRINT"] = str(self.blueprint)
         env["AGENTTRIAL_WORKSPACE"] = str(call.workspace)
         env["AGENTTRIAL_RESULT_DIR"] = str(call.result_dir)
         for stage, path in call.results.items():

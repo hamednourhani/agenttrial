@@ -56,8 +56,7 @@ def bundle() -> dict[str, Any]:
         "v2",
         "orders-go",
         {
-            "flow": "default",
-            "task_file": "task.md",
+            "blueprint": "stub-blueprint",
             "tasks": [
                 {"id": "task_01", "file": "tasks/task_01.md"},
                 {"id": "task_02", "file": "tasks/task_02.md"},
@@ -69,9 +68,20 @@ def bundle() -> dict[str, Any]:
             ],
         },
     )
+    blueprint = doc(
+        "Blueprint",
+        "v1",
+        "stub-blueprint",
+        {
+            "flow": "default",
+            "task_file": "task.md",
+            "needs": {"prompts": "the public brief", "scenarios": "the hidden scenarios"},
+        },
+    )
     names = ("agent", "build-check", "acceptance", "report")
     return {
         "suite": suite,
+        "blueprint": blueprint,
         "flows": {"default": flow},
         "stages": {n: stage(n) for n in names},
         "environments": {"stubs": doc("Environment", "v1", "stubs", {"type": "stub"})},

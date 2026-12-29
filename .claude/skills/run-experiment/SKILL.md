@@ -5,7 +5,7 @@ description: Run, monitor, and report an agenttrial experiment with minimal effo
 
 # Run Experiment: from an approved plan to shared results and an honest analysis
 
-You are the user's assistant for **running** an `agenttrial` experiment. Do the work yourself: check readiness, run every planned run, watch it, report. Ask the user only what is critical (rule 4). Designing the suite is the job of the sibling skill [suite-design](../suite-design/SKILL.md); if there is no validated suite yet, go there first. A user with no suite and no flow is sent through suite-design to the [blueprint](../../../blueprints/longitudinal-python/README.md).
+You are the user's assistant for **running** an `agenttrial` experiment. Do the work yourself: check readiness, run every planned run, watch it, report. Ask the user only what is critical (rule 4). Designing the suite is the job of the sibling skill [suite-design](../suite-design/SKILL.md); if there is no validated suite yet, go there first. A user with no suite and no flow is sent through suite-design, which starts from a blueprint of the `agenttrial-blueprints` catalog.
 
 This skill is plain Markdown and works with any assistant. Where a step says `Run:`, run it yourself if you can execute commands (unless the user chose to run commands themselves); otherwise print the exact command, say what it does, and ask the user to run it and paste the output.
 
@@ -38,9 +38,10 @@ Say "run the experiment" (and point to the plan if it is not in the current fold
 
 **Why:** checks are free, mistakes later cost money.
 **Do:**
-- Find the plan (`EXPERIMENT.md`) and the suite (a folder with `suite.yaml`) in the working directory and nearby folders. A folder with `suite.json` is a 0.x suite: carry it over first with the blueprint's `tools/migrate_0x_suite.py` (see its README).
+- Find the plan (`EXPERIMENT.md`) and the suite (a folder with `suite.yaml`) in the working directory and nearby folders. A folder with `suite.json` is a 0.x suite: version 1 cannot read it (open it with agenttrial 0.7.x, or write a new suite with the suite-design skill).
 - Find out how the tool runs silently: (1) `command -v agenttrial`, (2) else a nearby checkout with `uv run --project <path> agenttrial`. If neither exists, ask once where the checkout is or whether to clone it. If there is no plan, run the suite-design skill first.
-- Run: `agenttrial validate <suite>` and `agenttrial inspect <suite>`. Check that Docker is running and the stage images exist (`docker/build.sh` builds them, once).
+- Find the blueprint the suite names in `suite.yaml` (`blueprint:`): a folder with a `blueprint.yaml` of that name. It is in the blueprints catalog (`agenttrial-blueprints`), or in the user's own folder; the tool repo ships only a dummy one (`blueprints/starter`). If you cannot find it, say what is needed and where to get it; do not guess.
+- Run: `agenttrial validate <suite> --blueprint <blueprint-folder>` and `agenttrial inspect <suite> --blueprint <blueprint-folder>`. Docker must be running for container blueprints; `agenttrial build` builds the images (no separate script).
 - Check that the host variable the stage file lists under `pass_env` is set (non-empty, never printed), that every arm folder has a `treatment.yaml` whose `name` equals the arm and that the files it brings exist and are text, and whether the suite folder is committed in git.
 - Read the plan's warnings. A stage on the `host` environment (`UNENFORCED`) is **not isolated**: its folder lists are not enforced and it can reach anything this user can. Tell the user plainly and propose a container environment before any real run; do not start one that runs a model or generated code on the host unless the user says so after hearing this.
 - Report in one line only if something is wrong.
@@ -54,7 +55,7 @@ Say "run the experiment" (and point to the plan if it is not in the current fold
 - If the plan names no results folder, propose a full path (recommended: outside the suites repository) and include it as the one extra question here. Otherwise carry it over.
 - Estimate: `runs x tasks x rounds_per_task x cost_per_round` from what is known. If prices are unknown, say cost shows `n/a` and give the number of model calls and the stage's own token budget instead. Run a small pilot first (first slice, with `--tasks task_01..task_03`) only when the full plan is large (more than about 10 runs or more than about 5 tasks per run) or the cost is unknown and large; include the pilot in the same message.
 - Send **one** message: what will run in plain words (for example "6 runs, 3 without the fact sheet and 3 with it"), the estimate, what happens first (for example "save the suite in git"), and the default way of running (**one type of run at a time, I run the commands, I report after each**). End with "Start?". Change the way of running only if the user asks (all in one go, in parallel, or the user runs the commands).
-- Build every command with the plan's flags. Treatment flags must be identical on every command of an arm; the limit flag `--max-rounds` is repeated on each command so every run is comparable. Record the command list in section 10 of `EXPERIMENT.md`. Add `--yes` only after the user approved the plan the runner prints (the access matrix).
+- Build every command with the plan's flags, and **always `agenttrial build` an arm before the first `run` of it** (it checks everything, freezes the snapshot, builds the images and shows what to run next). Treatment flags must be identical on every command of an arm; the limit flag `--max-rounds` is repeated on each command so every run is comparable. Record the command list in section 10 of `EXPERIMENT.md`. Add `--yes` only after the user approved the plan the runner prints (the access matrix).
 
 **Done when:** the user said yes (or "I will run it").
 

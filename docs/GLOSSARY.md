@@ -4,12 +4,13 @@ This page defines the terms used in the code, schemas, CLI and docs. Check it wh
 
 | Term | Exact definition |
 | --- | --- |
-| **Suite** | A folder (kind `Suite`) with the ordered tasks, the data stages may use (briefs, hidden checks), the default flow and the stage and environment files. It has no model, agent or guide in it: those are treatments. |
+| **Suite** | A folder (kind `Suite`) with the ordered tasks, the data stages may use (briefs, hidden checks) and the name of its blueprint. It says nothing about how it runs, and it has no model, agent or guide in it: those are treatments. |
 | **Task** | One ordered requirement of a suite (`task_01`, `task_02`, ...). Tasks run in order on the same workspace, so each builds on the last. |
-| **Flow** | The order of the stages for each task (and before or after all tasks), with the folders each stage may read and write. Written in `flows/<name>.yaml`. |
+| **Flow** | The order of the stages for each task (and before or after all tasks), with the folders each stage may read and write. Written in the blueprint's `flows/<name>.yaml`. |
 | **Stage** | One step of a flow: a command with its environment variables and timeout. The runner knows no stage by name: "agent", "smoke", "gate", "metrics" and "judge" are names a blueprint chose, not roles of the tool. |
 | **Environment** | Where a stage runs: `host` or `container` (`stub` in tests). The container enforces the folder lists. The host does not: it only warns, and the plan proposes a container. |
-| **Blueprint** | A ready-made flow, with its stage programs and image files, that you copy as the start of a suite. Shipped: `longitudinal-python`. |
+| **Blueprint** | The machinery of one kind of experiment, in a folder with a `blueprint.yaml`: the default flow, the stage files, the environment files, the programs the stages run and the Dockerfiles of their images. It declares what a suite must supply (`needs`). A suite names it; `build` takes its root folder. The tool ships a dummy (`starter`); real ones are in the `agenttrial-blueprints` repository. |
+| **Build** | The step before `run`: check the suite against its blueprint, freeze a snapshot of both, create the arm, prepare the environments (a container builds its image) and check the machine. `run` only runs what was built. |
 | **Loop** | A group of stages repeated in rounds until its deciding stage passes or `max_rounds` is reached. |
 | **Deciding stage** | The one stage in a loop whose status (`pass`) ends the loop. The runner reads nothing else about results. |
 | **Round** | One pass through a loop's stages for one task (`1..max_rounds`). |
@@ -29,6 +30,6 @@ This page defines the terms used in the code, schemas, CLI and docs. Check it wh
 | **Active set** | The scenarios of all tasks up to the current one, minus any a later task `supersedes`. The blueprint's gate runs the whole active set every round. |
 | **Regression** | A scenario of an earlier task that fails after a later task. |
 | **Fork** | A new run that starts from another run's workspace after a chosen task (`--fork-from`). |
-| **Provenance** | `provenance.yaml`: the suite hash, image ids and tool version of an experiment, written last. |
+| **Provenance** | `provenance.yaml`: the file hashes of the snapshot and the tool version of an experiment, written last. |
 
 This file is the source of truth for terminology; keep code identifiers aligned with these terms.

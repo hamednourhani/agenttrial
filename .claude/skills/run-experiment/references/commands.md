@@ -1,6 +1,6 @@
 # Run-Time Commands: what to use when
 
-Read at steps 1 to 5. This is a decision cookbook. Exact flags, defaults, `--json` shapes, and exit codes are in [docs/reference/cli.md](../../../../docs/reference/cli.md); `agenttrial run --help` is always the final word. Every run command takes `--runs-root <dir>` and `--experiment <id>`; use the same root for every command of an experiment. The first command of an experiment also gets `--suite <suite>`.
+Read at steps 1 to 5. This is a decision cookbook. Exact flags, defaults, `--json` shapes, and exit codes are in [docs/reference/cli.md](../../../../docs/reference/cli.md); `agenttrial run --help` is always the final word. Every `build`, `run`, `status` and `report` command takes `--runs-root <dir>` and `--experiment <id>`; use the same root for every command of an experiment. **Always `build` before `run`:** `build` makes the experiment ready (it checks, freezes and prepares), and `run` only runs it.
 
 Output rules: results and `--json` go to stdout; progress, warnings, and errors go to stderr. Before a run the runner prints the plan (who may read and write what) and asks for confirmation; `--yes` accepts it.
 
@@ -9,42 +9,45 @@ Output rules: results and `--json` go to stdout; progress, warnings, and errors 
 | Command | Use it to |
 | --- | --- |
 | `agenttrial --version` | See which version runs (step 1) |
-| `agenttrial validate <suite>` | Check a suite before spending money (step 1) |
-| `agenttrial inspect <suite>` | Show the plan: access matrix, networks, warnings (step 1) |
+| `agenttrial validate <suite> --blueprint <blueprint-folder>` | Check a suite against its blueprint before anything is created (step 1) |
+| `agenttrial inspect <suite> --blueprint <blueprint-folder>` | Show the plan: access matrix, networks, warnings (step 1) |
 | `agenttrial status --runs-root <dir> --experiment <id>` | State per run: `created`, `running`, `partial`, `interrupted`, `stalled`, `finished` |
 | `agenttrial report --runs-root <dir> --experiment <id>` | Write `REPORT.md` for every run; safe to repeat |
 
-## 2. Create the first arm (freezes the suite)
+## 2. Build the first arm (checks, freezes and prepares)
 
 An arm is a **folder** with a `treatment.yaml` (what differs in this run) plus the files it brings. The runner has no flag for a model, an endpoint, a key, prices or context: they are values in that folder or names a stage file declares. The arm folder is written by the suite-design skill (or copied from the blueprint's `treatment-templates/`); `name` in it equals the arm name.
 
-Passing `--suite` creates the experiment: the suite is compiled first (a bad suite creates nothing), image tags are resolved to ids, and the suite is frozen. It exits `5` if the experiment already holds a different suite. Keys are host variables a stage file lists under `pass_env`; export them in the shell first (never put a value on a command line).
+`build` takes the suite and the **root folder of the blueprint** the suite names (yours, or one from the blueprints catalog). It reads both, checks them together (a bad suite creates nothing), freezes a snapshot of both, creates the arm, prepares the environments (a container environment builds its image) and checks this machine. It prints each step, what passed and what failed, and the next command. Repeating it on the same inputs changes nothing; a different suite, blueprint or arm folder is refused (exit `5`). Keys are host variables a stage file lists under `pass_env`; export them in the shell first (never put a value on a command line).
 
 ```bash
-agenttrial run --runs-root <runs-root> --experiment <id> --suite <suite> --arm <control> --treatment <control-folder> --yes
+agenttrial build --runs-root <runs-root> --experiment <id> --suite <suite> --blueprint <blueprint-folder> --arm <control> --treatment <control-folder>
+agenttrial run --runs-root <runs-root> --experiment <id> --arm <control> --yes
 ```
 
-Optional flags, ask before adding: `--tasks task_01..task_03` (run a slice), `--max-rounds`. `--max-iters` is an alias of `--max-rounds`. If the suite ships the arm in its `treatments/<arm>/` folder (the example ships `stub`), omit `--treatment`.
+Optional flags on `run`, ask before adding: `--tasks task_01..task_03` (run a slice), `--max-rounds`. `--max-iters` is an alias of `--max-rounds`. If the suite ships the arm in its `treatments/<arm>/` folder (the examples ship `stub`), omit `--treatment` on `build`.
 
 Offline dry run with the scripted stub arm (no model, no cost, no key; the arm drops the key the stage would take):
 
 ```bash
-agenttrial run --runs-root <scratch-dir> --experiment <proof-id> --suite <suite> --arm reference --treatment <stub-arm-folder> --max-rounds 1 --yes
+agenttrial build --runs-root <scratch-dir> --experiment <proof-id> --suite <suite> --blueprint <blueprint-folder> --arm reference --treatment <stub-arm-folder>
+agenttrial run --runs-root <scratch-dir> --experiment <proof-id> --arm reference --max-rounds 1 --yes
 ```
 
 ## 3. Add another arm
 
-Omit `--suite`. Give the new arm its folder.
+Build it into the same experiment with the same suite and blueprint folders, then run it.
 
 ```bash
-agenttrial run --runs-root <runs-root> --experiment <id> --arm <treatment> --treatment <treatment-folder> --yes
+agenttrial build --runs-root <runs-root> --experiment <id> --suite <suite> --blueprint <blueprint-folder> --arm <treatment> --treatment <treatment-folder>
+agenttrial run --runs-root <runs-root> --experiment <id> --arm <treatment> --yes
 ```
 
 A context guide is a file in the arm folder that `treatment.yaml` places in the workspace (`files:`). Use the same model, endpoint, prices and limits as the control (copy the control's folder and change one thing). Only the variable differs.
 
 ## 4. More runs of an arm (replicates)
 
-A new run id of an existing arm. The arm is frozen; repeat the same `--treatment` folder or omit it (a different folder is refused, exit `2`).
+A new run id of an existing arm. The arm is frozen when it is built; `run` needs nothing else.
 
 ```bash
 agenttrial run --runs-root <runs-root> --experiment <id> --arm <arm> --run-id run-02 --yes
@@ -56,10 +59,10 @@ Run the same command again. A finished task is never repeated; a stalled task re
 
 ## 6. Fork
 
-Start a new run from another run's code after a finished task:
+Start a new run from another run's code after a finished task (build the new arm first):
 
 ```bash
-agenttrial run --runs-root <runs-root> --experiment <id> --arm <new-arm> --treatment <folder> --run-id run-02 --fork-from <source-arm>:run-01@task_05 --yes
+agenttrial run --runs-root <runs-root> --experiment <id> --arm <new-arm> --run-id run-02 --fork-from <source-arm>:run-01@task_05 --yes
 ```
 
-The source may be in another experiment: `--fork-from <other-exp>/<arm>:<run>@<task>`.
+The source may be in another experiment built from the same suite and blueprint: `--fork-from <other-exp>/<arm>:<run>@<task>`.

@@ -7,7 +7,7 @@ What 1.0 includes and what is open. Informative, not normative. The rule stays: 
 - The flow runner: flows, stages, environments and treatments as YAML; a blind runner; loops with a deciding stage; stalls that resume; token and time brakes; retries; git snapshots; fork.
 - Container and host environments; the access matrix shown and confirmed before a run.
 - Experiments on disk with a frozen suite and frozen arms; resume by repeating the command.
-- The `longitudinal-python` blueprint, and a script in it to carry a 0.x suite over.
+- Blueprints in their own repository (`agenttrial-blueprints`), a dummy starter in the tool, suites that only name a blueprint, and `build` before `run`. A helper to carry a 0.x suite over is planned.
 - A runner that is blind to stages: arms are treatment folders, no stage flags ([ADR-0023](adr/0023-the-runner-is-blind-to-stages.md)).
 - Blueprints for TypeScript, Go and Java (Gradle) with minimal example suites, each proven in real containers with the stub and with a real model.
 - Skills for users: `suite-design` and `run-experiment`.

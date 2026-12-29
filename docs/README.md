@@ -19,13 +19,13 @@ This is the map of the docs. If you are new, read the [project README](../README
 - [CLI](reference/cli.md): commands, flags, `--json`, exit codes, what lands on disk.
 - [What a run records, and check codes](reference/observability.md): files, scrubbing, every check code.
 - [Schemas](../schemas/README.md): the YAML kinds (suite, flow, stage, environment, treatment, state), with examples.
-- [Blueprint: longitudinal-python](../blueprints/longitudinal-python/README.md) and [Docker images](../docker/README.md).
+- [The starter blueprint](../blueprints/starter/README.md) (a dummy that ships with the tool). Real blueprints are in the `agenttrial-blueprints` repository.
 
 ## How it works and why
 
 - [Architecture](architecture.md): the model, the runner, access, experiments, resume, threat model, layout.
 - [Scenarios](scenarios.md): fifteen concrete cases walked through the design.
-- [Design decisions (ADRs)](adr/README.md): the decision record. 0013 to 0023 describe the 1.0 design.
+- [Design decisions (ADRs)](adr/README.md): the decision record. 0013 to 0024 describe the 1.0 design.
 - [Proof runs](proof-runs.md): what was run with real containers and a real model, and how to repeat it.
 - [Roadmap](roadmap.md): what is open and what is not a goal.
 - [Design proposals (RFCs)](design/README.md): the design record of the flow runner, and earlier proposals kept as history.

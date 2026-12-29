@@ -1,4 +1,4 @@
-"""The `agenttrial` command: validate, inspect, run, status, report.
+"""The `agenttrial` command: validate, inspect, build, run, status, report.
 
 Also runs as `python -m agenttrial.flowio`. Exit codes: 0 ok, 1 unexpected error, 2 usage,
 3 invalid suite, 4 not found, 5 conflict, 6 stalled, 7 infrastructure error.
@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from agenttrial.flow import render_plan
+from agenttrial.flowio.building import BuildRequest, StepResult, build
 from agenttrial.flowio.bundle import validate_suite
 from agenttrial.flowio.experiment import ExperimentError, open_experiment
 from agenttrial.flowio.registry import default_registry
@@ -26,8 +27,48 @@ def _emit(args: argparse.Namespace, doc: dict[str, Any], text: str) -> None:
     sys.stdout.write((json.dumps(doc, indent=2, sort_keys=True) if args.json else text) + "\n")
 
 
+def _blueprint(args: argparse.Namespace) -> Path | None:
+    return Path(args.blueprint) if args.blueprint else None
+
+
+def _say(r: StepResult) -> None:
+    """One line per step on standard error, then the problems under it."""
+    mark = {"ok": "ok", "failed": "FAILED", "skipped": "skipped"}[r.status]
+    sys.stderr.write(f"[{mark}] {r.title}" + (f": {r.detail}" if r.detail else "") + "\n")
+    for problem in r.problems:
+        sys.stderr.write(f"        - {problem}\n")
+
+
+def _build(args: argparse.Namespace) -> int:
+    req = BuildRequest(
+        runs_root=Path(args.runs_root),
+        experiment_id=args.experiment,
+        suite=Path(args.suite),
+        blueprint=Path(args.blueprint),
+        arm=args.arm,
+        treatment=Path(args.treatment) if args.treatment else None,
+    )
+    out = build(req, None if args.json else _say)
+    steps = [
+        {"step": r.key, "status": r.status, "detail": r.detail, "problems": r.problems}
+        for r in out.steps
+    ]
+    if out.built:
+        text = (
+            f"\n{out.plan}\n\nbuilt: ready to run.\nNext: {out.next_command}\n"
+            "(add --yes to skip the confirmation question)"
+        )
+    else:
+        text = (
+            "\nNOT built. Fix the problems above, then run the same command again: it "
+            "continues where it stopped."
+        )
+    _emit(args, {"built": out.built, "steps": steps, "next": out.next_command}, text)
+    return out.exit_code
+
+
 def _validate(args: argparse.Namespace) -> int:
-    flow, problems = validate_suite(Path(args.suite), args.arm)
+    flow, problems = validate_suite(Path(args.suite), args.arm, _blueprint(args))
     rows = [{"code": p.code, "message": p.message} for p in problems]
     ok = not problems
     text = "valid" if ok else "\n".join(str(p) for p in problems)
@@ -36,7 +77,7 @@ def _validate(args: argparse.Namespace) -> int:
 
 
 def _inspect(args: argparse.Namespace) -> int:
-    flow, problems = validate_suite(Path(args.suite), args.arm)
+    flow, problems = validate_suite(Path(args.suite), args.arm, _blueprint(args))
     if flow is None:
         return _validate(args)
     _emit(
@@ -64,9 +105,7 @@ def _run(args: argparse.Namespace) -> int:
         runs_root=Path(args.runs_root),
         experiment_id=args.experiment,
         arm=args.arm,
-        suite=Path(args.suite) if args.suite else None,
         run_id=args.run_id,
-        treatment=Path(args.treatment) if args.treatment else None,
         tasks=args.tasks,
         fork_from=args.fork_from,
         confirm=_confirm(args),
@@ -142,8 +181,17 @@ def build_parser() -> argparse.ArgumentParser:
     for name, fn in (("validate", _validate), ("inspect", _inspect)):
         s = sub.add_parser(name)
         s.add_argument("suite")
+        s.add_argument("--blueprint", help="the blueprint folder the suite runs on")
         s.add_argument("--arm")
         s.set_defaults(fn=fn)
+    b = sub.add_parser("build", help="get an experiment ready to run (before `run`)")
+    b.add_argument("--suite", required=True)
+    b.add_argument("--blueprint", required=True, help="the root folder of one blueprint")
+    b.add_argument("--runs-root", required=True)
+    b.add_argument("--experiment", required=True)
+    b.add_argument("--arm", required=True)
+    b.add_argument("--treatment")
+    b.set_defaults(fn=_build)
     for name, fn in (("status", _status), ("report", _report)):
         s = sub.add_parser(name)
         s.add_argument("--runs-root", required=True)
@@ -152,13 +200,11 @@ def build_parser() -> argparse.ArgumentParser:
     r = sub.add_parser("run")
     r.add_argument("--runs-root", required=True)
     r.add_argument("--experiment", required=True)
-    r.add_argument("--suite")
     r.add_argument("--arm", required=True)
     r.add_argument("--run-id", default="run-01")
     r.add_argument("--tasks")
     r.add_argument("--fork-from")
     r.add_argument("--yes", action="store_true")
-    r.add_argument("--treatment")
     r.add_argument("--max-rounds", "--max-iters", dest="max_rounds", type=_non_negative)
     r.set_defaults(fn=_run)
     return p

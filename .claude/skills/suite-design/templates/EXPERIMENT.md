@@ -9,7 +9,7 @@ Every decision the assistant made without asking, each with its reason and how t
 ## 1. Preflight
 - How the tool is run (installed command or checkout):
 - Runner version (`agenttrial --version`):
-- Docker running and stage images built (`docker/build.sh`):
+- Docker running (for container blueprints), and the blueprint folder used (the images are built by `agenttrial build`):
 - Blueprint used (or the flow you wrote):
 
 ## 2. Question

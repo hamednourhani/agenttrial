@@ -24,7 +24,10 @@ from agenttrial.flow.paths import overlaps
 CHECKS: dict[str, str] = {
     "SHAPE": "every file matches its kind (envelope and spec)",
     "NAME_MISMATCH": "a file's name matches the name it is stored under",
-    "FLOW_UNKNOWN": "the suite's default flow exists",
+    "BLUEPRINT_MISSING": "the suite's blueprint is given and is a valid blueprint",
+    "BLUEPRINT_MISMATCH": "the blueprint given is the one the suite names",
+    "NEEDS_MISSING": "the suite supplies every workspace name its blueprint needs",
+    "FLOW_UNKNOWN": "the blueprint's default flow exists",
     "STAGE_UNKNOWN": "the flow lists only stages that exist",
     "STAGE_TWICE": "no stage appears twice in the flow",
     "ENV_UNKNOWN": "every environment a stage names exists",
@@ -50,8 +53,14 @@ def compile_flow(bundle: Mapping[str, Any], arm: str | None = None) -> CompiledF
     if p or docs is None:
         raise CompileError(p.items)
     suite, flows, stage_docs, env_docs = docs
-    spec = suite["spec"]
+    blueprint = bundle["blueprint"]
+    spec = {
+        **suite["spec"],
+        "flow": blueprint["spec"]["flow"],
+        "task_file": blueprint["spec"]["task_file"],
+    }
     files = place(spec.get("files", []), bundle["files"], "suite", p)
+    _check_needs(blueprint, files, p)
     tasks = _tasks(spec["tasks"], bundle["files"], p)
     flow = flows.get(spec["flow"])
     if flow is None:
@@ -89,9 +98,31 @@ def compile_flow(bundle: Mapping[str, Any], arm: str | None = None) -> CompiledF
     return _freeze(parts)
 
 
+def _check_needs(blueprint: Mapping[str, Any], files: Mapping[str, Any], p: Problems) -> None:
+    """The suite maps something onto every workspace name the blueprint declares it needs."""
+    for need, why in blueprint["spec"]["needs"].items():
+        if not any(path == need or path.startswith(need.rstrip("/") + "/") for path in files):
+            p.add(
+                "NEEDS_MISSING",
+                f"the blueprint '{blueprint['name']}' needs '{need}' ({why}); "
+                f"map a suite folder to it with `files: [{{from: ..., to: {need}}}]`",
+            )
+
+
 def _check_docs(bundle: Mapping[str, Any], p: Problems) -> tuple[Any, ...] | None:
     suite = bundle["suite"]
     kinds.check_suite(suite, "suite", p)
+    blueprint = bundle.get("blueprint")
+    if blueprint is None:
+        p.add("BLUEPRINT_MISSING", "no blueprint was given for this suite")
+        return None
+    if kinds.check_blueprint(blueprint, "blueprint", p) and isinstance(suite, dict):
+        named = suite.get("spec", {}).get("blueprint")
+        if named is not None and named != blueprint["name"]:
+            p.add(
+                "BLUEPRINT_MISMATCH",
+                f"the suite names the blueprint '{named}' but '{blueprint['name']}' was given",
+            )
     groups = []
     for key, checker in (
         ("flows", kinds.check_flow),

@@ -29,8 +29,8 @@ Read at steps 3 and 4. The authoritative lists are in [docs/reference/cli.md](..
 | `0` | Done | Report the outcome; continue per mode |
 | `1` | Unexpected error | Show the message; stop; do not retry blindly |
 | `2` | Bad usage (a reversed `--tasks` range, a flag that cannot combine) | Fix the command |
-| `3` | Invalid suite | Run `agenttrial validate <suite>`, fix, ask before re-running |
-| `4` | Experiment or file not found | Check `--runs-root`, `--experiment`, and paths |
+| `3` | Invalid suite or blueprint (also from `build`) | Run `agenttrial validate <suite> --blueprint <folder>`, fix, ask before re-running |
+| `4` | Experiment or file not found, or a `run` before `build` | Check `--runs-root`, `--experiment`, and paths; if it was never built, run `agenttrial build` first |
 | `5` | Conflict: exists, locked by a live process, suite or arm changed, finished range, or an experiment from 0.x | Run `agenttrial status` first; never delete locks or snapshots by hand |
 | `6` | A task stalled | Section 4 |
 | `7` | Infrastructure: a stage crashed or timed out, or Docker, git or an image is missing | Section 5 |
@@ -44,7 +44,7 @@ Read at steps 3 and 4. The authoritative lists are in [docs/reference/cli.md](..
 
 ## 5. Exit `7`: not the model's fault
 
-Report which stage and which cause (`RT_TIMEOUT`, `RT_CRASH`, `RT_RESULT_MISSING`, `RT_RESULT_INVALID`, or a preflight `REQUIREMENT`). Fix machine problems (start Docker, run `docker/build.sh`, free disk), then resume the same command without changed treatment flags. A provider error inside the agent stage is reported by the stage as `error` and retried per the stage's `retry` setting; if it repeats, suggest checking the key, the base URL, quotas, and the provider status page.
+Report which stage and which cause (`RT_TIMEOUT`, `RT_CRASH`, `RT_RESULT_MISSING`, `RT_RESULT_INVALID`, or a preflight `REQUIREMENT`). Fix machine problems (start Docker, run `agenttrial build`, free disk), then resume the same command without changed treatment flags. A provider error inside the agent stage is reported by the stage as `error` and retried per the stage's `retry` setting; if it repeats, suggest checking the key, the base URL, quotas, and the provider status page.
 
 ## 6. Warnings and what they mean for the results
 

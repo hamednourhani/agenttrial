@@ -13,7 +13,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from agenttrial.flow.environment import Capabilities, Outcome, StageCall
+from agenttrial.flow.environment import Capabilities, Outcome, PrepareStep, StageCall
 from agenttrial.flow.errors import AccessDenied
 from agenttrial.flow.model import EnvDef, StageDef
 from agenttrial.flow.paths import clean_request, covered_by_any
@@ -82,6 +82,9 @@ class StubEnvironment:
 
     def check_run(self, run: Mapping[str, Any]) -> list[str]:
         return []
+
+    def prepare(self, uses: Sequence[EnvDef], source: Path) -> list[PrepareStep]:
+        return [PrepareStep(e.name, True, "stub: nothing to prepare") for e in uses]
 
     def requirements(self, uses: Sequence[tuple[StageDef, EnvDef]]) -> list[str]:
         out = [

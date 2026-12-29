@@ -35,7 +35,8 @@ CORE_KEYS = {
     # the envelope every file has
     "kind", "version", "name", "spec", "title", "type",
     # suite, flow, entries, loops
-    "flow", "suite", "task_file", "tasks", "task", "id", "file", "files", "from", "to",
+    "flow", "suite", "blueprint", "needs", "task_file", "tasks", "task", "id", "file", "files",
+    "from", "to",
     "canaries", "label", "path", "phase", "stage", "stages", "read", "write", "results",
     "loop", "max_rounds", "decides", "limits", "task_timeout_seconds", "limit",
     # stage file
@@ -124,6 +125,8 @@ def _schema(name: str) -> dict[str, Any]:
 
 
 def test_the_schemas_hold_exactly_the_names_in_the_contract() -> None:
+    blueprint_spec = _schema("blueprint")["properties"]["spec"]["properties"]
+    assert set(blueprint_spec) == set(C.BLUEPRINT_FILE)
     stage_spec = _schema("stage")["properties"]["spec"]["properties"]
     assert set(stage_spec) == set(C.STAGE_FILE)
     assert "properties" not in stage_spec["run"], "the `run` block is opaque to the schema too"
@@ -138,7 +141,14 @@ def test_the_schemas_hold_exactly_the_names_in_the_contract() -> None:
 
 
 def test_every_name_in_the_contract_has_a_reason() -> None:
-    for table in (C.STAGE_FILE, C.TREATMENT_STAGE, C.STAGE_RESULT_READ, C.FLOW_LIMITS, C.FACTS):
+    for table in (
+        C.STAGE_FILE,
+        C.BLUEPRINT_FILE,
+        C.TREATMENT_STAGE,
+        C.STAGE_RESULT_READ,
+        C.FLOW_LIMITS,
+        C.FACTS,
+    ):
         assert all(isinstance(why, str) and len(why) > 8 for why in table.values())
 
 

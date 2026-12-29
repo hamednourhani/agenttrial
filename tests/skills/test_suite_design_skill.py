@@ -14,7 +14,8 @@ SKILLS_ROOT = REPO_ROOT / ".claude" / "skills"
 SKILL_DIR = SKILLS_ROOT / "suite-design"
 RUN_SKILL_DIR = SKILLS_ROOT / "run-experiment"
 TEMPLATE_SUITE = SKILL_DIR / "templates" / "suite"
-EXAMPLE = REPO_ROOT / "examples" / "minimal"
+EXAMPLE = REPO_ROOT / "examples" / "starter"
+STARTER = REPO_ROOT / "blueprints" / "starter"
 
 # name -> (directory, expected number of steps, expected reference files)
 SKILLS: dict[str, tuple[Path, int, set[str]]] = {
@@ -182,7 +183,7 @@ def test_the_template_suite_is_the_example_and_validates() -> None:
         }
 
     assert files(TEMPLATE_SUITE) == files(EXAMPLE)
-    assert main(["validate", str(TEMPLATE_SUITE)]) == 0
+    assert main(["validate", str(TEMPLATE_SUITE), "--blueprint", str(STARTER)]) == 0
 
 
 def test_validate_errors_table_lists_every_check_code() -> None:

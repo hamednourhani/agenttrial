@@ -34,7 +34,19 @@ def _name_mismatch(b: dict[str, Any]) -> None:
 
 
 def _flow_unknown(b: dict[str, Any]) -> None:
-    b["suite"]["spec"]["flow"] = "nowhere"
+    b["blueprint"]["spec"]["flow"] = "nowhere"
+
+
+def _blueprint_missing(b: dict[str, Any]) -> None:
+    del b["blueprint"]
+
+
+def _blueprint_mismatch(b: dict[str, Any]) -> None:
+    b["suite"]["spec"]["blueprint"] = "another-blueprint"
+
+
+def _needs_missing(b: dict[str, Any]) -> None:
+    b["blueprint"]["spec"]["needs"]["ledger"] = "the opening balances"
 
 
 def _env_unknown(b: dict[str, Any]) -> None:
@@ -91,6 +103,9 @@ def _arm_stage_missing(b: dict[str, Any]) -> None:
 CASES: dict[str, tuple[Mutate, str | None]] = {
     "SHAPE": (_shape, None),
     "NAME_MISMATCH": (_name_mismatch, None),
+    "BLUEPRINT_MISSING": (_blueprint_missing, None),
+    "BLUEPRINT_MISMATCH": (_blueprint_mismatch, None),
+    "NEEDS_MISSING": (_needs_missing, None),
     "FLOW_UNKNOWN": (_flow_unknown, None),
     "STAGE_UNKNOWN": (_unknown_stage, None),
     "STAGE_TWICE": (_twice, None),
@@ -135,7 +150,7 @@ def test_unsafe_paths_are_refused(bad: str) -> None:
 def test_all_problems_come_back_at_once() -> None:
     b = bundle()
     _shape(b)
-    b["suite"]["spec"]["flow"] = "BAD NAME"
+    b["blueprint"]["spec"]["flow"] = "BAD NAME"
     b["stages"]["report"]["spec"]["retry"] = {"max_attempts": 0}
     with pytest.raises(CompileError) as caught:
         compile_flow(b)
@@ -215,3 +230,38 @@ def test_a_task_id_used_twice_is_refused() -> None:
     with pytest.raises(CompileError) as caught:
         compile_flow(b, None)
     assert any("used twice" in p.message for p in caught.value.problems)
+
+
+def test_the_flow_and_the_task_file_come_from_the_blueprint_not_the_suite() -> None:
+    b = bundle()
+    b["blueprint"]["spec"]["task_file"] = "current-task.md"
+    _task(b)[0]["read"][0] = "current-task.md"
+    flow = compile_flow(b)
+    assert flow.task_file == "current-task.md"
+    b["suite"]["spec"]["flow"] = "default"  # a suite may not say how it runs
+    with pytest.raises(CompileError) as caught:
+        compile_flow(b)
+    assert any(p.code == "SHAPE" and "flow" in p.message for p in caught.value.problems)
+
+
+def test_a_missing_need_names_the_need_and_the_reason_and_how_to_fix_it() -> None:
+    b = bundle()
+    b["blueprint"]["spec"]["needs"]["ledger"] = "the opening balances"
+    with pytest.raises(CompileError) as caught:
+        compile_flow(b)
+    text = " ".join(p.message for p in caught.value.problems)
+    assert "needs 'ledger'" in text and "the opening balances" in text and "to: ledger" in text
+
+
+def test_a_need_is_met_by_a_folder_or_a_file_under_it() -> None:
+    b = bundle()
+    b["blueprint"]["spec"]["needs"] = {"scripts": "the runner script", "scenarios": "checks"}
+    assert compile_flow(b).hash  # files/run-all.sh lands in scripts/, files/scenarios in scenarios/
+
+
+def test_a_blueprint_with_a_bad_shape_is_refused_with_every_problem() -> None:
+    b = bundle()
+    b["blueprint"]["spec"] = {"flow": "BAD", "task_file": "../x", "needs": {"..": ""}}
+    with pytest.raises(CompileError) as caught:
+        compile_flow(b)
+    assert len([p for p in caught.value.problems if p.code == "SHAPE"]) >= 3

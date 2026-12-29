@@ -41,6 +41,15 @@ class StageCall:
 
 
 @dataclass(frozen=True)
+class PrepareStep:
+    """What an environment did (or could not do) to get ready, for `build` to show."""
+
+    environment: str
+    ok: bool
+    message: str
+
+
+@dataclass(frozen=True)
 class Outcome:
     """How the attempt ended, before the result file is looked at."""
 
@@ -56,6 +65,13 @@ class Environment(Protocol):
 
     def requirements(self, uses: Sequence[tuple[StageDef, EnvDef]]) -> list[str]:
         """Problems that would stop these stages from running here (empty when fine)."""
+        ...
+
+    def prepare(self, uses: Sequence[EnvDef], source: Path) -> list[PrepareStep]:
+        """Get these environments ready before any run (for example build an image).
+
+        `source` is the root folder of the blueprint. Never starts a stage.
+        """
         ...
 
     def describe(self, run: Mapping[str, Any]) -> tuple[str, list[str]]:

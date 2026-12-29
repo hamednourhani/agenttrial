@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import subprocess
@@ -24,17 +25,13 @@ from agenttrial.flow import (
     compile_flow,
 )
 from agenttrial.flow.state import StateStore
-from agenttrial.flowio.armgen import arm_matches, copy_suite_arm, write_arm
-from agenttrial.flowio.bundle import LoadError
+from agenttrial.flowio.bundle import SNAPSHOT_BLUEPRINT, LoadError
 from agenttrial.flowio.experiment import (
-    GITIGNORE,
     Experiment,
     ExperimentError,
     assemble_bundle,
     check_id,
-    create_experiment,
     open_experiment,
-    suite_matches,
 )
 from agenttrial.flowio.locks import LockHeld, RunLock
 from agenttrial.flowio.registry import default_registry
@@ -48,10 +45,8 @@ _FORK_RE = re.compile(
 class RunRequest:
     runs_root: Path
     experiment_id: str
-    suite: Path | None = None
     arm: str | None = None
     run_id: str = "run-01"
-    treatment: Path | None = None
     tasks: str | None = None
     fork_from: str | None = None
     confirm: Callable[[str], bool] = lambda plan: True
@@ -80,26 +75,6 @@ def _fail(req: RunRequest, code: int, err: str, message: str) -> RunOutcome:
         0,
         {"code": err, "message": message},
     )
-
-
-def _ensure_arm(exp: Experiment, req: RunRequest) -> None:
-    arm = req.arm or ""
-    if exp.arm_dir(arm).is_dir():
-        if req.treatment is not None and not arm_matches(exp, arm, req.treatment):
-            why = (
-                f"arm '{arm}' is frozen with a different treatment folder; to resume it, repeat "
-                "the same --treatment or omit it; to test something else, use a new --arm"
-            )
-            raise ExperimentError(why, 2)
-        return
-    if req.treatment is not None:
-        write_arm(exp, arm, req.treatment)
-    elif not copy_suite_arm(exp, arm):
-        why = (
-            f"arm '{arm}' does not exist; give --treatment <folder> or put the arm in the "
-            "suite's treatments/ folder"
-        )
-        raise ExperimentError(why, 2)
 
 
 def _parse_range(spec: str | None, flow: CompiledFlow, done: list[str]) -> str | None:
@@ -145,6 +120,8 @@ def _fork_spec(req: RunRequest, exp: Experiment) -> ForkSpec:
         why = "bad --fork-from; use [<exp>/]<arm>[:<run_id>][@<task_id>]"
         raise ExperimentError(why, 2)
     src_exp = Experiment(req.runs_root / (m["exp"] or req.experiment_id))
+    if m["exp"] and m["exp"] != req.experiment_id:
+        _same_snapshot(src_exp, exp)
     run_id = m["run"] or "run-01"
     src_run = src_exp.run_dir(m["arm"], run_id)
     state_path = src_run / "state.yaml"
@@ -161,6 +138,24 @@ def _fork_spec(req: RunRequest, exp: Experiment) -> ForkSpec:
         raise ExperimentError(why, 4)
     inherited = tuple(done[: done.index(task) + 1])
     return ForkSpec(src_run / "git", _git_head_for(src_run / "git", task), inherited)
+
+
+def _same_snapshot(source: Experiment, exp: Experiment) -> None:
+    """A fork across experiments needs the same frozen suite and blueprint on both sides."""
+    if not source.provenance_path.is_file():
+        why = "the fork source experiment was not found"
+        raise ExperimentError(why, 4)
+    open_experiment(source.root)  # refuses a source whose snapshot was changed
+    if _prov(source)["files"] != _prov(exp)["files"]:
+        why = (
+            "the fork source was built from a different suite or blueprint; build this "
+            "experiment from the same ones to fork from it"
+        )
+        raise ExperimentError(why, 5)
+
+
+def _prov(exp: Experiment) -> dict[str, Any]:
+    return json.loads(exp.provenance_path.read_text(encoding="utf-8"))["spec"]
 
 
 def _options(req: RunRequest, until: str | None, fork: ForkSpec | None) -> RunOptions:
@@ -220,17 +215,16 @@ def execute(req: RunRequest) -> RunOutcome:
         return _fail(req, 7, "E_INFRA_ERROR", str(exc))
 
 
-def _open_or_create(req: RunRequest, root: Path) -> tuple[Experiment, dict[str, Any]]:
-    """Open the experiment; create it first from --suite. Repeating a command is allowed."""
-    if req.suite is not None and not root.exists():
-        create_experiment(root, req.suite)
-    elif not root.exists() and req.fork_from and "/" in req.fork_from:
-        _clone_experiment(req, root)
-    exp, prov = open_experiment(root)
-    if req.suite is not None and not suite_matches(req.suite, prov):
-        why = "the suite folder differs from the one this experiment froze; use a new --experiment"
-        raise ExperimentError(why, 5)
-    return exp, prov
+def _open_built(req: RunRequest, root: Path) -> tuple[Experiment, dict[str, Any]]:
+    """Open an experiment that `build` made; `run` never creates one."""
+    if not (root / "provenance.yaml").is_file() and not (root / "snapshot").exists():
+        why = (
+            f"no built experiment '{req.experiment_id}' in this runs folder; build it first with "
+            "agenttrial build --suite <suite> --blueprint <blueprint folder> --runs-root "
+            f"<runs folder> --experiment {req.experiment_id} --arm {req.arm}"
+        )
+        raise ExperimentError(why, 4)
+    return open_experiment(root)
 
 
 def _read_done(run_dir: Path) -> list[str]:
@@ -244,10 +238,15 @@ def _execute(req: RunRequest) -> RunOutcome:
     if not req.arm:
         why = "--arm is required"
         raise ExperimentError(why, 2)
-    exp, prov = _open_or_create(req, req.runs_root / req.experiment_id)
+    exp, prov = _open_built(req, req.runs_root / req.experiment_id)
+    if not exp.arm_dir(req.arm).is_dir():
+        why = (
+            f"arm '{req.arm}' was not built in experiment '{req.experiment_id}'; build it first "
+            f"with agenttrial build ... --experiment {req.experiment_id} --arm {req.arm}"
+        )
+        raise ExperimentError(why, 4)
     run_dir, workspace = exp.run_dir(req.arm, req.run_id), exp.workspace(req.arm, req.run_id)
     with RunLock(exp.root, req.arm, req.run_id):
-        _ensure_arm(exp, req)
         flow = compile_flow(assemble_bundle(exp, prov, req.arm), req.arm)
         resume = (run_dir / "state.yaml").is_file()
         if resume and req.fork_from:
@@ -259,7 +258,7 @@ def _execute(req: RunRequest) -> RunOutcome:
             flow,
             run_dir,
             workspace,
-            default_registry(),
+            default_registry(exp.snapshot / SNAPSHOT_BLUEPRINT),
             req.confirm,
             options=_options(req, until, fork),
         )
@@ -268,20 +267,6 @@ def _execute(req: RunRequest) -> RunOutcome:
     code, outcome, error = _exit_for(summary)
     n = len([t for t in summary.tasks_done if t not in ("setup", "finish")])
     return RunOutcome(code, outcome, req.experiment_id, req.arm, req.run_id, n, error, summary)
-
-
-def _clone_experiment(req: RunRequest, root: Path) -> Experiment:
-    """A fork from another experiment starts from a copy of that experiment's frozen snapshot."""
-    m = _FORK_RE.match(req.fork_from or "")
-    src = req.runs_root / (m["exp"] if m and m["exp"] else "")
-    if not (src / "provenance.yaml").is_file():
-        why = "the fork source experiment was not found"
-        raise ExperimentError(why, 4)
-    root.mkdir(parents=True)
-    shutil.copytree(src / "snapshot", root / "snapshot")
-    shutil.copyfile(src / "provenance.yaml", root / "provenance.yaml")
-    (root / ".gitignore").write_text(GITIGNORE, encoding="utf-8")
-    return Experiment(root)
 
 
 def run_status(exp: Experiment, prov: dict[str, Any], arm: str, run_id: str) -> dict[str, Any]:

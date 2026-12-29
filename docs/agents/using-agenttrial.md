@@ -4,20 +4,21 @@ How to run, resume, fork, monitor and troubleshoot experiments. It is for operat
 
 ## 1. Command map
 
-- `agenttrial validate <suite>` - check a suite before spending money (exit 3 lists every problem).
-- `agenttrial inspect <suite>` - print the plan: who may read and write which folder, networks, warnings.
-- `agenttrial run ...` - create the experiment (`--suite`), create the arm (a treatment folder), run, or resume. It has no flag that changes a stage.
+- `agenttrial validate <suite> --blueprint <folder>` - check a suite against its blueprint before spending money (exit 3 lists every problem).
+- `agenttrial inspect <suite> --blueprint <folder>` - print the plan: who may read and write which folder, networks, warnings.
+- `agenttrial build ...` - get an experiment ready: check, freeze a snapshot of the suite and the blueprint, create the arm (a treatment folder), prepare the environments (container images), check the machine. Always before `run`.
+- `agenttrial run ...` - run what was built, or resume. It has no flag that changes a stage.
 - `agenttrial status ...` - one line per run: `created`, `running`, `partial`, `interrupted`, `stalled`, `finished`.
 - `agenttrial report ...` - write `REPORT.md` for every run.
 
-Results and `--json` go to standard output; progress and warnings go to standard error. Needs Docker and the stage images of the blueprint the suite uses (for ours, `docker/build.sh` in a clone) for container suites; a missing image stops the run before it starts and the message says how to get it.
+Results and `--json` go to standard output; progress and warnings go to standard error. Needs Docker for container blueprints; `agenttrial build` builds their images. A missing image stops `build` or `run` before anything starts and the message says how to get it.
 
 ## 2. Choose: create, add an arm, resume, or fork
 
-1. **New experiment:** `--suite <path> --arm <name> --runs-root <dir> --experiment <id>`. The suite is compiled first; a bad suite creates nothing. It is then frozen.
-2. **Another arm:** omit `--suite`; give `--arm <new> --treatment <folder>` (a folder with a `treatment.yaml` whose `name` is the arm).
-3. **Resume:** repeat the same command. The same `--treatment` folder is fine; a changed one is refused (use a new arm). The round limit (`--max-rounds`) may change.
-4. **Fork:** `--arm <new> --run-id <new> --fork-from [<experiment>/]<arm>[:<run>][@<task>]`.
+1. **New experiment:** `agenttrial build --suite <path> --blueprint <blueprint-root> --arm <name> --runs-root <dir> --experiment <id>`, then `agenttrial run --runs-root <dir> --experiment <id> --arm <name>`. `build` compiles the suite with its blueprint first (a bad one creates nothing), freezes both, and prints the next command.
+2. **Another arm:** `build` again with the same suite and blueprint and `--arm <new> --treatment <folder>` (a folder with a `treatment.yaml` whose `name` is the arm), then `run` it.
+3. **Resume:** repeat the same `run` command. The round limit (`--max-rounds`) may change. A changed suite, blueprint or arm is refused by `build` (exit 5): use a new experiment or arm.
+4. **Fork:** build the new arm, then `run --arm <new> --run-id <new> --fork-from [<experiment>/]<arm>[:<run>][@<task>]`.
 
 ## 3. Read the exit code
 
@@ -26,8 +27,8 @@ Results and `--json` go to standard output; progress and warnings go to standard
 | `0` | Done (the runner finished; not a verdict on the work) | `agenttrial report` |
 | `1` | Unexpected error | read the message; report a bug |
 | `2` | Bad usage (a reversed `--tasks` range, a flag that cannot combine) | fix the flags |
-| `3` | Invalid suite | `agenttrial validate <suite>` and fix every listed problem |
-| `4` | Not found | check `--runs-root` and `--experiment` |
+| `3` | Invalid suite or blueprint | `agenttrial validate <suite> --blueprint <folder>` and fix every listed problem |
+| `4` | Not found, or `run` before `build` | check `--runs-root` and `--experiment`; run `agenttrial build` |
 | `5` | Conflict: exists, locked, suite or arm changed, finished range, or a run from the 0.x line | read the message; new arm for a changed treatment |
 | `6` | A task stalled (no pass in `max_rounds`, or a stage error in the loop) | read the last result; resume, maybe with a higher `--max-rounds` (and say so) |
 | `7` | Infrastructure (a stage crashed or timed out, or Docker, git or an image is missing) | fix the machine, resume |

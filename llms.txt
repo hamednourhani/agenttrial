@@ -1,6 +1,6 @@
 # agenttrial
 
-> Runs a flow of stages over many tasks, records exactly what happened, and compares setups (arms). The flow is data (YAML). Ready-made flow: the longitudinal-python blueprint.
+> Runs a flow of stages over many tasks, records exactly what happened, and compares setups (arms). The flow is data (YAML). A suite names a blueprint (how it runs); ready-made blueprints are in the agenttrial-blueprints repository; `agenttrial build` comes before `run`.
 
 ## For Users & Their AI Agents
 - [README.md](README.md) - Overview, free quick start, real run, navigation
@@ -18,10 +18,10 @@
 - [docs/reference/cli.md](docs/reference/cli.md) - Commands, flags, `--json`, exit codes, what lands on disk
 - [docs/reference/observability.md](docs/reference/observability.md) - What a run records, scrubbing, every check code
 - [schemas/README.md](schemas/README.md) - The YAML kinds and their schemas
-- [blueprints/longitudinal-python/README.md](blueprints/longitudinal-python/README.md) - The ready-made flow and what you can change
+- [blueprints/starter/README.md](blueprints/starter/README.md) - The dummy blueprint that ships with the tool
 
 ## Architecture & Contributors
 - [AGENTS.md](AGENTS.md) - Contributor rules, invariants, doc routing table
 - [docs/architecture.md](docs/architecture.md) - The model, the runner, access, experiments, threat model, layout
 - [docs/roadmap.md](docs/roadmap.md) - What is open and what is not a goal
-- [docs/adr/README.md](docs/adr/README.md) - Architecture Decision Records (ADR-0001 to ADR-0023)
+- [docs/adr/README.md](docs/adr/README.md) - Architecture Decision Records (ADR-0001 to ADR-0024)

@@ -1,0 +1,41 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: urn:agenttrial:schema:blueprint:v1
+title: Blueprint (v1)
+description: >-
+  How a kind of experiment runs: which flow is the default, where the current
+  task is placed, and which workspace names a suite must supply. The folder that
+  holds blueprint.yaml also holds the flow, stage and environment files and the
+  programs and images the stages use. The runner reads only the names listed here.
+type: object
+additionalProperties: false
+required: [kind, version, name, spec]
+properties:
+  kind: {const: Blueprint}
+  version: {const: v1}
+  name: {$ref: "#/$defs/slug"}
+  title: {type: string}
+  spec:
+    type: object
+    additionalProperties: false
+    required: [flow, task_file, needs]
+    properties:
+      description: {type: string}
+      flow:
+        description: Name of the default flow (a file in flows/).
+        $ref: "#/$defs/slug"
+      task_file:
+        description: Workspace path where the runner places the text of the current task.
+        $ref: "#/$defs/path"
+      needs:
+        description: >-
+          Workspace names the suite must supply with `files`, each with the reason.
+          Only the existence of the path is checked; what is inside is the stages' business.
+        type: object
+        propertyNames: {$ref: "#/$defs/path"}
+        additionalProperties: {type: string, minLength: 1}
+$defs:
+  slug: {type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,62}$"}
+  path:
+    description: Relative workspace path. No '..', no absolute path, no dot-folders.
+    type: string
+    pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)*/?$"

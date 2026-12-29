@@ -10,6 +10,10 @@ from agenttrial.flowio.registry import default_registry
 from agenttrial.flowio.yamlio import YamlProblem, load_file
 
 CONFIG_DIRS = ("flows", "stages", "environments")
+# Names a suite folder may not use: they belong to the blueprint, and `blueprint/` is where a
+# frozen experiment keeps its copy of the blueprint.
+BLUEPRINT_NAMES = (*CONFIG_DIRS, "blueprint.yaml", "blueprint")
+SNAPSHOT_BLUEPRINT = "blueprint"
 
 
 class LoadError(Exception):
@@ -58,8 +62,26 @@ def _data_files(root: Path, skip: tuple[str, ...], problems: list[Problem]) -> d
     return files
 
 
-def read_bundle(suite_dir: Path) -> dict[str, Any]:
-    """Folder -> bundle. Raises LoadError listing every file problem at once."""
+def _read_blueprint(folder: Path, bundle: dict[str, Any], problems: list[Problem]) -> None:
+    """Fill the bundle's blueprint, flows, stages and environments from a blueprint folder."""
+    if not (folder / "blueprint.yaml").is_file():
+        why = f"'{folder.name}' is not a blueprint folder: it has no blueprint.yaml"
+        problems.append(Problem("BLUEPRINT_MISSING", why))
+        return
+    try:
+        bundle["blueprint"] = load_file(folder / "blueprint.yaml", "blueprint.yaml")
+    except YamlProblem as exc:
+        problems.append(Problem("YAML", str(exc)))
+    for key in CONFIG_DIRS:
+        bundle[key] = _yaml_docs(folder / key, f"blueprint/{key}", problems)
+
+
+def read_bundle(suite_dir: Path, blueprint_dir: Path | None = None) -> dict[str, Any]:
+    """Folder -> bundle. Raises LoadError listing every file problem at once.
+
+    A suite folder is read with the blueprint folder it runs on. A frozen snapshot holds its
+    own copy of the blueprint in `blueprint/`, so it is read without one.
+    """
     root, problems = Path(suite_dir), []
     if not (root / "suite.yaml").is_file():
         raise LoadError([Problem("YAML", f"{root.name}: suite.yaml not found")])
@@ -68,10 +90,36 @@ def read_bundle(suite_dir: Path) -> dict[str, Any]:
     except YamlProblem as exc:
         problems.append(Problem("YAML", str(exc)))
         suite_doc = None
+    frozen = blueprint_dir is None and (root / SNAPSHOT_BLUEPRINT / "blueprint.yaml").is_file()
+    if blueprint_dir is None and not frozen:
+        named = suite_doc.get("spec", {}).get("blueprint") if isinstance(suite_doc, dict) else None
+        why = (
+            f"this suite runs on the blueprint '{named}'; give the blueprint's folder"
+            if named
+            else "give the folder of the blueprint this suite runs on"
+        )
+        raise LoadError([*problems, Problem("BLUEPRINT_MISSING", why)])
     bundle: dict[str, Any] = {"suite": suite_doc, "arms": {}}
-    for key in CONFIG_DIRS:
-        bundle[key] = _yaml_docs(root / key, key, problems)
-    bundle["files"] = _data_files(root, (*CONFIG_DIRS, "suite.yaml", "treatments"), problems)
+    if not frozen:
+        for name in BLUEPRINT_NAMES:
+            if (root / name).exists():
+                why = (
+                    f"'{name}' is in the suite folder, but how an experiment runs belongs to its "
+                    "blueprint; move it to the blueprint"
+                )
+                problems.append(Problem("SUITE_HAS_FLOW", why))
+    _read_blueprint(
+        Path(blueprint_dir) if blueprint_dir is not None else root / SNAPSHOT_BLUEPRINT,
+        bundle,
+        problems,
+    )
+    bundle["files"] = _data_files(
+        root,
+        (*BLUEPRINT_NAMES, "suite.yaml", "treatments")
+        if not frozen
+        else (SNAPSHOT_BLUEPRINT, "suite.yaml", "treatments"),
+        problems,
+    )
     arms_dir = root / "treatments"
     for arm in sorted(p for p in arms_dir.iterdir() if p.is_dir()) if arms_dir.is_dir() else []:
         treatment = _yaml_docs(arm, f"treatments/{arm.name}", problems).get("treatment")
@@ -100,11 +148,11 @@ def read_arm(arm_dir: Path, name: str) -> dict[str, Any]:
 
 
 def validate_suite(
-    suite_dir: Path, arm: str | None = None
+    suite_dir: Path, arm: str | None = None, blueprint_dir: Path | None = None
 ) -> tuple[CompiledFlow | None, list[Problem]]:
     """Everything `validate` reports: file problems and compile problems, never an exception."""
     try:
-        bundle = read_bundle(suite_dir)
+        bundle = read_bundle(suite_dir, blueprint_dir)
         flow = compile_flow(bundle, arm)
     except (LoadError, CompileError) as exc:
         return None, list(exc.problems)

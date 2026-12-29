@@ -1,0 +1,12 @@
+kind: Stage
+version: v1
+name: agent
+title: Stub agent (replays the answers of the arm's script; no model)
+spec:
+  environment: local
+  timeout_seconds: 60
+  unenforced: [read, write]
+  run:
+    command: [sh, -c, 'python3 "$AGENTTRIAL_BLUEPRINT/programs/agent.py"']
+    env:
+      SCRIPT: stub/script.json

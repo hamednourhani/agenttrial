@@ -12,7 +12,7 @@ The YAML schemas of every kind the runner reads or writes (ADR-0013 to ADR-0022)
 | `stage-result` (v1) | `{status, summary, details?, usage?}` |
 | `flow-state` (v1) | what the runner needs to resume |
 
-Examples: `schemas/examples/orders-go/` (a suite with a flow, four stages, three environments and four arms; it shows the formats, it is not a runnable blueprint) and `schemas/examples/state/state.yaml`. For a suite that runs, see `examples/minimal/`.
+Examples: `schemas/examples/orders-go/` (a suite with four arms) and `schemas/examples/orders-go-blueprint/` (the blueprint it runs on: a flow, four stages, three environments; it shows the formats, it is not a runnable blueprint) and `schemas/examples/state/state.yaml`. For a suite that runs, see `examples/minimal/`.
 
 Rules in the schemas: paths are relative, with no `..`, no absolute path and no dot-folders (so never `.` or `.git`); `read` and `write` are required on every flow entry (they may be empty); a stage file cannot carry access lists.
 

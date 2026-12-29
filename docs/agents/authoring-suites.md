@@ -4,7 +4,7 @@ How to write a suite that runs. The long version with every rule is the [suite a
 
 ## 1. Start from a blueprint
 
-Do not design a flow from scratch. Copy `examples/minimal` (it uses the [longitudinal-python blueprint](../../blueprints/longitudinal-python/README.md)) and change the tasks, the hidden scenarios, the brief and the package name.
+Do not design a flow from scratch. A suite holds only content (tasks, hidden scenarios, brief, arms) and names a blueprint, which holds how it runs. Pick a blueprint from the `agenttrial-blueprints` catalog, copy its example suite, and change the tasks, the hidden scenarios and the brief (what its `blueprint.yaml` `needs` lists). The dummy [starter blueprint](../../blueprints/starter/README.md) ships with the tool for trying it out.
 
 ## 2. The loop
 

@@ -13,9 +13,10 @@ import shutil
 import subprocess
 import uuid
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
-from agenttrial.flow.environment import Capabilities, Outcome, StageCall
+from agenttrial.flow.environment import Capabilities, Outcome, PrepareStep, StageCall
 from agenttrial.flow.model import EnvDef, StageDef
 from agenttrial.flow.paths import covers, norm
 from agenttrial.flow.process import check_process_run, parse_process_run, unset_names
@@ -42,6 +43,22 @@ _FORBIDDEN_ARGS = (
 
 def _engine(spec: dict[str, Any]) -> str:
     return str(spec.get("engine", "docker"))
+
+
+def _check_build(env_name: str, spec: dict[str, Any]) -> list[str]:
+    """Problems with an environment's `build` setting (a Dockerfile inside the blueprint)."""
+    build = spec.get("build")
+    if build is None:
+        return []
+    where = f"environment '{env_name}': build"
+    if not isinstance(build, dict) or not isinstance(build.get("dockerfile"), str):
+        return [f"{where} must be a mapping with a 'dockerfile' path inside the blueprint"]
+    problems = [
+        f"{where}: unknown setting '{k}'" for k in build if k not in ("dockerfile", "network")
+    ]
+    if build["dockerfile"].startswith("/") or ".." in Path(build["dockerfile"]).parts:
+        problems.append(f"{where}.dockerfile must be a path inside the blueprint")
+    return problems
 
 
 def mount_modes(call: StageCall) -> dict[str, str]:
@@ -123,6 +140,52 @@ class ContainerEnvironment:
             notes.append(f"receives {', '.join(names)} from the host environment")
         return (f"net:{network}  " + (",".join(names) or "-")), notes
 
+    def prepare(self, uses: Sequence[EnvDef], source: Path) -> list[PrepareStep]:
+        """Build the image from the blueprint when the environment says how, else check it."""
+        steps: list[PrepareStep] = []
+        for env in uses:
+            spec = {"type": "container", **env.spec}
+            image, engine = str(spec.get("image", "")), _engine(spec)
+            bad = self._engine_problem(engine)
+            if bad:
+                steps.append(PrepareStep(env.name, False, bad))
+            elif "build" in spec:
+                steps.append(self._build_image(env.name, engine, image, spec["build"], source))
+            elif self._has_image(engine, image):
+                steps.append(PrepareStep(env.name, True, f"image {image} is present"))
+            else:
+                how = spec.get("how_to_get") or "build or pull it before the run"
+                steps.append(
+                    PrepareStep(env.name, False, f"image {image} is missing. To get it: {how}")
+                )
+        return steps
+
+    @staticmethod
+    def _build_image(
+        name: str, engine: str, image: str, build: dict[str, Any], source: Path
+    ) -> PrepareStep:
+        dockerfile = source / str(build["dockerfile"])
+        if not dockerfile.is_file():
+            return PrepareStep(
+                name, False, f"the Dockerfile '{build['dockerfile']}' is not in the blueprint"
+            )
+        cmd = [engine, "build", "-q", "-f", str(dockerfile), "-t", image]
+        if "network" in build:
+            cmd += ["--network", str(build["network"])]
+        cmd.append(str(source))
+        try:
+            done = subprocess.run(cmd, capture_output=True, text=True, timeout=3600, check=False)
+        except subprocess.TimeoutExpired:
+            return PrepareStep(
+                name, False, f"building {image} took more than an hour and was stopped"
+            )
+        except OSError as exc:
+            return PrepareStep(name, False, f"could not start the engine: {exc}")
+        if done.returncode != 0:
+            tail = " | ".join((done.stderr or done.stdout).strip().splitlines()[-3:])
+            return PrepareStep(name, False, f"building {image} failed: {tail}")
+        return PrepareStep(name, True, f"built {image}")
+
     def requirements(self, uses: Sequence[tuple[StageDef, EnvDef]]) -> list[str]:
         problems: list[str] = []
         for stage, _ in uses:
@@ -150,11 +213,7 @@ class ContainerEnvironment:
                 for a in map(str, spec.get("engine_args", []))
                 if a.split("=")[0] in _FORBIDDEN_ARGS
             ]
-            if "build" in spec:
-                problems.append(
-                    f"environment '{env.name}': building from the suite is not supported yet; "
-                    "build the image first"
-                )
+            problems += _check_build(env.name, spec)
             engine = _engine(spec)
             if engine not in checked_engines:
                 checked_engines[engine] = self._engine_ready(engine, problems)
@@ -165,6 +224,15 @@ class ContainerEnvironment:
                     f"(stage '{stage.name}'). To get it: {how}"
                 )
         return problems
+
+    @staticmethod
+    def _engine_problem(engine: str) -> str | None:
+        if shutil.which(engine) is None:
+            return f"the container engine '{engine}' was not found on this machine"
+        done = subprocess.run([engine, "info"], capture_output=True, text=True, check=False)
+        if done.returncode != 0:
+            return f"the container engine '{engine}' is not running or not reachable"
+        return None
 
     @staticmethod
     def _engine_ready(engine: str, problems: list[str]) -> bool:

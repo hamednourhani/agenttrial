@@ -17,7 +17,7 @@ This page says what you can see while a run happens, what is written to disk, an
 
 ```
 <runs-root>/<experiment>/
-  provenance.yaml          suite hash, image ids, tool version; written last
+  provenance.yaml          file hashes of the snapshot, tool version; written last
   snapshot/                frozen copy of the suite (never edited)
   arms/<arm>/              the frozen treatment of each arm
   runs/<arm>/<run>/

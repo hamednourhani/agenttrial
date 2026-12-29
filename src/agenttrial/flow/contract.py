@@ -18,6 +18,15 @@ STAGE_FILE: dict[str, str] = {
     "description": "text for people, never read",
 }
 
+# What the runner reads in a blueprint file (`spec`), and why. A suite names its blueprint; the
+# blueprint says how the experiment runs. The runner never learns what a need means.
+BLUEPRINT_FILE: dict[str, str] = {
+    "flow": "which flow file is the default",
+    "task_file": "the workspace path where the current task text is placed",
+    "needs": "workspace names the suite must supply; only their existence is checked",
+    "description": "text for people, never read",
+}
+
 # What a treatment may change on a stage the suite already has, and why.
 TREATMENT_STAGE: dict[str, str] = {
     "enabled": "the runner skips the stage and records why",
@@ -48,6 +57,7 @@ FACTS: dict[str, str] = {
 }
 # Set by an environment, not by the runner core: where the workspace and results are mounted.
 ENVIRONMENT_FACTS: tuple[str, ...] = (
+    "AGENTTRIAL_BLUEPRINT",
     "AGENTTRIAL_WORKSPACE",
     "AGENTTRIAL_RESULT_DIR",
     "AGENTTRIAL_RESULTS_",

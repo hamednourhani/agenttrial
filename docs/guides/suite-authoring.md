@@ -2,15 +2,15 @@
 
 A **suite** is the reusable exam that every arm runs. It holds the ordered tasks, the public brief, the hidden checks, and the flow files. It holds nothing about which model, guide or token budget you are testing: that is a treatment.
 
-This guide builds on the `longitudinal-python` blueprint: an agent writes a Python package task by task, and after each task hidden scenarios check the whole package. For another flow, language or stage, read [the blueprint README](../../blueprints/longitudinal-python/README.md) and [the schemas](../../schemas/README.md).
+A suite is the content of an experiment: tasks, hidden checks, a brief, and arms. It names a **blueprint**, which holds how the experiment runs (flow, stages, environments, programs, images). Pick one from the `agenttrial-blueprints` repository (for example `python-dev-one-gate`: an agent writes a Python package task by task, and after each task hidden scenarios check the whole package), and read its README for what a suite must supply. This page uses the dummy [starter blueprint](../../blueprints/starter/README.md) that ships with the tool. For another flow, language or stage, write or copy a blueprint and read [the schemas](../../schemas/README.md).
 
 Want help? The `suite-design` skill in `.claude/skills/` does all of this with you, starting from the blueprint.
 
 ## 1. Start from the example
 
 ```bash
-cp -r examples/minimal my-suite
-rm -rf my-suite/README.md my-suite/treatments/stub   # the stub arm replays the example's tasks
+cp -r examples/starter my-suite
+rm -rf my-suite/README.md my-suite/treatments/stub my-suite/treatments/wrong   # their scripts replay the example's tasks
 ```
 
 What is in it:
@@ -87,22 +87,23 @@ In `stages/smoke.yaml` and `stages/gate.yaml`, set `PACKAGE` (the package name) 
 ## 6. Validate, then prove it for free
 
 ```bash
-uv run agenttrial validate my-suite
-uv run agenttrial inspect my-suite
+uv run agenttrial validate my-suite --blueprint <blueprint-folder>
+uv run agenttrial inspect my-suite --blueprint <blueprint-folder>
 ```
 
-Then write a **reference stub script**: a JSON file with the correct files for each task, put it in an arm folder (copy `examples/minimal/treatments/stub/` and replace `stub/script.json`, name it `reference` in `treatment.yaml`), and run it. Every task must pass. Then break one rule on purpose and check that the gate fails at the intended scenario. This proves the checks can both pass and fail before you spend any money.
+Then write a **reference stub script**: a JSON file with the correct files for each task, put it in an arm folder (copy `examples/starter/treatments/stub/` and replace `stub/script.json`, name it `reference` in `treatment.yaml`), and run it. Every task must pass. Then break one rule on purpose and check that the gate fails at the intended scenario. This proves the checks can both pass and fail before you spend any money.
 
 ```bash
-uv run agenttrial run --runs-root /tmp/proof --experiment proof --suite my-suite \
-  --arm reference --treatment arms/reference --max-rounds 1 --yes
+uv run agenttrial build --suite my-suite --blueprint <blueprint-folder> \
+  --runs-root /tmp/proof --experiment proof --arm reference --treatment arms/reference
+uv run agenttrial run --runs-root /tmp/proof --experiment proof --arm reference --max-rounds 1 --yes
 ```
 
-The stub script format is the one in `examples/minimal/treatments/stub/stub/script.json`: `{"schema_version": "1", "tasks": [{"task_id": ..., "files": {path: text}}, ...]}`, one entry per task.
+The stub script format is the one in `examples/starter/treatments/stub/stub/script.json`: `{"schema_version": "1", "tasks": [{"task_id": ..., "files": {path: text}}, ...]}`, one entry per task.
 
 ## 7. Keep the suite treatment-neutral
 
-Never put a guide, a model or a token budget in the suite's data. Put guides in the arm folder next to the suite and give it with `--treatment`. That is what lets two arms differ in exactly one thing.
+Never put a guide, a model or a token budget in the suite's data. Put guides in the arm folder next to the suite and give it to `build` with `--treatment`. That is what lets two arms differ in exactly one thing.
 
 ## Where to keep it
 

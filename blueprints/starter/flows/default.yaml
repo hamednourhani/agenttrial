@@ -1,0 +1,17 @@
+kind: Flow
+version: v1
+name: default
+spec:
+  task:
+    - loop:
+        max_rounds: 3
+        decides: gate
+        stages:
+          - stage: agent
+            read: [task.md, prompts, feedback]
+            write: [code, agent-state]
+          - stage: gate
+            read: [code, checks]
+            write: [feedback/gate]
+  limits:
+    task_timeout_seconds: 300

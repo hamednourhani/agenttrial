@@ -89,11 +89,9 @@ def check_suite(doc: Any, where: str, p: Problems) -> bool:
         return False
     spec = doc["spec"]
     start = len(p.items)
-    if _keys(spec, f"{where}.spec", ("flow", "task_file", "tasks"), ("description", "files"), p):
-        if not is_slug(spec["flow"]):
-            p.add(SHAPE, f"{where}.spec.flow: '{spec['flow']}' is not a valid name")
-        if not is_valid_path(spec["task_file"]):
-            p.add(SHAPE, f"{where}.spec.task_file: not a valid path")
+    if _keys(spec, f"{where}.spec", ("blueprint", "tasks"), ("description", "files"), p):
+        if not is_slug(spec["blueprint"]):
+            p.add(SHAPE, f"{where}.spec.blueprint: '{spec['blueprint']}' is not a valid name")
         tasks = spec["tasks"]
         if not isinstance(tasks, list) or not tasks:
             p.add(SHAPE, f"{where}.spec.tasks: must be a non-empty list")
@@ -114,6 +112,28 @@ def check_suite(doc: Any, where: str, p: Problems) -> bool:
                 f["to"]
             ):
                 p.add(SHAPE, f"{where}.spec.files[{i}].to: not a valid path")
+    return len(p.items) == start
+
+
+def check_blueprint(doc: Any, where: str, p: Problems) -> bool:
+    if not envelope(doc, "Blueprint", ("v1",), where, p):
+        return False
+    spec = doc["spec"]
+    start = len(p.items)
+    if _keys(spec, f"{where}.spec", ("flow", "task_file", "needs"), ("description",), p):
+        if not is_slug(spec["flow"]):
+            p.add(SHAPE, f"{where}.spec.flow: '{spec['flow']}' is not a valid name")
+        if not is_valid_path(spec["task_file"]):
+            p.add(SHAPE, f"{where}.spec.task_file: not a valid path")
+        needs = spec["needs"]
+        if not isinstance(needs, dict):
+            p.add(SHAPE, f"{where}.spec.needs: must be a mapping of workspace name to a reason")
+        else:
+            for name, why in needs.items():
+                if not isinstance(name, str) or not is_valid_path(name):
+                    p.add(SHAPE, f"{where}.spec.needs: '{name}' is not a valid workspace path")
+                if not isinstance(why, str) or not why:
+                    p.add(SHAPE, f"{where}.spec.needs.{name}: give the reason as text")
     return len(p.items) == start
 
 

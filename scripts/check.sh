@@ -13,7 +13,7 @@ echo "==> import-linter"
 uv run lint-imports
 
 echo "==> validate the example suite"
-uv run agenttrial validate examples/minimal
+uv run agenttrial validate examples/starter --blueprint blueprints/starter
 
 echo "==> pytest"
 uv run pytest

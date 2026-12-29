@@ -50,3 +50,33 @@ def copy_suite_arm(exp: Experiment, arm: str) -> bool:
         return False
     shutil.copytree(src, exp.arm_dir(arm))
     return True
+
+
+def ensure_arm(exp: Experiment, arm: str, treatment: Path | None) -> str:
+    """Make the arm exist in the experiment; return 'created' or 'unchanged'.
+
+    The arm comes from `treatment` or from the suite's own `treatments/<arm>/`. Repeating the
+    command with the same folder is fine; a different one for a frozen arm is refused.
+    """
+    if exp.arm_dir(arm).is_dir():
+        shipped = exp.snapshot / "treatments" / arm
+        if treatment is not None:
+            same = arm_matches(exp, arm, treatment)
+        else:
+            same = not shipped.is_dir() or tree_hashes(shipped) == tree_hashes(exp.arm_dir(arm))
+        if not same:
+            why = (
+                f"arm '{arm}' is frozen with a different treatment folder; to build it again, "
+                "repeat the same --treatment or omit it; to test something else, use a new --arm"
+            )
+            raise ExperimentError(why, 5)
+        return "unchanged"
+    if treatment is not None:
+        write_arm(exp, arm, treatment)
+    elif not copy_suite_arm(exp, arm):
+        why = (
+            f"arm '{arm}' does not exist; give --treatment <folder> or put the arm in the "
+            "suite's treatments/ folder"
+        )
+        raise ExperimentError(why, 2)
+    return "created"

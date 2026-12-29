@@ -13,10 +13,10 @@ This skill is plain Markdown and works with any assistant. Where a step says `Ru
 - Suite rules, scenario rules, the `handle()` protocol: [docs/guides/suite-authoring.md](../../../docs/guides/suite-authoring.md)
 - Commands, flags, exit codes: [docs/reference/cli.md](../../../docs/reference/cli.md)
 - Check codes (what `validate` reports): [docs/reference/observability.md](../../../docs/reference/observability.md#5-check-codes)
-- The ready-made flow and what you can change: [blueprints/longitudinal-python/README.md](../../../blueprints/longitudinal-python/README.md)
+- The blueprint (how a suite runs): [blueprints/starter/README.md](../../../blueprints/starter/README.md) is the dummy that ships with the tool; the real ones are in the `agenttrial-blueprints` catalog repository, each with its own README
 - The YAML kinds: [schemas/README.md](../../../schemas/README.md)
 
-Playbooks in this skill (read each when its stage starts): `references/experiment-design.md`, `references/task-splitting.md` (includes how to crunch source material), `references/scenario-writing.md`, `references/arms-context-and-models.md`, `references/validate-errors.md`. The brief you keep is `templates/EXPERIMENT.md`. The starting suite is `templates/suite/` (a copy of `examples/minimal`).
+Playbooks in this skill (read each when its stage starts): `references/experiment-design.md`, `references/task-splitting.md` (includes how to crunch source material), `references/scenario-writing.md`, `references/arms-context-and-models.md`, `references/validate-errors.md`. The brief you keep is `templates/EXPERIMENT.md`. The starting suite is `templates/suite/` (a copy of `examples/starter`, which runs on the dummy `blueprints/starter`).
 
 ## Using this skill (for the human)
 
@@ -26,7 +26,9 @@ Say what you want to find out, for example: "I want to see whether giving the mo
 
 Stages that run a model or generated code belong in a `container` environment: the `host` environment enforces nothing, it only warns, and you propose a container instead.
 
-If the user has no defined flow, or does not know flows exist, do not design one from scratch. Use the ready-made [longitudinal-python blueprint](../../../blueprints/longitudinal-python/README.md): an agent builds a Python program task by task and the same hidden scenarios are re-run after each task. Tell the user in one line what it does. The suite you write is a copy of `templates/suite/` with their tasks, scenarios and brief, so the flow, stage and environment files come with it. If the user wants another language, there are ready blueprints for [TypeScript](../../../blueprints/longitudinal-typescript/README.md), [Go](../../../blueprints/longitudinal-go/README.md) and [Java](../../../blueprints/longitudinal-java/README.md) (each with a `examples/minimal-<language>` suite to copy instead of `templates/suite/`; they need their own images, built with `docker/build.sh`). Mention in one more line that extra stages (a judge) and limits can be changed later (blueprint README, "What you can change"). Do not list the advanced options unless asked.
+If the user has no defined flow, or does not know flows exist, do not design one from scratch. A suite holds only the content (tasks, hidden scenarios, brief, arms) and **names a blueprint**; the blueprint holds how it runs (flow, stages, environments, programs, images). Pick one from the `agenttrial-blueprints` catalog repository (for example `python-dev-one-gate`: an agent builds a Python program task by task and the same hidden scenarios are re-run after each task; there are also Go, Java and TypeScript ones). Tell the user in one line what it does. Start the suite from that blueprint's example suite in the catalog (`examples/<blueprint-name>`), and read the blueprint's README for what a suite must supply (`needs` in its `blueprint.yaml`). The dummy `blueprints/starter` that ships with the tool is only for trying the tool: no model, no Docker, no key. The blueprint is built with `agenttrial build`, so there is no separate image script.
+
+Mention in one more line that extra stages (a judge) and limits can be changed later (the blueprint README, "Extend it"). Do not list the advanced options unless asked.
 
 ## Interaction rules (apply at every step)
 
@@ -45,18 +47,18 @@ If the user has no defined flow, or does not know flows exist, do not design one
 
 **Why:** plan only with what this installation supports.
 **Do:**
-- Find out how the tool runs silently: (1) `command -v agenttrial`, (2) else look for a nearby `agenttrial` checkout and use `uv run --project <path> agenttrial`. Blueprints, `docker/` and `examples/` live in a checkout, so a checkout is needed to build the images. Use the first form that works; if none does, ask once where the checkout is or whether to clone it.
-- Run: `agenttrial --version`, and `docker info` (Docker must be running for container suites). Check whether the stage images exist (`docker image ls agenttrial-stage-agent`); if not, say that `docker/build.sh` builds them (once) and do it when you first need them.
+- Find out how the tool runs silently: (1) `command -v agenttrial`, (2) else look for a nearby `agenttrial` checkout and use `uv run --project <path> agenttrial`. The blueprints catalog (`agenttrial-blueprints`) is a separate repository: find a nearby checkout, or ask once where it is or whether to clone it. Use the first tool form that works; if none does, ask once where the checkout is or whether to clone it.
+- Run: `agenttrial --version`, and `docker info` (Docker must be running for container suites). The stage images are built by `agenttrial build` (once per blueprint); say so when you first need them.
 - **Say nothing about the results** unless something is missing. Start by asking for the goal (or go on if it was already stated).
 
-**Done when:** you know how the tool runs and that Docker and the images are available (or how to get them).
+**Done when:** you know how the tool runs, where the blueprints catalog is, and that Docker is available (or how to get it).
 
 ## Step 2: Goal and fit
 
 **Why:** one variable and one outcome make a result readable.
 **Do:**
 - Ask for the goal only if it is missing. Restate it silently as a hypothesis with one variable (a guide, facts, a prompt or skill text, a model, or a limit) and one primary outcome. Default outcome: scenarios passed, plus rounds and tokens.
-- **Check fit.** The blueprint tests a system built by the agent: a Python package whose `create_system()` returns an object with `handle(request) -> dict`. If the goal needs another language, another kind of system, or an answer graded as free text, say so in one line and offer the nearest design. For example, a fact question becomes a system that returns one word per question, so exact matching grades it. Another language: use the TypeScript, Go or Java blueprint (same scenario files, JSON lines over stdin and stdout); any other language is a new blueprint (a checks image and the two settings `BUILD_COMMAND` and `RUN_COMMAND`, see the TypeScript blueprint as the smallest example), an advanced step to offer only if the user needs it.
+- **Check fit.** The Python blueprint tests a system built by the agent: a Python package whose `create_system()` returns an object with `handle(request) -> dict`. If the goal needs another language, another kind of system, or an answer graded as free text, say so in one line and offer the nearest design. For example, a fact question becomes a system that returns one word per question, so exact matching grades it. Another language: use the TypeScript, Go or Java blueprint from the catalog (same scenario files, JSON lines over stdin and stdout); any other language is a new blueprint (a checks image and the two settings `BUILD_COMMAND` and `RUN_COMMAND`, see the TypeScript blueprint as the smallest example), an advanced step to offer only if the user needs it.
 - Map the goal to measures with `references/experiment-design.md`.
 
 **Done when:** hypothesis, variable, outcome, and fit are recorded in `EXPERIMENT.md` (kept in the conversation until the location is known).
@@ -96,9 +98,9 @@ If the user has no defined flow, or does not know flows exist, do not design one
 
 **Why:** a validated and proven suite means the first paid run cannot fail on structure, and the checks can both pass and fail.
 **Do:**
-1. Say which files you are creating and where, then copy `templates/suite/` to the suite folder and replace the tasks (`tasks/`), the list in `suite.yaml`, the brief (`prompts/standing_brief.md`), the scenarios (`files/checks/scenarios/`), and the `PACKAGE` and `TARGET` values in `stages/smoke.yaml` and `stages/gate.yaml`. Write the guide files and `EXPERIMENT.md`. Remove `treatments/stub/` (its script belongs to the template tasks).
-2. Loop until clean: Run: `agenttrial validate <suite>`. Fix problems using `references/validate-errors.md`. Then Run: `agenttrial inspect <suite>` and confirm the stage that writes the code cannot read the checks folder.
-3. **Prove it, free and offline:** write a reference stub script (format: `templates/suite/treatments/stub/stub/script.json`), put it in an arm folder next to a copy of `templates/suite/treatments/stub/treatment.yaml` (name it `reference`), and run it into a scratch results folder: `agenttrial run --runs-root <scratch-dir> --experiment <proof-id> --suite <suite> --arm reference --treatment <reference-arm-folder> --max-rounds 1 --yes`. Every check must pass. Then run a deliberately wrong variant per important rule with `--max-rounds 1`; each must fail at the intended check.
+1. Say which files you are creating and where, then copy the chosen blueprint's example suite from the catalog (or `templates/suite/` for the dummy) to the suite folder and replace the tasks (`tasks/`), the list in `suite.yaml`, the brief (`prompts/standing_brief.md`) and the hidden scenarios (what the blueprint's `needs` lists, for example `files/checks/`). Settings of the system under test (for example `PACKAGE`, `TARGET`, `BUILD_COMMAND`) live in the blueprint's stage files: follow its conventions, or change them for an arm with `stages.<stage>.run.env` in the arm folder. Write the guide files and `EXPERIMENT.md`. Remove `treatments/stub/` (its script belongs to the example tasks).
+2. Loop until clean: Run: `agenttrial validate <suite> --blueprint <blueprint-folder>`. Fix problems using `references/validate-errors.md`. Then Run: `agenttrial inspect <suite> --blueprint <blueprint-folder>` and confirm the stage that writes the code cannot read the checks folder.
+3. **Prove it, free and offline:** write a reference stub script (format: the stub script of the blueprint's example suite, `treatments/stub/stub/script.json`), put it in an arm folder next to a copy of `templates/suite/treatments/stub/treatment.yaml` (name it `reference`), and build and run it into a scratch results folder: `agenttrial build --runs-root <scratch-dir> --experiment <proof-id> --suite <suite> --blueprint <blueprint-folder> --arm reference --treatment <reference-arm-folder>`, then `agenttrial run --runs-root <scratch-dir> --experiment <proof-id> --arm reference --max-rounds 1 --yes`. Every check must pass. Then run a deliberately wrong variant per important rule with `--max-rounds 1`; each must fail at the intended check.
 
 **Done when:** `validate` says valid, the reference passes everything, and each wrong variant fails where intended.
 
@@ -114,12 +116,12 @@ If the user has no defined flow, or does not know flows exist, do not design one
 Re-verify whenever a schema, CLI flag, exit code, check code, the blueprint, or the example suite changes, and before each release. `tests/skills/` enforce the mechanical parts.
 
 **Update checklist (do in order, tick each):**
-1. **Sync the template suite.** `templates/suite/` is a copy of `examples/minimal/` without its `README.md`; `agenttrial validate templates/suite` must say valid.
+1. **Sync the template suite.** `templates/suite/` is a copy of `examples/starter/` without its `README.md`; `agenttrial validate templates/suite --blueprint blueprints/starter` must say valid.
 2. **Re-verify every command and flag** against `agenttrial --help`, each subcommand's `--help`, and `docs/reference/cli.md`.
 3. **Regenerate `references/validate-errors.md`** from the check codes (one row per code).
 4. **Re-check the fit statement** in step 2 against the blueprint README.
 5. **Re-check suite and scenario rules** by link, not by copying them.
-6. **Re-check the stub script format** (step 6) against `examples/minimal/treatments/stub/stub/script.json`.
+6. **Re-check the stub script format** (step 6) against `examples/starter/treatments/stub/stub/script.json`.
 7. **Keep the two skills aligned:** the sections of `templates/EXPERIMENT.md` are what `run-experiment` reads.
 8. **Run** `tests/skills/` and all end-of-iteration checks in [AGENTS.md](../../../AGENTS.md#enforcement--definition-of-done).
 9. **Update the verification line below.**

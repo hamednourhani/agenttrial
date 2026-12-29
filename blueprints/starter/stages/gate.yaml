@@ -1,0 +1,10 @@
+kind: Stage
+version: v1
+name: gate
+title: Gate (every answer so far must equal the hidden expected answer)
+spec:
+  environment: local
+  timeout_seconds: 60
+  unenforced: [read, write]
+  run:
+    command: [sh, -c, 'python3 "$AGENTTRIAL_BLUEPRINT/programs/gate.py"']

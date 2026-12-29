@@ -3,8 +3,7 @@ version: v2
 name: orders-go
 spec:
   description: Two small tasks. The agent writes a Go program; hidden scenarios check it.
-  flow: default
-  task_file: task.md                 # the runner places the current task's text here
+  blueprint: orders-go-blueprint     # how it runs: flow, stages and environments live there
   tasks:
     - {id: task_01, file: tasks/task_01.md}
     - {id: task_02, file: tasks/task_02.md}

@@ -1,9 +1,0 @@
-kind: Environment
-version: v1
-name: agent-image
-title: Agent image (needs the network to reach the model provider)
-spec:
-  type: container
-  image: agenttrial-stage-agent:dev
-  how_to_get: "in a checkout of agenttrial run docker/build.sh (see the blueprint README), or build your own image with this name"
-  limits: {cpus: 2, memory: 2g}

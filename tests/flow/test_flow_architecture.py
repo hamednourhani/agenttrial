@@ -60,7 +60,7 @@ IO_MODULES = {
     "secrets",
     "tempfile",
 }
-ENV_METHODS = ("check_run", "requirements", "describe", "capabilities", "run")
+ENV_METHODS = ("check_run", "requirements", "prepare", "describe", "capabilities", "run")
 MAX_MODULE_LINES = 430  # ratchet: lower it when runner.py is split, never raise it
 MAX_FUNCTION_LINES = 60
 BANNED_TERMS = (
@@ -264,6 +264,7 @@ def test_scrubbing_findings_are_tested_through_their_kinds() -> None:
 def test_every_v1_schema_has_an_owner_in_the_skeleton() -> None:
     owners = {
         "suite": "check_suite",
+        "blueprint": "check_blueprint",
         "flow": "check_flow",
         "stage": "check_stage",
         "environment": "check_environment",
@@ -306,7 +307,7 @@ def test_the_command_line_has_no_flag_that_changes_a_stage() -> None:
     assert isinstance(sub.choices, dict)
     flags = {o for a in sub.choices["run"]._actions for o in a.option_strings}
     allowed = {
-        "-h", "--help", "--runs-root", "--experiment", "--suite", "--arm", "--treatment",
+        "-h", "--help", "--runs-root", "--experiment", "--arm",
         "--run-id", "--tasks", "--fork-from", "--yes", "--max-rounds", "--max-iters",
     }  # fmt: skip
     assert flags == allowed, f"unexpected run flags: {sorted(flags ^ allowed)}"

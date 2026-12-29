@@ -54,12 +54,12 @@ exclude = ["**/AGENTS.md", "**/CLAUDE.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["tests", "blueprints/longitudinal-python/programs"]
+pythonpath = ["tests"]
 
 [tool.ruff]
 target-version = "py311"
 line-length = 100
-src = ["src", "tests", "blueprints/longitudinal-python/programs"]
+src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "T20", "BLE001", "S110", "S112", "TRY", "PGH"]
@@ -67,10 +67,10 @@ select = ["E", "F", "I", "UP", "B", "T20", "BLE001", "S110", "S112", "TRY", "PGH
 [tool.pyright]
 pythonVersion = "3.11"
 typeCheckingMode = "standard"
-include = ["src", "tests", "blueprints/longitudinal-python/programs"]
+include = ["src", "tests"]
 venvPath = "."
 venv = ".venv"
-extraPaths = ["tests", "blueprints/longitudinal-python/programs"]
+extraPaths = ["tests"]
 
 [tool.importlinter]
 root_package = "agenttrial"

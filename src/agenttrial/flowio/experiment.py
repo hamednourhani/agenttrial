@@ -3,6 +3,7 @@
 <runs_root>/<experiment_id>/
     provenance.yaml          written last; an experiment without it is incomplete
     snapshot/                frozen copy of the suite folder
+    snapshot/blueprint/      frozen copy of the blueprint folder it runs on
     arms/<arm>/              the arm's treatment (frozen) and the files it brings
     runs/<arm>/<run_id>/     the runner's folder (state, results, git)
     workspaces/<arm>/<run_id>/   the shared workspace the stages work in
@@ -17,13 +18,12 @@ import json
 import os
 import re
 import shutil
-import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from agenttrial.flow import compile_flow
-from agenttrial.flowio.bundle import read_arm, read_bundle
+from agenttrial.flowio.bundle import SNAPSHOT_BLUEPRINT, read_arm, read_bundle
 
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 GITIGNORE = "workspaces/\n.locks/\n"
@@ -101,65 +101,37 @@ def tree_hashes(root: Path) -> dict[str, str]:
     }
 
 
-def _environment_docs(bundle: dict[str, Any]) -> list[dict[str, Any]]:
-    """Every environment spec the suite uses: the named files and inline ones in stages."""
-    specs = [doc.get("spec", {}) for doc in bundle.get("environments", {}).values()]
-    for doc in bundle.get("stages", {}).values():
-        inline = doc.get("spec", {}).get("run", {}).get("environment")
-        if isinstance(inline, dict):
-            specs.append(inline)
-    return specs
+def frozen_hashes(suite_dir: Path, blueprint_dir: Path) -> dict[str, str]:
+    """What the snapshot of this suite and blueprint would hold: file path -> sha256."""
+    hashes = tree_hashes(suite_dir)
+    hashes.update({f"{SNAPSHOT_BLUEPRINT}/{k}": v for k, v in tree_hashes(blueprint_dir).items()})
+    return hashes
 
 
-def resolve_images(bundle: dict[str, Any]) -> dict[str, str]:
-    """Container image tags used by the suite -> image ids. An unknown image is an error."""
-    found: dict[str, str] = {}
-    for spec in _environment_docs(bundle):
-        if spec.get("type") != "container" or "image" not in spec:
-            continue
-        image = str(spec["image"])
-        if image in found:
-            continue
-        engine = str(spec.get("engine", "docker"))
-        done = subprocess.run(
-            [engine, "image", "inspect", "--format", "{{.Id}}", image],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if done.returncode != 0:
-            why = f"image '{image}' is not available to {engine}; build or pull it first"
-            raise ExperimentError(why, 7)
-        found[image] = done.stdout.strip()
-    return found
+def suite_matches(suite_dir: Path, blueprint_dir: Path, prov: dict[str, Any]) -> bool:
+    """True when the suite and blueprint folders are exactly what the experiment froze."""
+    return frozen_hashes(suite_dir, blueprint_dir) == prov["files"]
 
 
-def suite_matches(suite_dir: Path, prov: dict[str, Any]) -> bool:
-    """True when the suite folder is exactly the one the experiment froze."""
-    return tree_hashes(suite_dir) == prov["files"]
-
-
-def create_experiment(root: Path, suite_dir: Path) -> Experiment:
-    """Freeze the suite into <root>, all at once: a partial experiment never appears."""
+def create_experiment(root: Path, suite_dir: Path, blueprint_dir: Path) -> Experiment:
+    """Freeze the suite and its blueprint into <root>, all at once: no partial experiment."""
     if root.exists():
         why = f"experiment folder '{root.name}' already exists"
         raise ExperimentError(why, 5)
-    bundle = read_bundle(suite_dir)
+    bundle = read_bundle(suite_dir, blueprint_dir)
     compile_flow(bundle, None)  # a suite that does not compile never becomes an experiment
-    images = resolve_images(bundle)
     staging = root.parent / f".{root.name}.tmp"
     if staging.exists():
         shutil.rmtree(staging)
-    shutil.copytree(
-        suite_dir, staging / "snapshot", ignore=shutil.ignore_patterns(".*", "__pycache__")
-    )
+    ignore = shutil.ignore_patterns(".*", "__pycache__")
+    shutil.copytree(suite_dir, staging / "snapshot", ignore=ignore)
+    shutil.copytree(blueprint_dir, staging / "snapshot" / SNAPSHOT_BLUEPRINT, ignore=ignore)
     (staging / ".gitignore").write_text(GITIGNORE, encoding="utf-8")
     files = tree_hashes(staging / "snapshot")
     spec = {
         "suite": bundle["suite"]["name"],
         "suite_sha256": _sha(json.dumps(files, sort_keys=True).encode()),
         "files": files,
-        "images": images,
         "agenttrial_version": importlib.metadata.version("agenttrial"),
     }
     doc = {"kind": "Provenance", "version": "v1", "name": root.name, "spec": spec}
@@ -202,12 +174,9 @@ def open_experiment(root: Path) -> tuple[Experiment, dict[str, Any]]:
 
 
 def assemble_bundle(exp: Experiment, prov: dict[str, Any], arm: str | None) -> dict[str, Any]:
-    """The frozen suite plus the arm's folder, with image tags replaced by the frozen ids."""
+    """The frozen suite and blueprint plus the arm's folder."""
     bundle = read_bundle(exp.snapshot)
     bundle["arms"] = {}
     if arm is not None and exp.arm_dir(arm).is_dir():
         bundle["arms"][arm] = read_arm(exp.arm_dir(arm), arm)
-    for spec in _environment_docs(bundle):
-        if spec.get("image") in prov.get("images", {}):
-            spec["image"] = prov["images"][spec["image"]]
     return bundle

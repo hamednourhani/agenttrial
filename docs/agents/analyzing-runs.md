@@ -4,7 +4,7 @@ How to read an experiment and describe it honestly. Start with `agenttrial repor
 
 ## 1. The key files in `<runs-root>/<experiment>/`
 
-- `provenance.yaml` - suite hash, image ids, tool version.
+- `provenance.yaml` - file hashes of the snapshot, tool version.
 - `arms/<arm>/treatment.yaml` - the frozen treatment (model, base URL, prices, context files).
 - `runs/<arm>/<run>/results/record.jsonl` - one line per stage execution: `unit` (task), `stage`, `round`, `attempt`, `status`, `summary`, `seconds`, `usage` (self-reported, or "not reported"), `cause`, `check`.
 - `runs/<arm>/<run>/results/tasks/<task>/<stage>/.../result/result.json` - what the stage wrote, including its `details`.

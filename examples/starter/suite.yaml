@@ -1,0 +1,12 @@
+kind: Suite
+version: v2
+name: starter
+spec:
+  description: "Two tiny tasks to try the whole tool for free: no model, no Docker, no key."
+  blueprint: starter
+  tasks:
+    - {id: task_01, file: tasks/task_01.md}
+    - {id: task_02, file: tasks/task_02.md}
+  files:
+    - {from: prompts, to: prompts}
+    - {from: files/checks, to: checks}

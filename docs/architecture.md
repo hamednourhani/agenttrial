@@ -1,12 +1,12 @@
 # Architecture
 
-This page explains how `agenttrial` works: what a flow is, how the runner executes it, what a stage can see, how an experiment is created and frozen, how resume and fork behave, what the threat model covers, and how the repository is laid out. Read it top to bottom once. Terms are defined in the [glossary](GLOSSARY.md). The reasons behind each choice are in the ADRs (0001-0023) and in the design record [RFC-0004](design/0004-flow-runner-and-stage-model.md).
+This page explains how `agenttrial` works: what a flow is, how the runner executes it, what a stage can see, how an experiment is created and frozen, how resume and fork behave, what the threat model covers, and how the repository is laid out. Read it top to bottom once. Terms are defined in the [glossary](GLOSSARY.md). The reasons behind each choice are in the ADRs (0001-0024) and in the design record [RFC-0004](design/0004-flow-runner-and-stage-model.md).
 
 ## 1. What it is
 
 `agenttrial` runs a **flow** (a list of **stages**) for every **task** of a **suite**, records exactly what each stage wrote, and lets you compare setups (**arms**) of the same flow. The flow is data: YAML files. The runner does not know what a stage does. "Agent", "gate", "smoke check", "judge" and "report" are just stages.
 
-The ready-made flow for the common case (an agent builds a program task by task, and hidden scenarios are re-run after every task) is the [longitudinal-python blueprint](../blueprints/longitudinal-python/README.md).
+A suite holds only the content of an experiment (tasks, hidden checks, brief) and **names a blueprint**; the blueprint holds how it runs (flow, stages, environments, the programs and images). The tool ships one dummy blueprint, [starter](../blueprints/starter/README.md); the ready-made ones (for example an agent that builds a program task by task while hidden scenarios are re-run after every task) are in the `agenttrial-blueprints` repository.
 
 It is not a coding agent, not a hosted service, and not a repository of benchmark suites (suites live in their own repositories).
 
@@ -16,7 +16,8 @@ Every file is a **kind** with a version and the same envelope (`kind`, `version`
 
 | Kind | What it is |
 | --- | --- |
-| `Suite` | The tasks, the default flow, and the data (files) the stages may use. Treatment-neutral. |
+| `Suite` | The tasks, the data (files) the stages may use, and the name of its blueprint. Treatment-neutral. It holds nothing about how it runs. |
+| `Blueprint` | How a kind of experiment runs: the default flow, where the task text is placed, and which workspace names a suite must supply (`needs`). Its folder also holds the flow, stage and environment files, the programs and the images. |
 | `Flow` | The order of the stages, per task and once per run, and which folders each stage may read and write. A `loop` repeats stages until a deciding stage passes. |
 | `Stage` | One step: the command to run, its environment variables, its timeout. |
 | `Environment` | Where a stage runs: `host` (no isolation: nothing is enforced, it only warns and proposes a container), `container` (Docker), `stub` (tests). |
@@ -52,7 +53,7 @@ The runner snapshots the workspace in git, in a folder outside the workspace, af
 
 ## 5. Experiments, arms and freezing
 
-An **experiment** is one folder under your runs root. Creating it compiles the suite first (a bad suite creates nothing), resolves container image tags to image ids, and freezes a copy of the suite in `snapshot/` with a hash in `provenance.yaml`. An **arm** is the flow plus one treatment, frozen and hashed when first used; a **run** is one replicate of an arm. Repeating the same command resumes; a changed suite or arm is refused, because a treatment never changes. To test something else, make a new arm.
+An **experiment** is one folder under your runs root, made by `agenttrial build`. `build` reads the suite and the blueprint it names, compiles them together (a bad pair creates nothing), freezes a copy of the suite in `snapshot/` and of the whole blueprint in `snapshot/blueprint/` (with file hashes in `provenance.yaml`), creates the arm, prepares the environments (a container builds its image from the blueprint; images are not pinned by id, so a rebuild on another machine can differ slightly) and checks the machine. `run` then reads only the frozen copy, so it needs neither source folder. An **arm** is the flow plus one treatment, frozen and hashed when first built; a **run** is one replicate of an arm. Repeating `build` on the same inputs changes nothing and repeating `run` resumes; a changed suite, blueprint or arm is refused, because a frozen thing never changes. To test something else, make a new arm.
 
 A run starts from the frozen snapshot only. A **fork** starts a new run from another run's workspace after a chosen task (`--fork-from`), in the same or another experiment.
 
@@ -72,13 +73,12 @@ A stage is trusted to try, not to behave (the one that runs a model most of all)
 src/agenttrial/
   flow/        the runner core: standard library only, no I/O assumptions (INV-02, INV-03)
   flowio/      YAML loader, experiments on disk, containers, locks, report, CLI
-blueprints/    ready-made flows (flow, stage and environment files, the programs the images run, and the image Dockerfiles): Python, TypeScript, Go, Java
-docker/        every Dockerfile, and build.sh
-schemas/       # 8 YAML schemas, frozen by a hash snapshot, with examples
-examples/      a small suite that runs for free
+blueprints/    the starter blueprint (a dummy: host environment, stdlib programs); real ones are in the agenttrial-blueprints repository
+schemas/       # 9 YAML schemas, frozen by a hash snapshot, with examples
+examples/      the starter suite, which runs for free
 docs/          guides, reference, ADRs, design record
-tests/         flow/, flowio/, blueprint/, architecture/ (governance), docs/, schemas/, repo/
+tests/         flow/, flowio/, architecture/ (governance), docs/, schemas/, repo/
 .claude/       skills for users (suite-design, run-experiment) and contributors (gatekeep)
 ```
 
-Dependency direction: `flow/` imports only the standard library; `flowio/` imports `flow/` (and PyYAML in one file); blueprint programs import nothing from `agenttrial`, because they run inside images that have only their own libraries.
+Dependency direction: `flow/` imports only the standard library; `flowio/` imports `flow/` (and PyYAML in one file); blueprint programs import nothing from `agenttrial`, because they run inside images (or, for the starter, on the host) that have only their own libraries.

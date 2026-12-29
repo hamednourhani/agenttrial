@@ -27,6 +27,6 @@ uv sync
    ```bash
    ./scripts/check.sh
    ```
-   This runs `ruff`, `pyright`, `import-linter`, `agenttrial validate examples/minimal`, and `pytest`. The container tests need a running Docker engine (they never skip; a missing engine is a failure).
+   This runs `ruff`, `pyright`, `import-linter`, `agenttrial validate examples/starter --blueprint blueprints/starter`, and `pytest`. The container tests need a running Docker engine (they never skip; a missing engine is a failure).
 3. Open a pull request against `main`. CI (`check`, `pip-audit`, and CodeQL) must pass before merge.
 4. Keep PR descriptions concise with what changed and how you verified it.
