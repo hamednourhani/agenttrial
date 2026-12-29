@@ -58,7 +58,7 @@ docs/v1/                      ADRs, schemas, plan, decisions, guide
 - **M6 CLI**: commands, exit codes, `--json`. New commands were approved in this plan: `migrate-suite` and the v1 set above.
 - **M7 Suite migration**: the three suites are **copied** with new names (`<suite>-v1`) on a new branch `migrate/v1` of the suites repo (local, push attempted only for the branch, never `main`). The existing suite folders are not touched, so 0.7.0 keeps working. Conformance tests carry over.
 - **M8 Proof runs**: stub agent full runs for all three suites; real runs (karvian 1 task, compact 2 tasks, b2b 1 to 2 tasks) with the cheap model. Results stay outside every repo.
-- **M9 Docs and tests**: reference docs, guides, skills text, changelog, ADR index, `scripts/check.sh` green, gatekeeper review.
+- **M9 Docs, skills and tests**: the user skills in `.claude/skills/` (`suite-design`, `run-experiment`) tell a user who has no defined flow, or does not know flows exist, to start from a blueprint (`blueprints/longitudinal-python` for now) and show the quickest path. Also: reference docs, guides, skills text, changelog, ADR index, `scripts/check.sh` green, gatekeeper review.
 
 ## Rules I keep while working alone
 

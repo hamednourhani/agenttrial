@@ -9,3 +9,6 @@ Each entry: what I chose, why, how to undo. Newest last.
 5. **Migrated suites are copies with new names** (`codebase-decay-b2b-retail-py-v1`, `codebase-decay-b2b-retail-py-compact-v1`, `karvian-facts-v1`) on branch `migrate/v1`; the old folders stay as they are (your request).
 6. **Container environment lives in `flowio/`, not in the core**, because it names a container engine (INV-03). The core only has the `Environment` contract plus `host` and `stub`.
 7. **`requirements()` now receives (stage, environment) pairs** so a component can check its own environment settings (image, engine). ADR-0017 should be amended with this when you review it.
+8. **Skills point to blueprints** (your request): when a user has no flow, the skills propose the blueprint first. Changing skill text is part of M9; I do not add new skills.
+9. **Blueprint programs wrap the 0.7.0 adapters** that are installed in the image (agent, smoke, gate, metrics), so behavior is identical by construction. At the cutover those modules move into the blueprint programs folder. Why: parity with the least risk and time. Undo: copy the modules into `programs/`.
+10. **Churn metrics come from the runner's git**, not from a git folder in the workspace: the metrics stage reports size and complexity; line churn per task is computed by the report from the snapshot commits.
