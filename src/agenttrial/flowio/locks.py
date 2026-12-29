@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fcntl
+import os
 from pathlib import Path
 from types import TracebackType
 from typing import TextIO
@@ -26,6 +27,10 @@ class RunLock:
             fh.close()
             why = f"run '{self.path.stem}' of this arm is already running"
             raise LockHeld(why) from exc
+        fh.seek(0)
+        fh.truncate()
+        fh.write(str(os.getpid()))
+        fh.flush()
         self._fh = fh
         return self
 
@@ -36,14 +41,18 @@ class RunLock:
         tb: TracebackType | None,
     ) -> None:
         if self._fh is not None:
+            self._fh.truncate(0)
             fcntl.flock(self._fh, fcntl.LOCK_UN)
             self._fh.close()
             self._fh = None
 
     @staticmethod
     def is_held(experiment_dir: Path, arm: str, run_id: str) -> bool:
+        """Read-only: is the process named in the lock file alive? Never takes the lock itself."""
+        path = experiment_dir / ".locks" / arm / f"{run_id}.lock"
         try:
-            with RunLock(experiment_dir, arm, run_id):
-                return False
-        except LockHeld:
-            return True
+            pid = int(path.read_text(encoding="utf-8").strip())
+            os.kill(pid, 0)
+        except (OSError, ValueError):
+            return False
+        return True

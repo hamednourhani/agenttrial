@@ -6,9 +6,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from flow_support import Harness, loop_behaviors, loop_bundle, read_json
 
 from agenttrial.flow import CompileError, StubView, compile_flow
+from flow_support import Harness, loop_behaviors, loop_bundle, read_json
 
 
 def _run(tmp: Path, pass_on: Any = 2, **kwargs: Any) -> tuple[Harness, Any]:
@@ -72,6 +72,8 @@ def test_resume_restarts_a_stalled_task_from_where_it_began(tmp_path: Path) -> N
     assert not (h.workspace / "src/stale.go").exists()  # tracked folders went back to the start
     assert again.decisions() == {"task_01": 1, "task_02": 1}
     assert len(h.plans) == 1
+    kept = list((h.run_dir / "results" / "stalled").glob("task_01-*"))
+    assert kept, "the stalled try's results are moved aside, not deleted"
 
 
 def test_an_error_inside_a_loop_stops_the_run_as_an_infrastructure_stop(tmp_path: Path) -> None:

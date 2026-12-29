@@ -111,9 +111,7 @@ def _run(
 
 def _iterations(run: EngineRun, task_id: str = "task_01") -> list[IterationFinishedEvent]:
     return [
-        e
-        for e in run.events()
-        if isinstance(e, IterationFinishedEvent) and e.task_id == task_id
+        e for e in run.events() if isinstance(e, IterationFinishedEvent) and e.task_id == task_id
     ]
 
 
@@ -367,4 +365,3 @@ def test_gate_feedback_then_regression_then_pass_records_exact_classes(tmp_path:
     ]
     done = _finished(run, "task_02")
     assert (done.passed, done.iterations_used, done.stop_reason) == (True, 3, "passed")
-

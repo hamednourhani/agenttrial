@@ -141,10 +141,55 @@ def test_a_treatment_never_changes_after_the_arm_exists(tmp_path: Path) -> None:
     assert _run(runs, None, "--model", "other", "--base-url", "http://x", "--api-key-env", "K") == 2
 
 
-def test_a_second_experiment_with_the_same_name_is_refused(tmp_path: Path) -> None:
+def test_the_same_command_again_resumes_and_a_changed_suite_is_refused(tmp_path: Path) -> None:
     runs, suite = tmp_path / "runs", make_suite(tmp_path)
     assert _run(runs, suite, "--tasks", "task_01") == 0
+    assert _run(runs, suite) == 0  # same suite, same flags: this is a resume
+    (suite / "tasks" / "task_01.md").write_text("changed", encoding="utf-8")
     assert _run(runs, suite, arm="b") == 5
+
+
+def test_a_range_that_is_already_finished_runs_nothing_more(tmp_path: Path) -> None:
+    runs, suite = tmp_path / "runs", make_suite(tmp_path)
+    assert _run(runs, suite, "--tasks", "task_01..task_02") == 0
+    assert _run(runs, None, "--tasks", "task_01..task_02") == 5
+    assert not (runs / "e/code/a/run-01/task_03.txt").exists()
+    assert _run(runs, None, "--tasks", "task_02..task_01") == 2
+
+
+def test_a_bad_context_path_creates_no_arm(tmp_path: Path) -> None:
+    runs, suite = tmp_path / "runs", make_suite(tmp_path)
+    assert _run(runs, suite, "--context", str(tmp_path / "missing.md")) == 2
+    assert not (runs / "e/arms/a").exists()
+    assert not list((runs / "e/arms").glob(".*"))
+
+
+def test_a_fork_cannot_land_on_an_existing_run(tmp_path: Path) -> None:
+    runs, suite = tmp_path / "runs", make_suite(tmp_path)
+    assert _run(runs, suite, "--tasks", "task_01") == 0
+    assert _run(runs, None, "--fork-from", "a:run-01@task_01") == 5
+
+
+def test_status_tells_partial_from_finished(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    runs, suite = tmp_path / "runs", make_suite(tmp_path)
+    assert _run(runs, suite, "--tasks", "task_01") == 0
+    argv = ["--json", "status", "--runs-root", str(runs), "--experiment", "e"]
+    capsys.readouterr()
+    assert main(argv) == 0
+    assert json.loads(capsys.readouterr().out)["runs"][0]["state"] == "partial"
+    assert _run(runs, None) == 0
+    capsys.readouterr()
+    assert main(argv) == 0
+    assert json.loads(capsys.readouterr().out)["runs"][0]["state"] == "finished"
+
+
+def test_a_suite_that_does_not_compile_never_becomes_an_experiment(tmp_path: Path) -> None:
+    runs, suite = tmp_path / "runs", make_suite(tmp_path)
+    (suite / "stages" / "gate.yaml").unlink()
+    assert _run(runs, suite) == 3
+    assert not (runs / "e").exists()
 
 
 def test_a_run_that_is_already_running_is_refused_with_the_lock(tmp_path: Path) -> None:

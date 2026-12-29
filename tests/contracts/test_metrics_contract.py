@@ -91,10 +91,7 @@ def test_python_ast_size_radon_coupling_duplication_and_parse_error(tmp_path: Pa
         encoding="utf-8",
     )
     (pkg / "mod_b.py").write_text(
-        "from app import mod_a\n\n"
-        f"{indented_dup}\n"
-        "def ping():\n"
-        "    return mod_a.helper_a(1)\n",
+        f"from app import mod_a\n\n{indented_dup}\ndef ping():\n    return mod_a.helper_a(1)\n",
         encoding="utf-8",
     )
 

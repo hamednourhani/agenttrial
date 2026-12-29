@@ -280,4 +280,3 @@ def _scenario(name: str, op: str, text: str) -> dict[str, Any]:
         "expect_data": {"text": text},
     }
     return {"name": name, "steps": [step]}
-

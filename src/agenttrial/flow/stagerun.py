@@ -15,13 +15,18 @@ from agenttrial.flow.scrub import Finding, Scrubber
 _MAX_SCAN_BYTES = 1_000_000
 
 
-def _read_text(path: Path) -> str | None:
+def _read_text(path: Path) -> tuple[str | None, str | None]:
+    """(text, None) when the file can be scanned; (None, reason) when it cannot."""
+    if path.is_symlink():
+        return None, "symlink"
     try:
         if path.stat().st_size > _MAX_SCAN_BYTES:
-            return None
-        return path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return None
+            return None, "too_large"
+        return path.read_text(encoding="utf-8"), None
+    except UnicodeDecodeError:
+        return None, "not_text"
+    except OSError:
+        return None, "unreadable"
 
 
 class StageExecutor:
@@ -128,13 +133,18 @@ class StageExecutor:
         clean_log, more = self.scrubber.text(log, f"{where}/log")
         found += more
         for extra in sorted(
-            p for p in folder.rglob("*") if p.is_file() and p.name != "result.json"
+            p
+            for p in folder.rglob("*")
+            if (p.is_file() or p.is_symlink()) and p.name != "result.json"
         ):
-            text = _read_text(extra)
-            if text is not None:
-                cleaned, f = self.scrubber.text(text, f"{where}/result/{extra.name}")
-                extra.write_text(cleaned, encoding="utf-8")
-                found += f
+            text, why = _read_text(extra)
+            label = f"{where}/result/{extra.name}"
+            if text is None:
+                found.append(Finding("not_scanned", why or "unknown", label, 1))
+                continue
+            cleaned, f = self.scrubber.text(text, label)
+            extra.write_text(cleaned, encoding="utf-8")
+            found += f
         for rel in entry.write:
             found += self._scan_folder(rel)
         result.clear()
@@ -144,12 +154,17 @@ class StageExecutor:
         return found
 
     def _scan_folder(self, rel: str) -> list[Finding]:
+        """Scan what a stage wrote. What cannot be read as text is recorded as not scanned."""
         out: list[Finding] = []
         root = self.workspace / rel
-        for f in sorted(p for p in ([root] if root.is_file() else root.rglob("*")) if p.is_file()):
-            text = _read_text(f)
-            if text is not None:
-                out += self.scrubber.scan(text, str(f.relative_to(self.workspace)))
+        files = [root] if root.is_file() else root.rglob("*")
+        for f in sorted(p for p in files if p.is_file() or p.is_symlink()):
+            name = str(f.relative_to(self.workspace))
+            text, why = _read_text(f)
+            if text is None:
+                out.append(Finding("not_scanned", why or "unknown", name, 1))
+            else:
+                out += self.scrubber.scan(text, name)
         return out
 
     def record(

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import sys
 from pathlib import Path
 from typing import Any
@@ -16,10 +17,9 @@ from agenttrial.flow import render_plan
 from agenttrial.flowio.armgen import ArmFlags
 from agenttrial.flowio.bundle import validate_suite
 from agenttrial.flowio.experiment import ExperimentError, open_experiment
-from agenttrial.flowio.locks import RunLock
 from agenttrial.flowio.migrate import MigrateError, migrate_suite
 from agenttrial.flowio.report import render_report
-from agenttrial.flowio.running import RunRequest, execute
+from agenttrial.flowio.running import RunRequest, execute, run_status
 
 
 def _emit(args: argparse.Namespace, doc: dict[str, Any], text: str) -> None:
@@ -87,7 +87,7 @@ def _run(args: argparse.Namespace) -> int:
         tasks=args.tasks,
         fork_from=args.fork_from,
         confirm=_confirm(args),
-        max_iters=args.max_iters,
+        max_iters=args.max_rounds,
         max_task_tokens=args.max_task_tokens,
     )
     out = execute(req)
@@ -96,12 +96,12 @@ def _run(args: argparse.Namespace) -> int:
         "experiment": out.experiment_id,
         "arm": out.arm,
         "run_id": out.run_id,
-        "tasks_passed": out.tasks_passed,
+        "tasks_done": out.tasks_done,
         "exit_code": out.exit_code,
     }
     if out.error:
         doc["error"] = out.error
-    text = f"{out.outcome}: {out.tasks_passed} task(s) passed"
+    text = f"{out.outcome}: {out.tasks_done} task(s) finished"
     if out.error:
         text += f"\n{out.error['code']}: {out.error['message']}"
     _emit(args, doc, text)
@@ -120,31 +120,15 @@ def _migrate(args: argparse.Namespace) -> int:
 
 def _status(args: argparse.Namespace) -> int:
     try:
-        exp, _ = open_experiment(Path(args.runs_root) / args.experiment)
+        exp, prov = open_experiment(Path(args.runs_root) / args.experiment)
     except ExperimentError as exc:
         _emit(args, {"error": str(exc)}, str(exc))
         return exc.exit_code
-    runs = []
-    for arm in exp.arms():
-        for run_id in exp.runs(arm):
-            path = exp.run_dir(arm, run_id) / "state.yaml"
-            spec = json.loads(path.read_text(encoding="utf-8"))["spec"] if path.is_file() else {}
-            live = RunLock.is_held(exp.root, arm, run_id)
-            state = (
-                "running"
-                if live
-                else "stalled"
-                if spec.get("stalled")
-                else ("interrupted" if spec.get("position") else "done" if spec else "created")
-            )
-            runs.append(
-                {
-                    "arm": arm,
-                    "run_id": run_id,
-                    "state": state,
-                    "tasks_done": spec.get("tasks_done", []),
-                }
-            )
+    runs = [
+        {"arm": arm, "run_id": run_id, **run_status(exp, prov, arm, run_id)}
+        for arm in exp.arms()
+        for run_id in exp.runs(arm)
+    ]
     text = "\n".join(
         f"{r['arm']}:{r['run_id']} {r['state']} {len(r['tasks_done'])} unit(s)" for r in runs
     )
@@ -167,6 +151,14 @@ def _report(args: argparse.Namespace) -> int:
             written.append(str(target.relative_to(exp.root)))
     _emit(args, {"reports": written}, "\n".join(written) or "no runs")
     return 0
+
+
+def _non_negative(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        why = "must be 1 or more"
+        raise argparse.ArgumentTypeError(why)
+    return value
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -210,12 +202,18 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--price-input-uncached", type=float)
     r.add_argument("--price-input-cached", type=float)
     r.add_argument("--price-output", type=float)
-    r.add_argument("--max-iters", type=int)
-    r.add_argument("--max-task-tokens", type=int)
+    r.add_argument("--max-rounds", "--max-iters", dest="max_rounds", type=_non_negative)
+    r.add_argument("--max-task-tokens", type=_non_negative)
     r.set_defaults(fn=_run)
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    return int(args.fn(args))
+    try:
+        return int(args.fn(args))
+    except (OSError, ValueError, KeyError) as exc:
+        message = f"unexpected error ({type(exc).__name__}): {exc}"
+        logging.getLogger(__name__).exception(message)
+        sys.stderr.write(message + "\n")
+        return 1

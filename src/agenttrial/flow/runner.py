@@ -23,6 +23,7 @@ from agenttrial.flow.attempt import RUNTIME_CHECKS, runner_result
 from agenttrial.flow.environment import Registry
 from agenttrial.flow.errors import FlowError, FrozenMismatch, NotConfirmed, PreflightError
 from agenttrial.flow.model import CompiledFlow, Entry, LoopDef, Unit
+from agenttrial.flow.options import ForkSpec, RunOptions
 from agenttrial.flow.plan import render_plan
 from agenttrial.flow.preflight import preflight
 from agenttrial.flow.recording import Recorder
@@ -40,26 +41,6 @@ from agenttrial.flow.state import (
 
 __all__ = ["RUNTIME_CHECKS", "FlowRunner", "ForkSpec", "RunOptions", "RunSummary"]
 logger = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class ForkSpec:
-    """Start from another run's snapshot history at a commit, with its finished units inherited."""
-
-    source_git: Path
-    commit: str
-    tasks_done: tuple[str, ...]
-
-
-@dataclass(frozen=True)
-class RunOptions:
-    """What may change between invocations of the same frozen run (operational limits)."""
-
-    max_rounds: int | None = None
-    task_tokens: int | None = None
-    env: Mapping[str, Mapping[str, str]] | None = None  # stage -> extra variables
-    until: str | None = None  # stop after this task
-    fork: ForkSpec | None = None
 
 
 @dataclass(frozen=True)
@@ -121,10 +102,13 @@ class FlowRunner:
         self._confirm_plan()
         if not resume:
             self.state = self._prepare()
+            self.store.save(self.state)  # a crash from here on resumes instead of being refused
         self.exec.scrubber = self._make_scrubber()
         self._record_limits()
         for unit in self._units():
             if unit.name in self.state.tasks_done:
+                if unit.name == self.opts.until:
+                    break  # the asked-for range is already finished: nothing more to run
                 continue
             if unit.kind == "finish" and self.opts.until is not None:
                 break  # a partial run (--tasks) never runs the finish phase
@@ -138,6 +122,14 @@ class FlowRunner:
             if unit.name == self.opts.until:
                 break
         return self.summary()
+
+    def _task_cap(self) -> int | None:
+        given = self.opts.task_tokens
+        return given if given is not None else self.flow.task_token_limit
+
+    def _round_cap(self, declared: int) -> int:
+        given = self.opts.max_rounds
+        return given if given is not None else declared
 
     def _record_limits(self) -> None:
         o = self.opts
@@ -208,6 +200,7 @@ class FlowRunner:
         self.snap.write_excludes()
         self.snap.restore(self.flow.tracked_paths(), fork.commit)
         commit = self.snap.commit("fork")
+        self.recorder.inherit(fork.source_git.parent / "results", fork.tasks_done)
         self.recorder.append_record(
             {"event": "forked", "inherited": list(fork.tasks_done), "commit": fork.commit}
         )
@@ -247,6 +240,7 @@ class FlowRunner:
         resuming = st.task == unit.name and bool(st.stages)
         if resuming and st.stalled:  # a stalled task starts again from where it began
             self.snap.restore(self.flow.tracked_paths(), st.base_commit or st.last_commit or "")
+            self.recorder.archive_stalled(unit.name, unit.kind)
             resuming = False
         if not resuming:
             st.task, st.position, st.task_elapsed_seconds = unit.name, unit.entries[0].stage, 0.0
@@ -298,7 +292,7 @@ class FlowRunner:
         limit = self.flow.task_timeout_seconds if unit.kind == "task" else None
         if limit is not None and st.task_elapsed_seconds >= limit:
             return "task_timeout"
-        cap = self.opts.task_tokens or self.flow.task_token_limit
+        cap = self._task_cap()
         if cap is not None and unit.kind == "task" and st.task_tokens >= cap:
             return "token_cap"
         return None
@@ -344,7 +338,7 @@ class FlowRunner:
             if st.round == 0 or done:
                 if st.round and self._status(loop.decides) == PASS:
                     return None
-                if st.round >= (self.opts.max_rounds or loop.max_rounds):
+                if st.round >= self._round_cap(loop.max_rounds):
                     return self._stall(unit, "max_rounds", "RT_LOOP_STALLED")
                 st.round += 1
                 for e in entries:
@@ -385,7 +379,7 @@ class FlowRunner:
             "AGENTTRIAL_ROUND": str(rnd),
             "AGENTTRIAL_ATTEMPT": str(n),
         }
-        cap = self.opts.task_tokens or self.flow.task_token_limit
+        cap = self._task_cap()
         if cap is not None and unit.kind == "task":
             env["AGENTTRIAL_TOKENS_LEFT"] = str(max(0, cap - self.state.task_tokens))
         return env

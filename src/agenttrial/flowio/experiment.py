@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from agenttrial.flow import CompiledFlow, compile_flow
+from agenttrial.flow import compile_flow
 from agenttrial.flowio.bundle import read_arm, read_bundle
 
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
@@ -69,51 +69,83 @@ class Experiment:
 
     def arms(self) -> list[str]:
         base = self.root / "arms"
-        return sorted(p.name for p in base.iterdir() if p.is_dir()) if base.is_dir() else []
+        return (
+            sorted(p.name for p in base.iterdir() if p.is_dir() and not p.name.startswith("."))
+            if base.is_dir()
+            else []
+        )
 
     def runs(self, arm: str) -> list[str]:
         base = self.root / "runs" / arm
-        return sorted(p.name for p in base.iterdir() if p.is_dir()) if base.is_dir() else []
+        return (
+            sorted(p.name for p in base.iterdir() if p.is_dir() and not p.name.startswith("."))
+            if base.is_dir()
+            else []
+        )
 
 
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _tree_hashes(root: Path) -> dict[str, str]:
+def _skip(rel: Path) -> bool:
+    return any(part.startswith(".") or part == "__pycache__" for part in rel.parts)
+
+
+def tree_hashes(root: Path) -> dict[str, str]:
+    """sha256 of every file under root, by relative path (hidden and cache files left out)."""
     return {
         p.relative_to(root).as_posix(): _sha(p.read_bytes())
         for p in sorted(root.rglob("*"))
-        if p.is_file()
+        if p.is_file() and not _skip(p.relative_to(root))
     }
 
 
+def _environment_docs(bundle: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every environment spec the suite uses: the named files and inline ones in stages."""
+    specs = [doc.get("spec", {}) for doc in bundle.get("environments", {}).values()]
+    for doc in bundle.get("stages", {}).values():
+        inline = doc.get("spec", {}).get("run", {}).get("environment")
+        if isinstance(inline, dict):
+            specs.append(inline)
+    return specs
+
+
 def resolve_images(bundle: dict[str, Any]) -> dict[str, str]:
-    """Container image tags used by the suite -> image ids, resolved once and frozen."""
+    """Container image tags used by the suite -> image ids. An unknown image is an error."""
     found: dict[str, str] = {}
-    for doc in bundle.get("environments", {}).values():
-        spec = doc.get("spec", {})
+    for spec in _environment_docs(bundle):
         if spec.get("type") != "container" or "image" not in spec:
+            continue
+        image = str(spec["image"])
+        if image in found:
             continue
         engine = str(spec.get("engine", "docker"))
         done = subprocess.run(
-            [engine, "image", "inspect", "--format", "{{.Id}}", str(spec["image"])],
+            [engine, "image", "inspect", "--format", "{{.Id}}", image],
             capture_output=True,
             text=True,
             check=False,
         )
-        if done.returncode == 0:
-            found[str(spec["image"])] = done.stdout.strip()
+        if done.returncode != 0:
+            why = f"image '{image}' is not available to {engine}; build or pull it first"
+            raise ExperimentError(why, 7)
+        found[image] = done.stdout.strip()
     return found
 
 
-def create_experiment(root: Path, suite_dir: Path, require_clean: bool = False) -> Experiment:
-    """Freeze the suite into <root>. Fails (exit 5) if the experiment already exists."""
-    exp = Experiment(root)
+def suite_matches(suite_dir: Path, prov: dict[str, Any]) -> bool:
+    """True when the suite folder is exactly the one the experiment froze."""
+    return tree_hashes(suite_dir) == prov["files"]
+
+
+def create_experiment(root: Path, suite_dir: Path) -> Experiment:
+    """Freeze the suite into <root>, all at once: a partial experiment never appears."""
     if root.exists():
         why = f"experiment folder '{root.name}' already exists"
         raise ExperimentError(why, 5)
-    bundle = read_bundle(suite_dir)  # validates the files before anything is written
+    bundle = read_bundle(suite_dir)
+    compile_flow(bundle, None)  # a suite that does not compile never becomes an experiment
     images = resolve_images(bundle)
     staging = root.parent / f".{root.name}.tmp"
     if staging.exists():
@@ -122,8 +154,7 @@ def create_experiment(root: Path, suite_dir: Path, require_clean: bool = False) 
         suite_dir, staging / "snapshot", ignore=shutil.ignore_patterns(".*", "__pycache__")
     )
     (staging / ".gitignore").write_text(GITIGNORE, encoding="utf-8")
-    os.rename(staging, root)
-    files = _tree_hashes(exp.snapshot)
+    files = tree_hashes(staging / "snapshot")
     spec = {
         "suite": bundle["suite"]["name"],
         "suite_sha256": _sha(json.dumps(files, sort_keys=True).encode()),
@@ -132,10 +163,11 @@ def create_experiment(root: Path, suite_dir: Path, require_clean: bool = False) 
         "agenttrial_version": importlib.metadata.version("agenttrial"),
     }
     doc = {"kind": "Provenance", "version": "v1", "name": root.name, "spec": spec}
-    tmp = root / "provenance.tmp"
-    tmp.write_text(json.dumps(doc, indent=2, sort_keys=True), encoding="utf-8")
-    os.replace(tmp, exp.provenance_path)
-    return exp
+    (staging / "provenance.yaml").write_text(
+        json.dumps(doc, indent=2, sort_keys=True), encoding="utf-8"
+    )
+    os.rename(staging, root)
+    return Experiment(root)
 
 
 def open_experiment(root: Path) -> tuple[Experiment, dict[str, Any]]:
@@ -145,7 +177,7 @@ def open_experiment(root: Path) -> tuple[Experiment, dict[str, Any]]:
         why = f"experiment '{root.name}' not found or incomplete (no provenance)"
         raise ExperimentError(why, 4)
     prov = json.loads(exp.provenance_path.read_text(encoding="utf-8"))["spec"]
-    if _tree_hashes(exp.snapshot) != prov["files"]:
+    if tree_hashes(exp.snapshot) != prov["files"]:
         why = "the snapshot does not match its provenance (changed after creation)"
         raise ExperimentError(why, 5)
     return exp, prov
@@ -157,12 +189,7 @@ def assemble_bundle(exp: Experiment, prov: dict[str, Any], arm: str | None) -> d
     bundle["arms"] = {}
     if arm is not None and exp.arm_dir(arm).is_dir():
         bundle["arms"][arm] = read_arm(exp.arm_dir(arm), arm)
-    for doc in bundle.get("environments", {}).values():
-        image = doc.get("spec", {}).get("image")
-        if image in prov.get("images", {}):
-            doc["spec"]["image"] = prov["images"][image]
+    for spec in _environment_docs(bundle):
+        if spec.get("image") in prov.get("images", {}):
+            spec["image"] = prov["images"][spec["image"]]
     return bundle
-
-
-def compile_arm(exp: Experiment, prov: dict[str, Any], arm: str) -> CompiledFlow:
-    return compile_flow(assemble_bundle(exp, prov, arm), arm)

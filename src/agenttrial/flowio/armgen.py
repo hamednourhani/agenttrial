@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from agenttrial.flowio.experiment import Experiment, ExperimentError
+from agenttrial.flowio.experiment import Experiment, ExperimentError, tree_hashes
 
 
 @dataclass
@@ -29,20 +29,8 @@ class ArmFlags:
     price_output: float | None = None
 
     def any_set(self) -> bool:
-        return any(
-            v not in (None, [], "direct_api")
-            for v in (
-                self.model,
-                self.base_url,
-                self.api_key_env,
-                self.temperature,
-                self.stub_script,
-                self.reasoning_effort,
-                self.contexts,
-                self.agent,
-                self.price_output,
-            )
-        )
+        """True when the user gave any treatment flag at all."""
+        return self != ArmFlags()
 
 
 def _agent_env(f: ArmFlags) -> dict[str, str]:
@@ -64,8 +52,8 @@ def _agent_env(f: ArmFlags) -> dict[str, str]:
 
 def check_flags(f: ArmFlags) -> None:
     if f.agent == "stub":
-        if f.stub_script is None:
-            why = "--stub-script is required with --agent stub"
+        if f.stub_script is None or not f.stub_script.is_file():
+            why = "--stub-script must be the path of an existing file with --agent stub"
             raise ExperimentError(why, 2)
         return
     if not f.model:
@@ -82,6 +70,10 @@ def check_flags(f: ArmFlags) -> None:
 def _copy_context(paths: list[Path], dest: Path) -> int:
     count = 0
     for src in paths:
+        if not src.exists():
+            why = f"--context path '{src.name}' does not exist"
+            raise ExperimentError(why, 2)
+        before = count
         files = [src] if src.is_file() else sorted(p for p in src.rglob("*") if p.is_file())
         for path in files:
             rel = path.name if src.is_file() else f"{src.name}/{path.relative_to(src).as_posix()}"
@@ -96,16 +88,13 @@ def _copy_context(paths: list[Path], dest: Path) -> int:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text, encoding="utf-8")
             count += 1
+        if count == before:
+            why = f"--context path '{src.name}' brings no files"
+            raise ExperimentError(why, 2)
     return count
 
 
-def write_arm(exp: Experiment, arm: str, flags: ArmFlags) -> None:
-    """Create arms/<arm>/ from flags. The folder is the arm's frozen treatment."""
-    check_flags(flags)
-    folder = exp.arm_dir(arm)
-    if folder.exists():
-        why = f"arm '{arm}' already exists in this experiment"
-        raise ExperimentError(why, 5)
+def _build_arm(folder: Path, arm: str, flags: ArmFlags) -> None:
     folder.mkdir(parents=True)
     spec: dict[str, Any] = {"stages": {"agent": {"env": _agent_env(flags)}}, "files": []}
     if flags.description:
@@ -121,6 +110,36 @@ def write_arm(exp: Experiment, arm: str, flags: ArmFlags) -> None:
     (folder / "treatment.yaml").write_text(
         json.dumps(doc, indent=2, sort_keys=True), encoding="utf-8"
     )
+
+
+def write_arm(exp: Experiment, arm: str, flags: ArmFlags) -> None:
+    """Create arms/<arm>/ from flags, all at once. The folder is the arm's frozen treatment."""
+    check_flags(flags)
+    folder = exp.arm_dir(arm)
+    if folder.exists():
+        why = f"arm '{arm}' already exists in this experiment"
+        raise ExperimentError(why, 5)
+    staging = folder.parent / f".{arm}.tmp"
+    shutil.rmtree(staging, ignore_errors=True)
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        _build_arm(staging, arm, flags)
+    except ExperimentError:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    staging.rename(folder)
+
+
+def arm_matches(exp: Experiment, arm: str, flags: ArmFlags) -> bool:
+    """True when the flags describe exactly the frozen arm (so repeating a command is fine)."""
+    check_flags(flags)
+    probe = exp.root / f".probe-{arm}"
+    shutil.rmtree(probe, ignore_errors=True)
+    try:
+        _build_arm(probe, arm, flags)
+        return tree_hashes(probe) == tree_hashes(exp.arm_dir(arm))
+    finally:
+        shutil.rmtree(probe, ignore_errors=True)
 
 
 def copy_suite_arm(exp: Experiment, arm: str) -> bool:

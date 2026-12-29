@@ -1150,9 +1150,7 @@ def test_cli_resume_with_max_response_tokens_override(
     raw_lines = (runs_root / exp_id / "run-log.jsonl").read_text(encoding="utf-8").splitlines()
     events = [schemas.load("run-log", json.loads(line)) for line in raw_lines if line.strip()]
     notes = [
-        e
-        for e in events
-        if isinstance(e, ExperimentNoteEvent) and e.note_kind == "limits_changed"
+        e for e in events if isinstance(e, ExperimentNoteEvent) and e.note_kind == "limits_changed"
     ]
     assert len(notes) == 1
     assert notes[0].task_id == "task_02"
@@ -1512,9 +1510,7 @@ def test_resume_same_non_default_http_limits_emits_no_phantom_diff(
     assert all(e.request_timeout == 300.0 and e.provider_retries == 7 for e in started)
 
     notes = [
-        e
-        for e in events
-        if isinstance(e, ExperimentNoteEvent) and e.note_kind == "limits_changed"
+        e for e in events if isinstance(e, ExperimentNoteEvent) and e.note_kind == "limits_changed"
     ]
     assert len(notes) == 1
     assert notes[0].details == {"max_iters": {"old": 1, "new": 3}}

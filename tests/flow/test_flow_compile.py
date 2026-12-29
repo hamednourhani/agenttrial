@@ -6,9 +6,9 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-from flow_support import bundle, flow_for
 
 from agenttrial.flow import CHECKS, CompileError, compile_flow
+from flow_support import bundle, flow_for
 
 Mutate = Callable[[dict[str, Any]], None]
 
@@ -210,3 +210,12 @@ def test_the_frozen_form_carries_access_and_environment_changes() -> None:
 
 def test_tracked_paths_are_the_union_of_write_folders() -> None:
     assert flow_for().tracked_paths() == ["build", "out", "report", "src"]
+
+
+def test_a_task_id_used_twice_is_refused() -> None:
+    b = bundle()
+    tasks = b["suite"]["spec"]["tasks"]
+    tasks.append(dict(tasks[0]))
+    with pytest.raises(CompileError) as caught:
+        compile_flow(b, None)
+    assert any("used twice" in p.message for p in caught.value.problems)

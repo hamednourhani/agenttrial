@@ -114,9 +114,7 @@ def module_metrics(path: Path) -> dict[str, int]:
     text = path.read_text(encoding="utf-8")
     tree = ast.parse(text)
     functions = [
-        node
-        for node in ast.walk(tree)
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+        node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
     ]
     return {
         "loc": len(text.splitlines()),

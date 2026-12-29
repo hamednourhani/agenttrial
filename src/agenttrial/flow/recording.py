@@ -43,6 +43,25 @@ class Recorder:
             found.append((int(path.parent.name.split("-")[1]), int(path.name.split("-")[1]), path))
         return max(found)[2] / "result" if found else None
 
+    def archive_stalled(self, unit: str, kind: str) -> None:
+        """A stalled task starts again: keep its old results aside, verbatim, never delete them."""
+        old = self.root / self.unit_dir(unit, kind)
+        if not old.is_dir():
+            return
+        n = 1
+        while (self.root / "stalled" / f"{unit}-{n}").exists():
+            n += 1
+        (self.root / "stalled").mkdir(parents=True, exist_ok=True)
+        old.rename(self.root / "stalled" / f"{unit}-{n}")
+
+    def inherit(self, source_results: Path, units: tuple[str, ...]) -> None:
+        """A fork keeps the finished units' results of the run it started from."""
+        for unit in units:
+            for rel in (f"tasks/{unit}", unit):
+                src = source_results / rel
+                if src.is_dir() and not (self.root / rel).exists():
+                    shutil.copytree(src, self.root / rel, symlinks=True)
+
     def write_attempt(
         self, folder: Path, result: dict[str, Any], outcome: dict[str, Any], log: str
     ) -> None:

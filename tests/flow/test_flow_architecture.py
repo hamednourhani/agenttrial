@@ -39,6 +39,7 @@ LAYERS: dict[str, int] = {
     "arm": 2,
     "plan": 2,
     "recording": 2,
+    "options": 0,
     "snapshot": 2,
     "host": 2,
     "stub": 2,

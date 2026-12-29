@@ -383,9 +383,7 @@ def test_skills_mention_every_cli_command_and_run_flag() -> None:
     choices = sub_action.choices
     assert isinstance(choices, dict)
 
-    corpus = "\n".join(
-        md.read_text(encoding="utf-8") for md in sorted(SKILLS_ROOT.rglob("*.md"))
-    )
+    corpus = "\n".join(md.read_text(encoding="utf-8") for md in sorted(SKILLS_ROOT.rglob("*.md")))
     for command in choices:
         assert f"agenttrial {command}" in corpus, f"skills never mention `agenttrial {command}`"
 

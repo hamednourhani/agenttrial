@@ -143,9 +143,7 @@ def test_an_agent_error_message_is_scrubbed_before_it_is_logged(tmp_path: Path) 
 
     def respond(_request: AgentRequest) -> AgentResult:
         error = ErrorInfo(kind="provider", http_status=503, message=f"upstream said {leak}")
-        return AgentResult(
-            telemetry=completed().telemetry, stop_reason="infra_error", error=error
-        )
+        return AgentResult(telemetry=completed().telemetry, stop_reason="infra_error", error=error)
 
     agent = ScriptedAgent(respond=respond)
     run = run_engine(

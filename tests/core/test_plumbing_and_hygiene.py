@@ -216,6 +216,7 @@ def test_configure_logging_scrubs_messages_and_tracebacks(tmp_path: Path) -> Non
         stream=stream,
         logger_name="agenttrial.test_obs",
     )
+
     def _raise_secret_error() -> None:
         msg = f"boom at {_FAKE_UNIX_HOME}/secret.py"
         raise ValueError(msg)
@@ -381,11 +382,7 @@ def test_path_scrubber_redacts_secrets_and_bearer_tokens() -> None:
     secret = "my-custom-provider-token-999"
     sk_token = "sk-" + "proj-1234567890abcdef"
     scrubber = PathScrubber(secrets=(secret,))
-    raw = (
-        f"401 Unauthorized: key={secret} "
-        "header='Bearer abcdefghijklmnop' "
-        f"hint='{sk_token}'"
-    )
+    raw = f"401 Unauthorized: key={secret} header='Bearer abcdefghijklmnop' hint='{sk_token}'"
     scrubbed = scrubber.scrub(raw)
     assert secret not in scrubbed
     assert "abcdefghijklmnop" not in scrubbed

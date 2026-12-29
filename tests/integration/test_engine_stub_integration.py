@@ -549,9 +549,7 @@ def test_fork_from_inherits_prefix_and_runs_remaining_tasks(tmp_path: Path) -> N
     assert res_fork.tasks_passed == 2
 
     events = _read_events(runs_root, "fork-exp")
-    branch_finished = [
-        e for e in events if isinstance(e, TaskFinishedEvent) and e.arm == "branch"
-    ]
+    branch_finished = [e for e in events if isinstance(e, TaskFinishedEvent) and e.arm == "branch"]
     assert [e.task_id for e in branch_finished] == ["task_02"]
     notes = [
         e for e in events if isinstance(e, ExperimentNoteEvent) and e.note_kind == "arm_forked"

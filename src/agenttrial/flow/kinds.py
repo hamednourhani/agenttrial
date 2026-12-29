@@ -98,6 +98,9 @@ def check_suite(doc: Any, where: str, p: Problems) -> bool:
         if not isinstance(tasks, list) or not tasks:
             p.add(SHAPE, f"{where}.spec.tasks: must be a non-empty list")
         else:
+            ids = [t.get("id") for t in tasks if isinstance(t, dict)]
+            for dup in sorted({i for i in ids if ids.count(i) > 1}, key=str):
+                p.add(SHAPE, f"{where}.spec.tasks: the id '{dup}' is used twice")
             for i, t in enumerate(tasks):
                 if _keys(t, f"{where}.spec.tasks[{i}]", ("id", "file"), (), p) and (
                     not is_slug(t["id"]) or t["id"] in ("setup", "finish")

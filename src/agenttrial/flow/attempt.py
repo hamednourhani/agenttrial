@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -51,7 +52,12 @@ def validate_result(obj: Any) -> str | None:
     if not isinstance(usage, dict) or set(usage) - set(_USAGE):
         return f"usage may only hold {list(_USAGE)}"
     for key, val in usage.items():
-        if isinstance(val, bool) or not isinstance(val, int | float) or val < 0:
+        if (
+            isinstance(val, bool)
+            or not isinstance(val, int | float)
+            or val < 0
+            or not math.isfinite(val)
+        ):
             return f"usage.{key} must be a number >= 0"
     return None
 
