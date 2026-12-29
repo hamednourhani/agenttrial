@@ -71,14 +71,24 @@ def test_secret_values_never_appear_in_the_command_line(tmp_path: Path) -> None:
 
 
 def test_a_real_container_sees_only_its_folders_and_cannot_use_the_network(tmp_path: Path) -> None:
-    script = (
-        "import json, os, socket\n"
-        "seen = sorted(os.listdir('/workspace'))\n"
-        "try:\n    open('/workspace/a/x', 'w'); wrote_ro = True\nexcept OSError:\n    wrote_ro = False\n"
-        "open('/workspace/b/out.txt', 'w').write(os.environ['K'] + os.environ.get('API_TOKEN', ''))\n"
-        "try:\n    socket.create_connection(('1.1.1.1', 53), timeout=2); net = True\nexcept OSError:\n    net = False\n"
-        "json.dump({'status': 'pass', 'summary': 'ok', 'details': {'seen': seen, 'wrote_ro': wrote_ro, 'net': net}}, "
-        "open('/result/result.json', 'w'))\n"
+    script = "\n".join(
+        [
+            "import json, os, socket",
+            "seen = sorted(os.listdir('/workspace'))",
+            "try:",
+            "    open('/workspace/a/x', 'w'); wrote_ro = True",
+            "except OSError:",
+            "    wrote_ro = False",
+            "token = os.environ.get('API_TOKEN', '')",
+            "open('/workspace/b/out.txt', 'w').write(os.environ['K'] + token)",
+            "try:",
+            "    socket.create_connection(('1.1.1.1', 53), timeout=2); net = True",
+            "except OSError:",
+            "    net = False",
+            "d = {'seen': seen, 'wrote_ro': wrote_ro, 'net': net}",
+            "json.dump({'status': 'pass', 'summary': 'ok', 'details': d},",
+            "          open('/result/result.json', 'w'))",
+        ]
     )
     call = _call(
         tmp_path,

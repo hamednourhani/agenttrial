@@ -141,7 +141,7 @@ class ContainerEnvironment:
     def run(self, call: StageCall) -> Outcome:
         name = f"agenttrial-{uuid.uuid4().hex[:12]}"
         spec = dict(call.settings)
-        limits: dict[str, Any] = dict(spec.get("limits", {}))
+        limits: Any = spec.get("limits", {})
         limit = call.timeout_seconds or limits.get("timeout_seconds")
         cmd = build_command(call, name, os.getuid(), os.getgid())
         env = {
