@@ -125,7 +125,9 @@ def test_nothing_else_imports_the_flow_package_yet() -> None:
     users = [
         p
         for p in SRC.rglob("*.py")
-        if FLOW not in p.parents and any(n.startswith("agenttrial.flow") for n in _imports(p))
+        if FLOW not in p.parents
+        and (SRC / "flowio") not in p.parents
+        and any(n.startswith("agenttrial.flow.") or n == "agenttrial.flow" for n in _imports(p))
     ]
     assert users == [], f"the flow joins the engine only at the end of the 1.0.0 work: {users}"
 

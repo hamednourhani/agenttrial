@@ -103,6 +103,9 @@ def _find_arm(bundle: Mapping[str, Any], arm: str | None, p: Problems) -> dict[s
     if entry is None:
         p.add("ARM_UNKNOWN", f"arm '{arm}' does not exist")
         return None
+    treatment = entry.get("treatment")
+    if isinstance(treatment, dict) and "spec" not in treatment:  # a bare arm: no changes
+        entry = {**entry, "treatment": {**treatment, "spec": {}}}
     if (
         kinds.check_treatment(entry["treatment"], f"arms/{arm}", p)
         and entry["treatment"]["name"] != arm
