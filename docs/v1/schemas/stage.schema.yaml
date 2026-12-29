@@ -1,0 +1,91 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: urn:agenttrial:schema:stage:v1
+title: Stage (v1)
+description: >-
+  What to run and where. A stage file grants NO access (the flow does) and
+  knows no role. A program is configured only through command arguments and
+  environment variables.
+type: object
+additionalProperties: false
+required: [kind, version, name, spec]
+properties:
+  kind: {const: Stage}
+  version: {const: v1}
+  name:
+    description: Unique slug. Also the file name and the name used in the flow.
+    type: string
+    pattern: "^[a-z0-9][a-z0-9_-]{0,62}$"
+  title:
+    description: Optional human label, for display only. May repeat.
+    type: string
+  spec:
+    type: object
+    additionalProperties: false
+    required: [run]
+    properties:
+      description: {type: string}
+      run:
+        type: object
+        additionalProperties: false
+        required: [command]
+        properties:
+          environment:
+            description: >-
+              A name (an Environment file) or an inline environment spec. Omitted
+              means the host.
+            oneOf:
+              - type: string
+              - type: object
+          command:
+            description: Argument list. Never a shell string.
+            type: array
+            minItems: 1
+            items: {type: string}
+          env:
+            description: >-
+              Fixed, non-secret environment variables. With the command arguments,
+              the only way a stage is configured. A wrapper in the image may turn
+              them into whatever the program needs. A treatment may override them.
+            type: object
+            propertyNames: {pattern: "^[A-Z_][A-Z0-9_]*$"}
+            additionalProperties: {type: string}
+          pass_env:
+            description: >-
+              Names of variables whose values come from the host (secrets). Values
+              never appear in a file. The scrubber registers the names.
+            type: array
+            items: {type: string, pattern: "^[A-Z_][A-Z0-9_]*$"}
+            uniqueItems: true
+          network:
+            description: Passed unchanged to the environment's engine. Default none.
+            type: string
+          timeout_seconds: {type: integer, minimum: 1}
+          limits:
+            type: object
+            additionalProperties: false
+            properties:
+              cpus: {type: number, exclusiveMinimum: 0}
+              memory: {type: string, pattern: "^[0-9]+[kmgKMG]?$"}
+      retry:
+        description: >-
+          Applied by the RUNNER, never seen by the stage. Re-runs the stage when it
+          could not run properly. A fail result is never retried. Default: no retry.
+        type: object
+        additionalProperties: false
+        required: [max_attempts]
+        properties:
+          max_attempts: {type: integer, minimum: 1}
+          when:
+            description: >-
+              Which outcomes are retried. Not named 'on' because YAML 1.1 reads a
+              bare on as true.
+            type: array
+            items: {enum: [error, timeout]}
+            uniqueItems: true
+      unenforced:
+        description: >-
+          Explicit, recorded opt-out for scopes the environment cannot enforce.
+          Printed in the plan and written to the run log and the report.
+        type: array
+        items: {enum: [read, write, network]}
+        uniqueItems: true

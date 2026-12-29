@@ -1,0 +1,64 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: urn:agenttrial:schema:suite:v2
+title: Suite (v2)
+description: >-
+  The frozen part of an experiment: tasks, the default flow, and the files the
+  runner places into the workspace before the first task. Treatments never live
+  here. Compiled into one frozen form when the experiment starts.
+type: object
+additionalProperties: false
+required: [kind, version, name, spec]
+properties:
+  kind: {const: Suite}
+  version: {const: v2}
+  name: {$ref: "#/$defs/slug"}
+  title: {type: string}
+  spec:
+    type: object
+    additionalProperties: false
+    required: [flow, tasks, task_file]
+    properties:
+      description: {type: string}
+      flow:
+        description: Name of the default flow (a file in flows/ or an inline flow).
+        type: string
+      tasks:
+        description: Ordered tasks. Later tasks are never placed in the workspace early.
+        type: array
+        minItems: 1
+        items:
+          type: object
+          additionalProperties: false
+          required: [id, file]
+          properties:
+            id: {$ref: "#/$defs/slug"}
+            file: {type: string, description: Path inside the suite folder.}
+      task_file:
+        description: Workspace path where the runner places the text of the current task.
+        $ref: "#/$defs/path"
+      files:
+        description: >-
+          Suite files placed into the workspace before the first task (prompts,
+          hidden tests). A stage can read them only if the flow lists their path.
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [from, to]
+          properties:
+            from: {type: string, description: Path inside the suite folder.}
+            to: {$ref: "#/$defs/path"}
+      inline:
+        description: Optional inline flows, stages and environments (small suites).
+        type: object
+        additionalProperties: false
+        properties:
+          flows: {type: object}
+          stages: {type: object}
+          environments: {type: object}
+$defs:
+  slug: {type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,62}$"}
+  path:
+    description: Relative workspace path. No '..', no absolute path, no dot-folders (so never '.' or '.git').
+    type: string
+    pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)*/?$"

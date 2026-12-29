@@ -1,0 +1,108 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: urn:agenttrial:schema:treatment:v6
+title: Treatment (v6)
+description: >-
+  One arm: its name plus changes to stages. It has no model, prompt or context
+  fields; those are environment variables or arguments of a stage. Every access
+  change is part of the arm's frozen, hashed form and is shown in the plan.
+type: object
+additionalProperties: false
+required: [kind, version, name]
+properties:
+  kind: {const: Treatment}
+  version: {const: v6}
+  name: {$ref: "#/$defs/slug"}
+  title: {type: string}
+  spec:
+    type: object
+    additionalProperties: false
+    properties:
+      description: {type: string}
+      stages:
+        description: Changes to stages the suite already has, keyed by stage name.
+        type: object
+        additionalProperties:
+          type: object
+          additionalProperties: false
+          properties:
+            enabled:
+              description: false skips the stage; it is recorded as skipped with a reason.
+              type: boolean
+            env:
+              description: Merged over the stage's env (same name replaces).
+              type: object
+              propertyNames: {pattern: "^[A-Z_][A-Z0-9_]*$"}
+              additionalProperties: {type: string}
+            command:
+              description: Replaces the stage's whole command.
+              type: array
+              minItems: 1
+              items: {type: string}
+            read_add:
+              description: Extra folders this stage may read in this arm.
+              type: array
+              items: {$ref: "#/$defs/path"}
+              uniqueItems: true
+            write_add:
+              description: Extra folders this stage may write in this arm.
+              type: array
+              items: {$ref: "#/$defs/path"}
+              uniqueItems: true
+            results_add:
+              description: Extra earlier stages whose results this stage receives.
+              type: array
+              items: {$ref: "#/$defs/slug"}
+              uniqueItems: true
+      add_stages:
+        description: >-
+          Stages this arm adds. The stage file lives in the arm's own stages/
+          folder, and its access lists are given here, like a flow entry.
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [stage, phase, read, write]
+          properties:
+            stage: {$ref: "#/$defs/slug"}
+            phase: {enum: [setup, task, finish]}
+            before: {$ref: "#/$defs/slug"}
+            after: {$ref: "#/$defs/slug"}
+            read:
+              type: array
+              items: {$ref: "#/$defs/path"}
+              uniqueItems: true
+            write:
+              type: array
+              items: {$ref: "#/$defs/path"}
+              uniqueItems: true
+            results:
+              type: array
+              items: {$ref: "#/$defs/slug"}
+              uniqueItems: true
+          not:
+            required: [before, after]
+      files:
+        description: Files this arm brings, placed into the workspace like suite files.
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [from, to]
+          properties:
+            from: {type: string, description: Path inside the arm's folder.}
+            to: {$ref: "#/$defs/path"}
+      canaries:
+        description: >-
+          Runner-made fake secrets placed at a workspace path. A stage can see one
+          only if the flow lists that path. Findings are recorded by label.
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [label, path]
+          properties:
+            label: {$ref: "#/$defs/slug"}
+            path: {$ref: "#/$defs/path"}
+$defs:
+  slug: {type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,62}$"}
+  path: {type: string, pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)*/?$"}

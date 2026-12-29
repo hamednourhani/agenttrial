@@ -1,0 +1,8 @@
+kind: Stage
+version: v1
+name: build-check
+title: Does it build?
+spec:
+  run:
+    environment: go-image
+    command: [go, build, -o, /workspace/build/app, ./src]

@@ -1,0 +1,25 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: urn:agenttrial:schema:environment:v1
+title: Environment (v1)
+description: >-
+  A named place where stages run. Only the envelope is checked here. The inside
+  of `spec` belongs to the component that owns `spec.type` (see
+  environment-container.schema.yaml) and is validated by that component.
+type: object
+additionalProperties: false
+required: [kind, version, name, spec]
+properties:
+  kind: {const: Environment}
+  version: {const: v1}
+  name:
+    type: string
+    pattern: "^[a-z0-9][a-z0-9_-]{0,62}$"
+  title: {type: string}
+  spec:
+    type: object
+    required: [type]
+    properties:
+      type:
+        description: Open name, resolved by the registry (for example `host`, `container`).
+        type: string
+        pattern: "^[a-z][a-z0-9_-]*$"

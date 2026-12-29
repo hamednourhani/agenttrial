@@ -1,0 +1,8 @@
+kind: Environment
+version: v1
+name: report-image
+spec:
+  type: container
+  image: example.invalid/python@sha256:2222222222222222222222222222222222222222222222222222222222222222
+  network: none
+  limits: {cpus: 1, memory: 1g, timeout_seconds: 60}

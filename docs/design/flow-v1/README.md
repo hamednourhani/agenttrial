@@ -1,3 +1,5 @@
+> **Superseded.** The current drafts are in [docs/v1/schemas](../../v1/schemas/README.md). This folder predates the shared-workspace access model and stays as reference.
+
 # Flow v1: draft YAML schemas and examples
 
 > **Out of date.** These drafts were written before the access model changed to three folders per stage with explicit wiring in the flow ([ADR-0015](../../v1/adr/0015-access-enforcement.md)). They are rewritten in step 2, after the ADRs are agreed. Do not review them for access rules yet.

@@ -43,3 +43,7 @@ Read them in order. Each says what is decided, what it costs, and which invarian
 ## Next after your review
 
 Step 2: revise the draft schemas to match the agreed ADRs and review them together. Step 3: the walking skeleton. I will not start either before you say so.
+
+## Schemas and example (step 2)
+
+See [schemas/README.md](schemas/README.md). Review after the ADRs are agreed.

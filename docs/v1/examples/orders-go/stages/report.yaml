@@ -1,0 +1,8 @@
+kind: Stage
+version: v1
+name: report
+title: Report (any script, any image)
+spec:
+  run:
+    environment: report-image
+    command: [python, /workspace/gate/make_report.py]

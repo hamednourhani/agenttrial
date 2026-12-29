@@ -1,0 +1,8 @@
+kind: Environment
+version: v1
+name: go-image
+spec:
+  type: container
+  image: example.invalid/golang@sha256:1111111111111111111111111111111111111111111111111111111111111111
+  network: none
+  limits: {cpus: 2, memory: 2g, timeout_seconds: 120}
