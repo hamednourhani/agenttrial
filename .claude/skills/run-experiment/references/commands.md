@@ -31,7 +31,7 @@ agenttrial run --runs-root <runs-root> --experiment <id> --arm <control> --treat
 agenttrial run --runs-root <runs-root> --experiment <id> --arm <treatment> --treatment <treatment-folder> --yes
 ```
 
-Optional flags on `run`, ask before adding: `--tasks task_01..task_03` (run a slice), `--max-rounds`. `--max-iters` is an alias of `--max-rounds`. If the suite ships the arm in its `treatments/<arm>/` folder (the examples ship `stub`), omit `--treatment`. A bad arm folder (exit `2` or `3`), a failed fork or machine check, or a declined plan makes no arm, so a corrected folder can be given.
+Optional flags on `run`, ask before adding: `--tasks task_01..task_03` (run a slice), `--max-tries`. `--max-iters` is an alias of `--max-tries`. If the suite ships the arm in its `treatments/<arm>/` folder (the examples ship `stub`), omit `--treatment`. A bad arm folder (exit `2` or `3`), a failed fork or machine check, or a declined plan makes no arm, so a corrected folder can be given.
 
 Use the same model, endpoint, prices and limits as the control (copy the control's folder and change one thing). Only the variable differs.
 
@@ -39,7 +39,7 @@ Offline dry run with the scripted stub arm (no model, no cost, no key; the arm d
 
 ```bash
 agenttrial build --runs-root <scratch-dir> --experiment <proof-id> --suite <suite> --blueprint <blueprint-folder>
-agenttrial run --runs-root <scratch-dir> --experiment <proof-id> --arm reference --treatment <stub-arm-folder> --max-rounds 1 --yes
+agenttrial run --runs-root <scratch-dir> --experiment <proof-id> --arm reference --treatment <stub-arm-folder> --max-tries 1 --yes
 ```
 
 ## 4. More runs of an arm (replicates)
@@ -52,7 +52,7 @@ agenttrial run --runs-root <runs-root> --experiment <id> --arm <arm> --run-id ru
 
 ## 5. Resume
 
-Run the same command again. A finished task is never repeated; a stalled task restarts from its start (its old results are kept aside). Raising `--max-rounds` is allowed and is a deviation to disclose. A `--tasks` range that is already finished is refused (exit `5`): give the next range or drop `--tasks`.
+Run the same command again. A finished task is never repeated; a stalled task restarts from its start (its old results are kept aside). Raising `--max-tries` is allowed and is a deviation to disclose. A `--tasks` range that is already finished is refused (exit `5`): give the next range or drop `--tasks`.
 
 ## 6. Fork
 

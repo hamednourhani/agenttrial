@@ -49,7 +49,7 @@ def _num(value: Any) -> bool:
 
 
 def task_rows(run_dir: Path) -> list[dict[str, Any]]:
-    """One row per unit that ran stages: rounds, how the deciding stage ended, usage by key."""
+    """One row per unit that ran stages: tries, how the deciding stage ended, usage by key."""
     rows, _ = _records(run_dir)
     stages = [r for r in rows if r.get("event") == "stage"]
     units = list(dict.fromkeys(r["unit"] for r in stages))
@@ -70,10 +70,10 @@ def task_rows(run_dir: Path) -> list[dict[str, Any]]:
         out.append(
             {
                 "task": unit,
-                "rounds": len(deciders),
+                "tries": len(deciders),
                 "final": deciders[-1]["status"] if deciders else "-",
                 "summary": deciders[-1]["summary"] if deciders else "",
-                "first_pass_round": first_pass,
+                "first_pass_try": first_pass,
                 "usage": usage,
             }
         )
@@ -100,10 +100,10 @@ def render_report(exp_name: str, arm: str, run_id: str, run_dir: Path) -> str:
     lines.append(
         f"Stalled: {bool(state.get('stalled'))}  Stop reason: {state.get('stop_reason') or '-'}"
     )
-    head = ["unit", "rounds", "deciding stage ended", "first pass", *keys]
+    head = ["unit", "tries", "deciding stage ended", "first pass", *keys]
     lines += ["", "| " + " | ".join(head) + " |", "| " + " | ".join("---" for _ in head) + " |"]
     for r in rows:
-        cells = [r["task"], r["rounds"], r["final"], r["first_pass_round"] or "-"]
+        cells = [r["task"], r["tries"], r["final"], r["first_pass_try"] or "-"]
         cells += [_fmt(r["usage"].get(k)) for k in keys]
         lines.append("| " + " | ".join(str(c) for c in cells) + " |")
     if keys:

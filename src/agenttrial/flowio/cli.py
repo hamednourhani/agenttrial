@@ -109,7 +109,7 @@ def _run(args: argparse.Namespace) -> int:
         tasks=args.tasks,
         fork_from=args.fork_from,
         confirm=_confirm(args),
-        max_iters=args.max_rounds,
+        max_iters=args.max_tries,
     )
     out = execute(req)
     doc: dict[str, Any] = {
@@ -204,7 +204,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--tasks")
     r.add_argument("--fork-from")
     r.add_argument("--yes", action="store_true")
-    r.add_argument("--max-rounds", "--max-iters", dest="max_rounds", type=_non_negative)
+    r.add_argument("--max-tries", "--max-iters", dest="max_tries", type=_non_negative)
     r.set_defaults(fn=_run)
     return p
 

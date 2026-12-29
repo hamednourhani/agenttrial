@@ -24,5 +24,5 @@ The agent builds a package exposing a factory (`create_system()`); the object it
 - Run every stage that executes a model or generated code in a `container` environment. The `host` environment enforces nothing (it only warns, with `unenforced`); keep it for trusted, harmless stages, and propose a container instead.
 - Deterministic scenarios: no clocks, random ids or network.
 - Never hint at the hidden checks or at later tasks in a task or the brief.
-- If gate feedback would reveal expected values, run with `--max-rounds 1`.
+- If gate feedback would reveal expected values, run with `--max-tries 1`.
 - Other languages: replace the `smoke`, `gate` and `metrics` stage files and the checks image; the flow does not change (blueprint README, "What you can change").

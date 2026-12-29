@@ -1,4 +1,4 @@
-"""Phase 2: loops with a deciding stage, rounds, feedback, stalls, the time brake and resume."""
+"""Phase 2: loops with a deciding stage, tries, feedback, stalls, the time brake and resume."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from stub_environment import StubView
 
 
 def _run(tmp: Path, pass_on: Any = 2, **kwargs: Any) -> tuple[Harness, Any]:
-    flow = compile_flow(loop_bundle(kwargs.pop("max_rounds", 3)))
+    flow = compile_flow(loop_bundle(kwargs.pop("max_tries", 3)))
     behaviors = loop_behaviors(pass_on)
     behaviors.update(kwargs.pop("behaviors", {}))
     h = Harness(tmp, flow, behaviors, **kwargs)
@@ -24,7 +24,7 @@ def test_the_loop_repeats_until_the_deciding_stage_passes(tmp_path: Path) -> Non
     h, summary = _run(tmp_path, pass_on=2)
     task = summary.stages("task_01")
     assert [
-        (r["stage"], r["round"], r["status"]) for r in task if r["stage"] in ("agent", "gate")
+        (r["stage"], r["try"], r["status"]) for r in task if r["stage"] in ("agent", "gate")
     ] == [
         ("agent", 1, "pass"),
         ("gate", 1, "fail"),
@@ -34,22 +34,20 @@ def test_the_loop_repeats_until_the_deciding_stage_passes(tmp_path: Path) -> Non
     assert summary.decisions() == {"task_01": 2, "task_02": 2}
     assert summary.tasks_done == ["task_01", "task_02"] and summary.stalled is None
     assert [r["stage"] for r in task][-1] == "metrics"  # stages after the loop run once
-    assert (
-        h.run_dir / "results/tasks/task_01/agent/round-2/attempt-1/result/result.json"
-    ).is_file()
+    assert (h.run_dir / "results/tasks/task_01/agent/try-2/attempt-1/result/result.json").is_file()
 
 
 def test_feedback_written_by_the_gate_reaches_the_agent_next_round(tmp_path: Path) -> None:
     h, _ = _run(tmp_path, pass_on=2)
     assert (h.workspace / "src/main.go").read_text(
         encoding="utf-8"
-    ) == "round 2 saw: failed in round 1\n"
+    ) == "try 2 saw: failed in try 1\n"
 
 
 def test_a_loop_that_never_passes_stalls_and_stops_the_run(tmp_path: Path) -> None:
-    h, summary = _run(tmp_path, pass_on=99, max_rounds=2)
-    assert summary.stalled == {"unit": "task_01", "reason": "max_rounds"}
-    assert summary.tasks_done == [] and summary.stops() == {"task_01": "max_rounds"}
+    h, summary = _run(tmp_path, pass_on=99, max_tries=2)
+    assert summary.stalled == {"unit": "task_01", "reason": "max_tries"}
+    assert summary.tasks_done == [] and summary.stops() == {"task_01": "max_tries"}
     assert [r["check"] for r in summary.records if r["event"] == "stop"] == ["RT_LOOP_STALLED"]
     assert {r["unit"] for r in summary.stages()} == {"task_01"}  # the next task never started
     assert "metrics" not in {r["stage"] for r in summary.stages()}
@@ -60,11 +58,11 @@ def test_resume_restarts_a_stalled_task_from_where_it_began(tmp_path: Path) -> N
     passing = {"on": 99}
 
     def gate(v: StubView) -> dict[str, Any]:
-        ok = int(v.env["AGENTTRIAL_ROUND"]) >= passing["on"]
+        ok = int(v.env["AGENTTRIAL_TRY"]) >= passing["on"]
         v.write("feedback/feedback.md", "" if ok else "no")
         return {"status": "pass" if ok else "fail", "summary": "gate"}
 
-    h, first = _run(tmp_path, max_rounds=2, behaviors={"gate": gate})
+    h, first = _run(tmp_path, max_tries=2, behaviors={"gate": gate})
     assert first.stalled is not None
     (h.workspace / "src/stale.go").write_text("left over from the stalled try", encoding="utf-8")
     passing["on"] = 1
@@ -99,12 +97,12 @@ def test_the_time_brake_inside_a_loop_stalls_the_task(tmp_path: Path) -> None:
     assert summary.stalled == {"unit": "task_01", "reason": "task_timeout"}
 
 
-def test_stages_see_the_unit_round_and_attempt(tmp_path: Path) -> None:
+def test_stages_see_the_unit_try_and_attempt(tmp_path: Path) -> None:
     seen: list[tuple[str, str, str]] = []
 
     def agent(v: StubView) -> dict[str, Any]:
         seen.append(
-            (v.env["AGENTTRIAL_UNIT"], v.env["AGENTTRIAL_ROUND"], v.env["AGENTTRIAL_ATTEMPT"])
+            (v.env["AGENTTRIAL_UNIT"], v.env["AGENTTRIAL_TRY"], v.env["AGENTTRIAL_ATTEMPT"])
         )
         return {"status": "pass", "summary": "ok"}
 
@@ -112,14 +110,14 @@ def test_stages_see_the_unit_round_and_attempt(tmp_path: Path) -> None:
     assert seen[:2] == [("task_01", "1", "1"), ("task_01", "2", "1")]
 
 
-def test_a_crash_in_the_middle_of_a_round_resumes_inside_that_round(tmp_path: Path) -> None:
+def test_a_crash_in_the_middle_of_a_try_resumes_inside_that_round(tmp_path: Path) -> None:
     class Halt(BaseException):
         pass
 
     state = {"halt": True}
 
     def gate(v: StubView) -> dict[str, Any]:
-        rnd = int(v.env["AGENTTRIAL_ROUND"])
+        rnd = int(v.env["AGENTTRIAL_TRY"])
         if rnd == 2 and state["halt"]:
             raise Halt
         v.write("feedback/feedback.md", "" if rnd >= 2 else "no")
@@ -131,12 +129,12 @@ def test_a_crash_in_the_middle_of_a_round_resumes_inside_that_round(tmp_path: Pa
     with pytest.raises(Halt):
         h.run()
     st = read_json(h.run_dir / "state.yaml")["spec"]
-    assert st["round"] == 2 and st["stages"]["gate"]["status"] == "running"
+    assert st["try"] == 2 and st["stages"]["gate"]["status"] == "running"
     state["halt"] = False
     summary = h.run(resume=True)
     assert summary.tasks_done == ["task_01", "task_02"]
     agents_task1 = [r for r in summary.stages("task_01") if r["stage"] == "agent"]
-    assert [r["round"] for r in agents_task1] == [1, 2]  # the agent of round 2 did not run again
+    assert [r["try"] for r in agents_task1] == [1, 2]  # the agent of try 2 did not run again
 
 
 def test_loop_shape_and_decider_are_checked_at_compile_time() -> None:

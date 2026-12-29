@@ -48,7 +48,7 @@ Every decision the assistant made without asking, each with its reason and how t
 - Temperature (or omitted) and max response tokens:
 - Prices, USD per 1M tokens (uncached input / cached input / output) and date read, or `n/a` accepted:
 - Budget ceiling (money, time):
-- Limits for all paths (max rounds / max task tokens):
+- Limits for all paths (max tries / max task tokens):
 - Identical across paths (list):
 
 ## 7. Locations
@@ -71,8 +71,8 @@ Every decision the assistant made without asking, each with its reason and how t
 ## 10. Run plan (run-experiment)
 - Run mode (default: one type of run at a time; or all at once, or in parallel):
 - Who runs the commands (assistant or user):
-- Pilot result (rounds per task, cost per round, date):
-- Estimate (paths x replicates x tasks x rounds x cost per round) and approval:
+- Pilot result (tries per task, cost per try, date):
+- Estimate (paths x replicates x tasks x tries x cost per try) and approval:
 - Approved commands (one per path and replicate, in order):
 
 ## 11. Run log (run-experiment)

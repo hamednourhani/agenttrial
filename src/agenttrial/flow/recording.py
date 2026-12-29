@@ -20,7 +20,7 @@ class Recorder:
 
     def attempt_dir(self, unit: str, kind: str, stage: str, attempt: int, rnd: int = 0) -> Path:
         base = self.root / self.unit_dir(unit, kind) / stage
-        return (base / f"round-{rnd}" if rnd else base) / f"attempt-{attempt}"
+        return (base / f"try-{rnd}" if rnd else base) / f"attempt-{attempt}"
 
     def fresh_result_dir(
         self, unit: str, kind: str, stage: str, attempt: int, rnd: int = 0
@@ -32,14 +32,14 @@ class Recorder:
         return out
 
     def latest_result_dir(self, unit: str, kind: str, stage: str) -> Path | None:
-        """The newest attempt of the newest round, or None when the stage has not run."""
+        """The newest attempt of the newest try, or None when the stage has not run."""
         base = self.root / self.unit_dir(unit, kind) / stage
         if not base.is_dir():
             return None
         found: list[tuple[int, int, Path]] = []
         for path in base.glob("attempt-*"):
             found.append((0, int(path.name.split("-")[1]), path))
-        for path in base.glob("round-*/attempt-*"):
+        for path in base.glob("try-*/attempt-*"):
             found.append((int(path.parent.name.split("-")[1]), int(path.name.split("-")[1]), path))
         return max(found)[2] / "result" if found else None
 

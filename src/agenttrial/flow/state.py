@@ -32,7 +32,7 @@ class FlowState:
     stop_reason: str | None = None
     last_commit: str | None = None
     base_commit: str | None = None
-    round: int = 0
+    try_no: int = 0
     stalled: bool = False
     stages: dict[str, StageProgress] = field(default_factory=dict)
 
@@ -53,7 +53,7 @@ class FlowState:
             spec["last_commit"] = self.last_commit
         if self.base_commit:
             spec["base_commit"] = self.base_commit
-        spec.update({"round": self.round, "stalled": self.stalled})
+        spec.update({"try": self.try_no, "stalled": self.stalled})
         return {"kind": "FlowState", "version": "v1", "name": self.name, "spec": spec}
 
     @classmethod
@@ -69,7 +69,7 @@ class FlowState:
             stop_reason=spec.get("stop_reason"),
             last_commit=spec.get("last_commit"),
             base_commit=spec.get("base_commit"),
-            round=spec.get("round", 0),
+            try_no=spec.get("try", 0),
             stalled=spec.get("stalled", False),
             stages={
                 n: StageProgress(s["attempts"], s["status"]) for n, s in spec["stages"].items()

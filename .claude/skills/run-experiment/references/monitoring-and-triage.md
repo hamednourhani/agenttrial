@@ -19,7 +19,7 @@ Read at steps 3 and 4. The authoritative lists are in [docs/reference/cli.md](..
 | `running` | A live process holds the run lock | Progress; nothing to do | Wait |
 | `partial` | Some tasks done, stopped between tasks (for example a `--tasks` slice) | How many remain | Ask whether to continue |
 | `interrupted` | Stopped inside a task (the process died or was killed) | The last task restarts from its start | Resume |
-| `stalled` | A task used all its rounds without a pass, or a stage error stopped its loop | Which task | See exit `6` |
+| `stalled` | A task used all its tries without a pass, or a stage error stopped its loop | Which task | See exit `6` |
 | `finished` | Every task and phase is done | Done ("done" is not "good") | Report |
 
 ## 3. Exit codes
@@ -37,8 +37,8 @@ Read at steps 3 and 4. The authoritative lists are in [docs/reference/cli.md](..
 
 ## 4. Exit `6`: a stall is a result
 
-1. Report the task, the number of rounds used, and the last gate summary (`results/tasks/<task>/gate/.../result/result.json`).
-2. Explain the options: leave it as a recorded stall (honest, comparable), or resume with a higher `--max-rounds`.
+1. Report the task, the number of tries used, and the last gate summary (`results/tasks/<task>/gate/.../result/result.json`).
+2. Explain the options: leave it as a recorded stall (honest, comparable), or resume with a higher `--max-tries`.
 3. A raise is a deviation. Recommend using the same limit on comparable arms, or state the deviation in the write-up. Never raise limits on one arm silently.
 4. A task that stopped on a brake (`RT_BRAKE_TOKEN_CAP`, `RT_BRAKE_TASK_TIMEOUT`) is also a recorded result, not a failure of the model; say which brake.
 

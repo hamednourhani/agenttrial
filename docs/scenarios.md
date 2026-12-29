@@ -37,12 +37,12 @@ The workspace is shared and persists, so `src/` from task 1 is still there when 
 
 ## S4. The gate fails and the agent must try again (phase 2)
 
-Today's loop: the gate says fail, the agent gets capped feedback, tries again, up to N rounds. In this model the gate writes a capped `feedback/` folder into the workspace, and the agent's `read` list includes it on the next round.
+Today's loop: the gate says fail, the agent gets capped feedback, tries again, up to N tries. In this model the gate writes a capped `feedback/` folder into the workspace, and the agent's `read` list includes it on the next try.
 ```yaml
   - agent: {read: [task.md, prompts, feedback], write: [src]}
   - tests: {read: [src, scenarios], write: [build, feedback]}
 ```
-In the flow this is a `loop` group (ADR-0022): `loop: {max_rounds: 5, decides: tests, stages: [agent, tests]}`. The gate writes the capped `feedback/` folder, and the agent's `read` list includes it.
+In the flow this is a `loop` group (ADR-0022): `loop: {max_tries: 5, decides: tests, stages: [agent, tests]}`. The gate writes the capped `feedback/` folder, and the agent's `read` list includes it.
 **Verdict: Works.** Built: the loop, the deciding stage, stalls and the time brake.
 
 ## S5. A stage crashes or times out

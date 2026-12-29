@@ -35,8 +35,8 @@ flowchart LR
 ```
 
 - **Phase 1, blind.** The runner runs the stages in order and records each result. It knows folders, statuses and numbers; it does not know what is right.
-- **Phase 2, loops.** A `loop` runs its stages again (round 2, 3, ...) until its `decides` stage reports `pass`, or `max_rounds` is reached. The runner reads only that one status. Running out of rounds is a **stall**: the run stops, keeps everything, and resumes with the same command.
-- **Brakes.** A task has a time limit and a loop has a round limit; the runner reads no result for either. A brake stops a task and notes why; it is not a fail. A stage that spends keeps its own budget.
+- **Phase 2, loops.** A `loop` runs its stages again (try 2, 3, ...) until its `decides` stage reports `pass`, or `max_tries` is reached. The runner reads only that one status. Running out of tries is a **stall**: the run stops, keeps everything, and resumes with the same command.
+- **Brakes.** A task has a time limit and a loop has a try limit; the runner reads no result for either. A brake stops a task and notes why; it is not a fail. A stage that spends keeps its own budget.
 - **Retries.** A stage can be retried for the outcomes the flow names (for example a timeout), from a clean copy of its folders.
 
 The runner talks to a stage only through the `Environment` contract: a command, the folders to expose, environment variables, a timeout, limits. A stage writes `result.json` (`status`, `summary`, optional `details` and `usage`) and the runner stores it per attempt.

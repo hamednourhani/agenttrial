@@ -35,7 +35,7 @@ class LoopDef:
     """A group of stages that repeats until its deciding stage passes or a limit is reached."""
 
     id: str
-    max_rounds: int
+    max_tries: int
     decides: str
 
 

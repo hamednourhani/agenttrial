@@ -26,7 +26,7 @@ def _stage(stage: str, status: str, usage: Any, decides: bool = False) -> dict[s
         "unit": "t1",
         "stage": stage,
         "decides": decides,
-        "round": 1,
+        "try": 1,
         "status": status,
         "summary": "s",
         "usage": usage,
@@ -44,9 +44,9 @@ def test_usage_is_summed_by_the_key_names_the_stages_chose(tmp_path: Path) -> No
     )
     rows = task_rows(run_dir)
     assert rows[0]["usage"] == {"mana": 7, "gold": 0.5}
-    assert rows[0]["rounds"] == 1 and rows[0]["final"] == "pass"
+    assert rows[0]["tries"] == 1 and rows[0]["final"] == "pass"
     text = render_report("e", "a", "r", run_dir)
-    assert "| unit | rounds | deciding stage ended | first pass | gold | mana |" in text
+    assert "| unit | tries | deciding stage ended | first pass | gold | mana |" in text
     assert "| t1 | 1 | pass | 1 | 0.5000 | 7 |" in text
     assert "Totals: gold 0.5000, mana 7" in text
 

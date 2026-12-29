@@ -19,6 +19,6 @@ class ForkSpec:
 class RunOptions:
     """What may change between invocations of the same frozen run (operational limits)."""
 
-    max_rounds: int | None = None
+    max_tries: int | None = None
     until: str | None = None  # stop after this task
     fork: ForkSpec | None = None

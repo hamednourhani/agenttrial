@@ -41,12 +41,12 @@ Run the same command again. A finished task is never repeated.
 
 | It stopped with | Meaning | What to do |
 | --- | --- | --- |
-| exit 6 | a task stalled (no pass in `max_rounds`, or a stage error in the loop) | run the same command again; the task restarts from its start, and the old attempt's results are kept under `results/stalled/` |
+| exit 6 | a task stalled (no pass in `max_tries`, or a stage error in the loop) | run the same command again; the task restarts from its start, and the old attempt's results are kept under `results/stalled/` |
 | exit 7 | infrastructure: a stage crashed or timed out, or Docker, git or an image is missing | fix the machine, run the same command again |
 | exit 5 | a conflict: another process holds the run, the suite or blueprint changed (at `build`), an arm's folder changed, or the `--tasks` range is already finished | read the message; use a new `--arm` for a changed treatment |
 | exit 0 with `--tasks` | you asked for part of the tasks | give the next range, or drop `--tasks` |
 
-Raise the round limit when resuming with `--max-rounds`; it is operational and may differ between invocations. The treatment may not change, and `run` never rebuilds.
+Raise the try limit when resuming with `--max-tries`; it is operational and may differ between invocations. The treatment may not change, and `run` never rebuilds.
 
 ## Fork
 
@@ -71,11 +71,11 @@ uv run agenttrial status --runs-root ~/runs --experiment guide-test
 uv run agenttrial report --runs-root ~/runs --experiment guide-test
 ```
 
-`REPORT.md` per run lists, for every task: rounds, how the stage that ends the loop finished, tokens and cost (when the stages reported them). Details a stage wrote (for example which earlier checks now fail) are in its `result.json` under `results/`. The code the run produced is in `code/<arm>/<run>/`. Read the numbers honestly: one run per arm is a single sample, a stall or a null result is a result, and usage is self-reported by the stage. See [observability](../reference/observability.md) for every file.
+`REPORT.md` per run lists, for every task: tries, how the stage that ends the loop finished, tokens and cost (when the stages reported them). Details a stage wrote (for example which earlier checks now fail) are in its `result.json` under `results/`. The code the run produced is in `code/<arm>/<run>/`. Read the numbers honestly: one run per arm is a single sample, a stall or a null result is a result, and usage is self-reported by the stage. See [observability](../reference/observability.md) for every file.
 
 ## Cost control
 
 - Run the free stub first.
 - Use `--tasks` for a first look.
-- Check the stage's own budget (the Python agent stage stops spending at `MAX_TASK_TOKENS`, 20 million per task by default) and `--max-rounds`.
+- Check the stage's own budget (the Python agent stage stops spending at `MAX_TASK_TOKENS`, 20 million per task by default) and `--max-tries`.
 - Keep keys in your shell: a stage's `pass_env` names the variable it takes from the host; the value is never written to a file or a command line.

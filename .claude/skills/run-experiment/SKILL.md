@@ -53,9 +53,9 @@ Say "run the experiment" (and point to the plan if it is not in the current fold
 **Why:** this is the only moment money is spent, so it is the only moment you ask.
 **Do:**
 - If the plan names no results folder, propose a full path (recommended: outside the suites repository) and include it as the one extra question here. Otherwise carry it over.
-- Estimate: `runs x tasks x rounds_per_task x cost_per_round` from what is known. If prices are unknown, say cost shows `n/a` and give the number of model calls and the stage's own token budget instead. Run a small pilot first (first slice, with `--tasks task_01..task_03`) only when the full plan is large (more than about 10 runs or more than about 5 tasks per run) or the cost is unknown and large; include the pilot in the same message.
+- Estimate: `runs x tasks x tries_per_task x cost_per_try` from what is known. If prices are unknown, say cost shows `n/a` and give the number of model calls and the stage's own token budget instead. Run a small pilot first (first slice, with `--tasks task_01..task_03`) only when the full plan is large (more than about 10 runs or more than about 5 tasks per run) or the cost is unknown and large; include the pilot in the same message.
 - Send **one** message: what will run in plain words (for example "6 runs, 3 without the fact sheet and 3 with it"), the estimate, what happens first (for example "save the suite in git"), and the default way of running (**one type of run at a time, I run the commands, I report after each**). End with "Start?". Change the way of running only if the user asks (all in one go, in parallel, or the user runs the commands).
-- Build every command with the plan's flags, and **always `agenttrial build` the experiment once, before the first `run`** (it checks everything, freezes the snapshot, builds the images and shows what to run next). Arms are not built: the first `run` of an arm gets its folder with `--treatment` and freezes it. Treatment flags must be identical on every command of an arm; the limit flag `--max-rounds` is repeated on each command so every run is comparable. Record the command list in section 10 of `EXPERIMENT.md`. Add `--yes` only after the user approved the plan the runner prints (the access matrix).
+- Build every command with the plan's flags, and **always `agenttrial build` the experiment once, before the first `run`** (it checks everything, freezes the snapshot, builds the images and shows what to run next). Arms are not built: the first `run` of an arm gets its folder with `--treatment` and freezes it. Treatment flags must be identical on every command of an arm; the limit flag `--max-tries` is repeated on each command so every run is comparable. Record the command list in section 10 of `EXPERIMENT.md`. Add `--yes` only after the user approved the plan the runner prints (the access matrix).
 
 **Done when:** the user said yes (or "I will run it").
 
@@ -74,7 +74,7 @@ Say "run the experiment" (and point to the plan if it is not in the current fold
 **Why:** a stalled or interrupted run is a result, and any change to continue it is a recorded deviation.
 **Do:** for each non-zero exit use the table in `references/monitoring-and-triage.md`:
 - `7` (infrastructure): fix the machine problem if you can (start Docker, build the image), then resume the same run once, telling the user; if it repeats, stop and explain.
-- `6` (a task stalled): leave it as a recorded result by default. Ask only if resuming with a higher `--max-rounds` would help the user's goal, and say it changes how the results compare.
+- `6` (a task stalled): leave it as a recorded result by default. Ask only if resuming with a higher `--max-tries` would help the user's goal, and say it changes how the results compare.
 - `5`, `4`, `3`, `2`, `1`: stop, explain the cause in one or two lines, fix flag or path mistakes yourself, and never delete locks or snapshots.
 - A run that was invalid because of your own command mistake may be re-run as a new run id; say so and keep the invalid run in the write-up.
 

@@ -95,7 +95,7 @@ Results and `--json` go to standard output; logs to standard error. Exit codes `
 ## Going further (advanced)
 
 - **Other languages or stages:** a flow is YAML and the runner knows no stage by name. Write a blueprint (its `blueprint.yaml`, flow, stage files, environments, programs and images); the [agenttrial-blueprints](https://github.com/hamednourhani/agenttrial-blueprints) catalog has Python, TypeScript, Go and Java ones to copy. See the [starter README](blueprints/starter/README.md) and the [schemas](schemas/README.md).
-- **Limits and brakes:** `--max-rounds`, a time limit per task, per-stage timeouts and retries, CPU and memory limits per stage. A stage that spends (a model) keeps its own budget.
+- **Limits and brakes:** `--max-tries`, a time limit per task, per-stage timeouts and retries, CPU and memory limits per stage. A stage that spends (a model) keeps its own budget.
 - **Upgrading from 0.x:** version 1 cannot read runs made by 0.x (it names them and refuses); open them with 0.7.x. A 0.x suite is not read by version 1; write a new suite for a blueprint (a migration helper is planned). See the [changelog](CHANGELOG.md).
 
 ## Learn more

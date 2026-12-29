@@ -62,7 +62,7 @@ uv run agenttrial status --runs-root ~/runs --experiment try-01
 uv run agenttrial report --runs-root ~/runs --experiment try-01
 ```
 
-`report` writes `REPORT.md` for every run (rounds, how the deciding stage ended, and whatever numbers the stages reported, such as tokens and cost). The files a run produced are in `~/runs/try-01/code/<arm>/<run>/`. "done" means the runner finished, not that the work was good: read the report.
+`report` writes `REPORT.md` for every run (tries, how the deciding stage ended, and whatever numbers the stages reported, such as tokens and cost). The files a run produced are in `~/runs/try-01/code/<arm>/<run>/`. "done" means the runner finished, not that the work was good: read the report.
 
 ## 6. Make your own suite
 
@@ -78,7 +78,7 @@ A suite never holds a flow, stages or environments. If you need another flow, wr
 
 - **Compare setups:** a second arm folder in the same experiment, run with its own `--arm` and `--treatment` and no new `build` (for example the first one plus a context guide listed under `files:`); arms never share a workspace. See [running experiments](experiments.md).
 - **Fork:** `--fork-from other-arm:run-01@task_05 --run-id run-02` starts from another run's code after `task_05`; `--fork-from other-experiment/arm:run-01@task_05` takes it from another experiment built from the same suite and blueprint.
-- **Limits:** `--max-rounds` (rounds per task; `--max-iters` still works). A stage's own budget (the Python agent's `MAX_TASK_TOKENS`) is set in its `run.env`.
+- **Limits:** `--max-tries` (tries per task; `--max-iters` still works). A stage's own budget (the Python agent's `MAX_TASK_TOKENS`) is set in its `run.env`.
 - **Your own flow, stages or language:** write or copy a blueprint (see the [starter README](../../blueprints/starter/README.md)), or read [the schemas](../../schemas/README.md) and [ADR-0013](../adr/0013-flow-runner-and-stage-model.md).
 - **All commands and flags:** [cli.md](../reference/cli.md).
 
@@ -113,7 +113,7 @@ name: default
 spec:
   task:
     - loop:
-        max_rounds: 3
+        max_tries: 3
         decides: gate
         stages:
           - stage: agent
@@ -172,7 +172,7 @@ spec:
 **`programs/agent.py`**
 
 ```python
-"""Stub agent: writes the answer its script lists for this task and round. No model, no key."""
+"""Stub agent: writes the answer its script lists for this task and try. No model, no key."""
 
 from __future__ import annotations
 
@@ -184,7 +184,7 @@ from pathlib import Path
 def main() -> None:
     workspace = Path(os.environ["AGENTTRIAL_WORKSPACE"])
     unit = os.environ["AGENTTRIAL_UNIT"]
-    round_number = int(os.environ.get("AGENTTRIAL_ROUND", "1"))
+    try_number = int(os.environ.get("AGENTTRIAL_TRY", "1"))
     script_path = workspace / os.environ.get("SCRIPT", "stub/script.json")
     result = Path(os.environ["AGENTTRIAL_RESULT_DIR"]) / "result.json"
     if not script_path.is_file():
@@ -195,13 +195,13 @@ def main() -> None:
         if not answers:
             out = {"status": "fail", "summary": f"the script has no answer for {unit}"}
         else:
-            answer = answers[min(max(round_number - 1, 0), len(answers) - 1)]
+            answer = answers[min(max(try_number - 1, 0), len(answers) - 1)]
             target = workspace / "code" / "answers" / f"{unit}.txt"
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(answer, encoding="utf-8")
             out = {
                 "status": "pass",
-                "summary": f"wrote the answer for {unit} (round {round_number})",
+                "summary": f"wrote the answer for {unit} (try {try_number})",
                 "usage": {"steps": 1},
             }
     result.write_text(json.dumps(out), encoding="utf-8")
@@ -336,7 +336,7 @@ kind: Treatment
 version: v6
 name: wrong
 spec:
-  description: "The stub never gets task_01 right: the loop runs out its rounds and stalls."
+  description: "The stub never gets task_01 right: the loop runs out its tries and stalls."
   stages:
     agent:
       read_add: [stub]

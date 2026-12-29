@@ -220,7 +220,7 @@ def read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def loop_bundle(max_rounds: int = 3) -> dict[str, Any]:
+def loop_bundle(max_tries: int = 3) -> dict[str, Any]:
     """The suite with the task phase as a loop: agent and gate, then a metrics stage."""
     b = bundle()
     names = ("agent", "gate", "metrics")
@@ -228,7 +228,7 @@ def loop_bundle(max_rounds: int = 3) -> dict[str, Any]:
     task = [
         {
             "loop": {
-                "max_rounds": max_rounds,
+                "max_tries": max_tries,
                 "decides": "gate",
                 "stages": [
                     entry("agent", ["task.md", "prompts", "feedback"], ["src"]),
@@ -243,21 +243,21 @@ def loop_bundle(max_rounds: int = 3) -> dict[str, Any]:
     return b
 
 
-def loop_behaviors(pass_on_round: int | dict[str, int]) -> dict[str, Any]:
-    """Agent writes code and reads the feedback; the gate passes from the given round on."""
+def loop_behaviors(pass_on_try: int | dict[str, int]) -> dict[str, Any]:
+    """Agent writes code and reads the feedback; the gate passes from the given try on."""
 
     def agent(v: StubView) -> dict[str, Any]:
         seen = v.read("feedback/feedback.md") if v.exists("feedback/feedback.md") else ""
-        rnd = int(v.env["AGENTTRIAL_ROUND"])
-        v.write("src/main.go", f"round {rnd} saw: {seen}\n")
-        return {"status": "pass", "summary": f"round {rnd}"}
+        rnd = int(v.env["AGENTTRIAL_TRY"])
+        v.write("src/main.go", f"try {rnd} saw: {seen}\n")
+        return {"status": "pass", "summary": f"try {rnd}"}
 
     def gate(v: StubView) -> dict[str, Any]:
-        rnd = int(v.env["AGENTTRIAL_ROUND"])
-        limit = pass_on_round if isinstance(pass_on_round, int) else pass_on_round[v.unit]
+        rnd = int(v.env["AGENTTRIAL_TRY"])
+        limit = pass_on_try if isinstance(pass_on_try, int) else pass_on_try[v.unit]
         ok = rnd >= limit
-        v.write("feedback/feedback.md", "" if ok else f"failed in round {rnd}")
-        return {"status": "pass" if ok else "fail", "summary": f"gate round {rnd}"}
+        v.write("feedback/feedback.md", "" if ok else f"failed in try {rnd}")
+        return {"status": "pass" if ok else "fail", "summary": f"gate try {rnd}"}
 
     def metrics(v: StubView) -> dict[str, Any]:
         v.write("metrics/m.json", "{}")

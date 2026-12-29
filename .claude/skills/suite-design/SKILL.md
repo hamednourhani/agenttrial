@@ -57,7 +57,7 @@ Mention in one more line that extra stages (a judge) and limits can be changed l
 
 **Why:** one variable and one outcome make a result readable.
 **Do:**
-- Ask for the goal only if it is missing. Restate it silently as a hypothesis with one variable (a guide, facts, a prompt or skill text, a model, or a limit) and one primary outcome. Default outcome: scenarios passed, plus rounds and tokens.
+- Ask for the goal only if it is missing. Restate it silently as a hypothesis with one variable (a guide, facts, a prompt or skill text, a model, or a limit) and one primary outcome. Default outcome: scenarios passed, plus tries and tokens.
 - **Check fit.** The Python blueprint tests a system built by the agent: a Python package whose `create_system()` returns an object with `handle(request) -> dict`. If the goal needs another language, another kind of system, or an answer graded as free text, say so in one line and offer the nearest design. For example, a fact question becomes a system that returns one word per question, so exact matching grades it. Another language: use the TypeScript, Go or Java blueprint from the catalog (same scenario files, JSON lines over stdin and stdout); any other language is a new blueprint (a checks image and the two settings `BUILD_COMMAND` and `RUN_COMMAND`, see the TypeScript blueprint as the smallest example), an advanced step to offer only if the user needs it.
 - Map the goal to measures with `references/experiment-design.md`.
 
@@ -72,7 +72,7 @@ Mention in one more line that extra stages (a judge) and limits can be changed l
 - Decide the number and order of tasks with `references/task-splitting.md`. Default: one task for a single-fact or single-capability question; a pilot of 5 to 8 tasks for questions about accumulation, and a longer sequence only when the user asked for one.
 - Write the scenarios (read `references/scenario-writing.md`), including at least one that stays true for every path. Build a coverage table: rule, task, scenario.
 - Explain it in plain language once, briefly: what each task asks, what each check proves, and why this order. Put the full table in `EXPERIMENT.md`.
-- Check for leaks: if gate feedback would reveal expected values, plan one round per task (step 4).
+- Check for leaks: if gate feedback would reveal expected values, plan one try per task (step 4).
 
 **Done when:** interface, brief, task list, scenarios, and coverage table are drafted and recorded.
 
@@ -83,7 +83,7 @@ Mention in one more line that extra stages (a judge) and limits can be changed l
 - Default: two arms, a control with nothing extra and one treatment; three repeats of each. Three arms only for an ablation. Keep the control.
 - Write one **arm folder** per arm (a `treatment.yaml` plus the files it brings; start from the blueprint's `treatment-templates/model/`), and any context file the treatment needs (for example a fact sheet or guide) from the user's material, one concern per file; ask for a path only if the user must supply the content. Store arm folders and guides outside the suite.
 - Provider and model: infer from the key variable names, earlier experiments, and the user's words. Ask only if more than one fits, or none. Pricing unknown means cost shows `n/a`; do not ask for prices unless the user cares about cost.
-- Limits for all runs, from the experiment design playbook (`--max-rounds 1` when feedback would leak expected values).
+- Limits for all runs, from the experiment design playbook (`--max-tries 1` when feedback would leak expected values).
 
 **Done when:** settings are recorded in `EXPERIMENT.md`, each with its reason.
 
@@ -100,13 +100,13 @@ Mention in one more line that extra stages (a judge) and limits can be changed l
 **Do:**
 1. Say which files you are creating and where, then copy the chosen blueprint's example suite from the catalog (or `templates/suite/` for the dummy) to the suite folder and replace the tasks (`tasks/`), the list in `suite.yaml`, the brief (`prompts/standing_brief.md`) and the hidden scenarios (what the blueprint's `needs` lists, for example `files/checks/`). Settings of the system under test (for example `PACKAGE`, `TARGET`, `BUILD_COMMAND`) live in the blueprint's stage files: follow its conventions, or change them for an arm with `stages.<stage>.run.env` in the arm folder. Write the guide files and `EXPERIMENT.md`. Remove `treatments/stub/` (its script belongs to the example tasks).
 2. Loop until clean: Run: `agenttrial validate <suite> --blueprint <blueprint-folder>`. Fix problems using `references/validate-errors.md`. Then Run: `agenttrial inspect <suite> --blueprint <blueprint-folder>` and confirm the stage that writes the code cannot read the checks folder.
-3. **Prove it, free and offline:** write a reference stub script (format: the stub script of the blueprint's example suite, `treatments/stub/stub/script.json`), put it in an arm folder next to a copy of `templates/suite/treatments/stub/treatment.yaml` (name it `reference`), and build and run it into a scratch results folder: `agenttrial build --runs-root <scratch-dir> --experiment <proof-id> --suite <suite> --blueprint <blueprint-folder>`, then `agenttrial run --runs-root <scratch-dir> --experiment <proof-id> --arm reference --treatment <reference-arm-folder> --max-rounds 1 --yes`. Every check must pass. Then run a deliberately wrong variant per important rule with `--max-rounds 1`; each must fail at the intended check.
+3. **Prove it, free and offline:** write a reference stub script (format: the stub script of the blueprint's example suite, `treatments/stub/stub/script.json`), put it in an arm folder next to a copy of `templates/suite/treatments/stub/treatment.yaml` (name it `reference`), and build and run it into a scratch results folder: `agenttrial build --runs-root <scratch-dir> --experiment <proof-id> --suite <suite> --blueprint <blueprint-folder>`, then `agenttrial run --runs-root <scratch-dir> --experiment <proof-id> --arm reference --treatment <reference-arm-folder> --max-tries 1 --yes`. Every check must pass. Then run a deliberately wrong variant per important rule with `--max-tries 1`; each must fail at the intended check.
 
 **Done when:** `validate` says valid, the reference passes everything, and each wrong variant fails where intended.
 
 ## Step 7: Hand off and give feedback
 
-**Why:** the user should see what was decided on their behalf, and the run should start without another round of questions.
+**Why:** the user should see what was decided on their behalf, and the run should start without another set of questions.
 **Do:** send one short message: what was built, where the files are, and the list "Decided for you" (at most six lines: task and checks, runs and repeats, provider and model, limits, anything unusual) with how to change any of it. Then continue straight into the **run-experiment** skill; its spend gate is the next and only question.
 
 **Done when:** the feedback message was sent and run-experiment has started (or the user said they want to run later, in which case leave the file locations and exact commands).

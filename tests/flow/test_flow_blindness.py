@@ -38,7 +38,7 @@ CORE_KEYS = {
     "flow", "suite", "blueprint", "needs", "task_file", "tasks", "task", "id", "file", "files",
     "from", "to",
     "canaries", "label", "path", "phase", "stage", "stages", "read", "write", "results",
-    "loop", "max_rounds", "decides", "limits", "task_timeout_seconds", "limit",
+    "loop", "max_tries", "decides", "limits", "task_timeout_seconds", "limit",
     # stage file
     "environment", "run", "timeout_seconds", "retry", "max_attempts", "when", "unenforced",
     # treatment
@@ -48,7 +48,7 @@ CORE_KEYS = {
     # the compiled form and the frozen document
     "entries", "envs", "loops", "host",
     # the state file and the record
-    "attempts", "base_commit", "frozen_hash", "last_commit", "position", "round", "stalled",
+    "attempts", "base_commit", "frozen_hash", "last_commit", "position", "try", "stalled",
     "stop_reason", "task_elapsed_seconds", "tasks_done", "event", "reason", "unit",
 }  # fmt: skip
 
@@ -157,7 +157,7 @@ def test_every_name_in_the_contract_has_a_reason() -> None:
 
 def _record(summary: Any) -> list[tuple[Any, ...]]:
     return [
-        (r["event"], r.get("round"), r.get("attempt"), r.get("status"), r.get("check"))
+        (r["event"], r.get("try"), r.get("attempt"), r.get("status"), r.get("check"))
         for r in summary.records
         if r["event"] in ("stage", "stop", "decided")
     ]
@@ -197,7 +197,7 @@ def _renamed(b: dict[str, Any], mapping: dict[str, str]) -> dict[str, Any]:
 
 def test_renaming_every_stage_changes_nothing_the_runner_does(tmp_path: Path) -> None:
     mapping = {"agent": "s1", "gate": "s2", "metrics": "s3"}
-    plain = loop_bundle(max_rounds=3)
+    plain = loop_bundle(max_tries=3)
     renamed = _renamed(plain, mapping)
     behaviors = loop_behaviors(2)
 
@@ -227,7 +227,7 @@ def test_whatever_a_stage_reports_in_usage_and_details_is_stored_and_never_acted
     rows = [r for r in summary.stages("task_01") if r["stage"] == "agent"]
     assert [r["usage"] for r in rows] == [odd_usage, odd_usage]
     assert all(r["check"] is None for r in rows)  # a stage's own "check" never becomes the runner's
-    stored = h.run_dir / "results/tasks/task_01/agent/round-1/attempt-1/result/result.json"
+    stored = h.run_dir / "results/tasks/task_01/agent/try-1/attempt-1/result/result.json"
     assert '"mana": 7' in stored.read_text(encoding="utf-8")
 
 

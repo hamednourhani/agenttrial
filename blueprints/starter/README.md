@@ -9,13 +9,13 @@ Real blueprints (Python, Go, Java, TypeScript, and more to come) are in the cata
 ```
 for each task:
 
-  +---------- loop: up to 3 rounds, stops when the gate passes ----------+
+  +---------- loop: up to 3 tries, stops when the gate passes ----------+
   |                                                                       |
   |   agent ------------------------> gate -----+                         |
   |     ^   (stub: writes the answer      (every answer so far must      |
   |     |    its script lists)             equal the hidden expected one) |
   |     |                                       | fail: feedback goes back |
-  |     +---------------------------------------+ to the agent next round  |
+  |     +---------------------------------------+ to the agent next try  |
   +-----------------------------------------------------------------------+
 ```
 
@@ -23,7 +23,7 @@ for each task:
 
 | Stage | Environment | Reads | Writes | What it does |
 | --- | --- | --- | --- | --- |
-| `agent` | `local` (host) | the task, the brief, the feedback, the arm's script | `code`, `agent-state` | Writes the answer its script lists for this task and round. No model. |
+| `agent` | `local` (host) | the task, the brief, the feedback, the arm's script | `code`, `agent-state` | Writes the answer its script lists for this task and try. No model. |
 | `gate` | `local` (host) | `code`, `checks` | `feedback/gate` | Compares every answer so far with the hidden expected answers. Its status decides the loop. |
 
 The `local` environment is the **host**: it runs on your machine and enforces nothing (the plan says so). Use a container environment for any stage that runs a model or code you do not trust.

@@ -17,7 +17,7 @@ Results and `--json` go to standard output; progress and warnings go to standard
 
 1. **New experiment:** `agenttrial build --suite <path> --blueprint <blueprint-root> --runs-root <dir> --experiment <id>`, once. It compiles the suite with its blueprint first (a bad one creates nothing), freezes both, builds the images and prints the next command.
 2. **First run of an arm:** `agenttrial run --runs-root <dir> --experiment <id> --arm <name> --treatment <folder>` (a folder with a `treatment.yaml` whose `name` is the arm; omit it for an arm the suite ships). No new `build`. The arm is frozen when the plan is confirmed; if the run cannot start, no arm is made.
-3. **Resume or replicate:** repeat the same `run` command (a replicate adds `--run-id`). The round limit (`--max-rounds`) may change. A changed suite or blueprint is refused by `build` (exit 5); a different folder for a frozen arm is refused by `run` (exit 5): use a new arm.
+3. **Resume or replicate:** repeat the same `run` command (a replicate adds `--run-id`). The try limit (`--max-tries`) may change. A changed suite or blueprint is refused by `build` (exit 5); a different folder for a frozen arm is refused by `run` (exit 5): use a new arm.
 4. **Fork:** `run --arm <new> --treatment <folder> --run-id <new> --fork-from [<experiment>/]<arm>[:<run>][@<task>]`.
 
 ## 3. Read the exit code
@@ -30,7 +30,7 @@ Results and `--json` go to standard output; progress and warnings go to standard
 | `3` | Invalid suite, blueprint or arm | `agenttrial validate <suite> --blueprint <folder>` and fix every listed problem |
 | `4` | Not found, or `run` before `build` | check `--runs-root` and `--experiment`; run `agenttrial build` |
 | `5` | Conflict: exists, locked, suite or arm changed, finished range, or a run from the 0.x line | read the message; new arm for a changed treatment |
-| `6` | A task stalled (no pass in `max_rounds`, or a stage error in the loop) | read the last result; resume, maybe with a higher `--max-rounds` (and say so) |
+| `6` | A task stalled (no pass in `max_tries`, or a stage error in the loop) | read the last result; resume, maybe with a higher `--max-tries` (and say so) |
 | `7` | Infrastructure (a stage crashed or timed out, or Docker, git or an image is missing) | fix the machine, resume |
 
 ## 4. Safety and cost rules

@@ -44,7 +44,7 @@ STAGE_RESULT_READ: dict[str, str] = {
 # Stored verbatim (scrubbed) and never read by the runner.
 STAGE_RESULT_OPAQUE: tuple[str, ...] = ("details", "usage")
 
-# The brakes the flow can set. They watch a clock and count rounds; they read no result.
+# The brakes the flow can set. They watch a clock and count tries; they read no result.
 FLOW_LIMITS: dict[str, str] = {
     "task_timeout_seconds": "active time per task",
 }
@@ -52,7 +52,7 @@ FLOW_LIMITS: dict[str, str] = {
 # Variables the runner sets for every stage, whatever it is.
 FACTS: dict[str, str] = {
     "AGENTTRIAL_UNIT": "the task (or setup, finish) the stage runs for",
-    "AGENTTRIAL_ROUND": "the loop round, 0 outside a loop",
+    "AGENTTRIAL_TRY": "the loop try, 0 outside a loop",
     "AGENTTRIAL_ATTEMPT": "the attempt number",
 }
 # Set by an environment, not by the runner core: where the workspace and results are mounted.

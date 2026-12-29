@@ -37,7 +37,7 @@ The late cross-cutting tasks are where structural differences between arms tend 
 
 - Write the **reference implementation task by task** (step 6). If one task needs a very large change to the reference, it is too big: split it.
 - If the reference passes a task trivially and the scenarios barely exercise anything, it is too small or the scenarios are weak.
-- Aim for tasks a competent agent can finish within the default `--max-rounds` (10 in the blueprint); otherwise stalls will measure the limit, not the setup.
+- Aim for tasks a competent agent can finish within the default `--max-tries` (10 in the blueprint); otherwise stalls will measure the limit, not the setup.
 - Avoid tasks whose solution depends on information not stated in the brief or the task.
 
 ## 5. Scenario density

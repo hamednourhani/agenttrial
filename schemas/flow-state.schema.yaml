@@ -37,11 +37,11 @@ properties:
         minimum: 0
       stop_reason:
         description: Set when a blind brake ended the task.
-        enum: [task_timeout, max_rounds, stage_error]
+        enum: [task_timeout, max_tries, stage_error]
       stalled:
         description: A loop gave up or a brake ended it inside a loop. The run stopped (resumable).
         type: boolean
-      round: {type: integer, minimum: 0, description: The loop round in progress.}
+      try: {type: integer, minimum: 0, description: The loop try in progress.}
       base_commit:
         description: Commit at the start of the task; a stalled task restarts from it.
         type: string

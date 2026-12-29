@@ -51,7 +51,7 @@ def test_tasks_range_stops_early_and_the_next_call_continues(tmp_path: Path) -> 
 def test_a_task_that_never_passes_stalls_with_exit_6_and_resumes(tmp_path: Path) -> None:
     suite, blueprint = make_suite(tmp_path, tasks=1)
     agent_file = blueprint / "stages" / "agent.yaml"
-    agent_file.write_text(stage("agent", "agent.py", {"ROUNDS_NEEDED": "9"}), encoding="utf-8")
+    agent_file.write_text(stage("agent", "agent.py", {"TRIES_NEEDED": "9"}), encoding="utf-8")
     runs = tmp_path / "runs"
     assert build(runs, suite, blueprint) == 0
     assert run(runs) == 6

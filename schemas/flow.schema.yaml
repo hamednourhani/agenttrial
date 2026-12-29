@@ -6,7 +6,7 @@ description: >-
   folders it may read and write, and whose results it receives. This is the ONLY
   place where access is granted. The runner knows no roles: it does not know what
   a stage is, only the lists. Stages run in order. A `loop` group repeats its stages
-  until its deciding stage passes or `max_rounds` is reached (ADR-0022).
+  until its deciding stage passes or `max_tries` is reached (ADR-0022).
 type: object
 additionalProperties: false
 required: [kind, version, name, spec]
@@ -58,9 +58,9 @@ $defs:
       loop:
         type: object
         additionalProperties: false
-        required: [max_rounds, decides, stages]
+        required: [max_tries, decides, stages]
         properties:
-          max_rounds: {type: integer, minimum: 1}
+          max_tries: {type: integer, minimum: 1}
           decides:
             description: The stage of this loop whose pass ends the loop and passes the task.
             $ref: "#/$defs/slug"

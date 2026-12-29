@@ -113,7 +113,7 @@ class StageExecutor:
         info: dict[str, Any],
         log: str,
     ) -> list[Finding]:
-        where = f"{unit.name}/{entry.stage}/round-{rnd}/attempt-{n}"
+        where = f"{unit.name}/{entry.stage}/try-{rnd}/attempt-{n}"
         clean, found = self.scrubber.data(result, f"{where}/result")
         clean_log, more = self.scrubber.text(log, f"{where}/log")
         found += more
@@ -172,7 +172,7 @@ class StageExecutor:
                 "unit": unit.name,
                 "stage": entry.stage,
                 "decides": loop is not None and loop.decides == entry.stage,
-                "round": rnd,
+                "try": rnd,
                 "attempt": n,
                 "status": result["status"],
                 "summary": result["summary"],

@@ -11,8 +11,8 @@ from agenttrial.flowio.cli import main
 
 AGENT = """
 import json, os, pathlib
-unit, rnd = os.environ["AGENTTRIAL_UNIT"], int(os.environ["AGENTTRIAL_ROUND"])
-need = int(os.environ.get("ROUNDS_NEEDED", "1"))
+unit, rnd = os.environ["AGENTTRIAL_UNIT"], int(os.environ["AGENTTRIAL_TRY"])
+need = int(os.environ.get("TRIES_NEEDED", "1"))
 if rnd >= need:
     pathlib.Path("code").mkdir(exist_ok=True)
     pathlib.Path("code", unit + ".txt").write_text("done")
@@ -64,7 +64,7 @@ def make_suite(root: Path, tasks: int = 3) -> tuple[Path, Path]:
         doc("Blueprint", "v1", "tiny-blueprint", bp), encoding="utf-8"
     )
     loop = {
-        "max_rounds": 3,
+        "max_tries": 3,
         "decides": "gate",
         "stages": [
             {"stage": "agent", "read": ["task.md", "feedback", "scripts"], "write": ["code"]},

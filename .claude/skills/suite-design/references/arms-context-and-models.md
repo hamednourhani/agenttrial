@@ -14,7 +14,7 @@ An arm is a **folder**: `treatment.yaml` plus the files it brings. The `agenttri
 | Temperature, reasoning | `TEMPERATURE`, `REASONING_EFFORT` in the same `env` | sampling or reasoning effect |
 | Prices | `PRICE_INPUT_UNCACHED`, `PRICE_INPUT_CACHED`, `PRICE_OUTPUT` (USD per 1M tokens) | a cost in the report; keep identical across arms |
 
-`<stage>` is the name of the stage that talks to the model in this blueprint's flow (see its README); another flow names its own stage and settings. The key is never in the folder: the stage file lists the host variable it takes (`pass_env`), and you export it in the shell. `--max-rounds` is a flag of `run`; it may change on resume and must be disclosed. A stage's own budget (for example `MAX_TASK_TOKENS`) is part of its `run.env`, so it belongs to the arm. A treatment sets any stage value under `stages.<stage>.run`, and can also drop a key the stage would take (`pass_env: []`), as the stub arm does.
+`<stage>` is the name of the stage that talks to the model in this blueprint's flow (see its README); another flow names its own stage and settings. The key is never in the folder: the stage file lists the host variable it takes (`pass_env`), and you export it in the shell. `--max-tries` is a flag of `run`; it may change on resume and must be disclosed. A stage's own budget (for example `MAX_TASK_TOKENS`) is part of its `run.env`, so it belongs to the arm. A treatment sets any stage value under `stages.<stage>.run`, and can also drop a key the stage would take (`pass_env: []`), as the stub arm does.
 
 The suite itself never changes between arms. Anything about an arm (guide, model, prices) stays in its folder, outside the suite (or in the suite's `treatments/` folder if you want it shipped, which is not treatment in the suite's data). A different flow or stage change is also written in the treatment (see the schemas).
 
@@ -23,7 +23,7 @@ The suite itself never changes between arms. Anything about an arm (guide, model
 - **One concern per file** (for example `architecture.md`, `testing-rules.md`). It keeps ablations clean: an arm can drop one file.
 - **Order matters.** The stage reads the folder in sorted order. Decide the names once and keep them (`01-architecture.md`, `02-testing.md`).
 - **Text only, UTF-8.**
-- **Size is a cost.** Every round pays for the context tokens. Tell the user roughly how many tokens each guide adds (about 4 characters per token); the cost is reported, not hidden.
+- **Size is a cost.** Every try pays for the context tokens. Tell the user roughly how many tokens each guide adds (about 4 characters per token); the cost is reported, not hidden.
 - **No answers inside guides.** A guide gives general working rules, never hints about specific tasks or scenarios.
 - **Store the arm folders outside the suite** (for example `arms/` beside it). They are copied into the experiment when the arm is created, so later edits never change a finished or running arm.
 - **Control arm:** the same folder without the `files:` entry for context.

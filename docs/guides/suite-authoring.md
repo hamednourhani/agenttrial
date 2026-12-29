@@ -78,7 +78,7 @@ The rules the gate applies:
 - **Hooks.** An optional `hooks.py` can check extra invariants after a scenario passes (set `INVARIANT_HOOK` in `stages/gate.yaml` and `"run_hook": true` on the scenario). It runs inside the gate's child process.
 - **Isolation.** Each evaluation runs in a fresh child process with a timeout; a crash, hang or stray `print` cannot corrupt the verdict.
 
-If gate feedback would reveal expected values, set `--max-rounds 1` for the experiment (one attempt per task).
+If gate feedback would reveal expected values, set `--max-tries 1` for the experiment (one attempt per task).
 
 ## 5. Point the stages at your package
 
@@ -97,7 +97,7 @@ Then write a **reference stub script**: a JSON file with the correct files for e
 uv run agenttrial build --suite my-suite --blueprint <blueprint-folder> \
   --runs-root /tmp/proof --experiment proof
 uv run agenttrial run --runs-root /tmp/proof --experiment proof --arm reference \
-  --treatment arms/reference --max-rounds 1 --yes
+  --treatment arms/reference --max-tries 1 --yes
 ```
 
 The stub script format is the one in `examples/starter/treatments/stub/stub/script.json`: `{"schema_version": "1", "tasks": [{"task_id": ..., "files": {path: text}}, ...]}`, one entry per task.

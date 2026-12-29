@@ -17,7 +17,7 @@ RUNTIME_CHECKS: dict[str, str] = {
     "RT_SCRUB": "every output is scrubbed and findings are recorded without values",
     "RT_SKIPPED": "a stage that is turned off or not reached is recorded as skipped with a reason",
     "RT_BRAKE_TASK_TIMEOUT": "a task over its active-time limit stops, reason noted (not a fail)",
-    "RT_LOOP_STALLED": "a loop that used all its rounds without a pass stops the run (resumable)",
+    "RT_LOOP_STALLED": "a loop that used all its tries without a pass stops the run (resumable)",
     "RT_LOOP_STAGE_ERROR": "a stage error inside a loop stops the run (resumable, not a fail)",
     "RT_ATTEMPTS_EXHAUSTED": "an interrupted attempt still counts, so nothing is retried forever",
     "RT_FROZEN_MISMATCH": "a resume with a different frozen hash is refused",

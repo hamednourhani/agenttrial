@@ -3,7 +3,7 @@
 Phase 1 is blind: it never reads `pass` or `fail`. Phase 2 reads one thing only, the status of
 the stage a loop names in `decides`, to end the loop. It enforces the four rules (access,
 scrubbing with findings, verbatim recording, freeze) and the blind brakes (retries for
-infrastructure errors, task time, task tokens, loop rounds).
+infrastructure errors, task time, task tokens, loop tries).
 """
 
 from __future__ import annotations
@@ -61,8 +61,8 @@ class RunSummary:
         return {r["unit"]: r["reason"] for r in self.records if r["event"] == "stop"}
 
     def decisions(self) -> dict[str, int]:
-        """Unit -> the round in which its loop was decided (passed)."""
-        return {r["unit"]: r["round"] for r in self.records if r["event"] == "decided"}
+        """Unit -> the try in which its loop was decided (passed)."""
+        return {r["unit"]: r["try"] for r in self.records if r["event"] == "decided"}
 
 
 class FlowRunner:
@@ -128,8 +128,8 @@ class FlowRunner:
             if unit.name == self.opts.until:
                 break
 
-    def _round_cap(self, declared: int) -> int:
-        given = self.opts.max_rounds
+    def _try_cap(self, declared: int) -> int:
+        given = self.opts.max_tries
         return given if given is not None else declared
 
     def _record_limits(self) -> None:
@@ -137,7 +137,7 @@ class FlowRunner:
         self.recorder.append_record(
             {
                 "event": "limits",
-                "max_rounds": o.max_rounds,
+                "max_tries": o.max_tries,
                 "until": o.until,
             }
         )
@@ -256,7 +256,7 @@ class FlowRunner:
             resuming = False
         if not resuming:
             st.task, st.position, st.task_elapsed_seconds = unit.name, unit.entries[0].stage, 0.0
-            st.stop_reason, st.stalled, st.round = None, False, 0
+            st.stop_reason, st.stalled, st.try_no = None, False, 0
             st.base_commit = st.last_commit
             st.stages = {e.stage: StageProgress() for e in unit.entries}
         if unit.kind == "task":
@@ -340,16 +340,16 @@ class FlowRunner:
         return self.state.stages[stage].status
 
     def _run_loop(self, unit: Unit, loop: LoopDef, entries: list[Entry]) -> str | None:
-        """Rounds of the loop's stages until the deciding stage passes. Returns the stall reason."""
+        """Tries of the loop's stages until the deciding stage passes. Returns the stall reason."""
         st = self.state
         while True:
             done = all(self._status(e.stage) in FINAL for e in entries)
-            if st.round == 0 or done:
-                if st.round and self._status(loop.decides) == PASS:
+            if st.try_no == 0 or done:
+                if st.try_no and self._status(loop.decides) == PASS:
                     return None
-                if st.round >= self._round_cap(loop.max_rounds):
-                    return self._stall(unit, "max_rounds", "RT_LOOP_STALLED")
-                st.round += 1
+                if st.try_no >= self._try_cap(loop.max_tries):
+                    return self._stall(unit, "max_tries", "RT_LOOP_STALLED")
+                st.try_no += 1
                 for e in entries:
                     st.stages[e.stage] = StageProgress()
                 self.store.save(st)
@@ -360,7 +360,7 @@ class FlowRunner:
                 return self._stall(unit, "stage_error", "RT_LOOP_STAGE_ERROR")
             if self._status(loop.decides) == PASS:
                 self.recorder.append_record(
-                    {"event": "decided", "unit": unit.name, "round": st.round, "by": loop.decides}
+                    {"event": "decided", "unit": unit.name, "try": st.try_no, "by": loop.decides}
                 )
                 return None
 
@@ -371,7 +371,7 @@ class FlowRunner:
 
     # ---- stages -----------------------------------------------------------------------
     def _loop_round(self, entry: Entry) -> int:
-        return self.state.round if entry.loop else 0
+        return self.state.try_no if entry.loop else 0
 
     def _skip(self, unit: Unit, entry: Entry, reason: str, check: str) -> None:
         prog = self.state.stages[entry.stage]
@@ -385,7 +385,7 @@ class FlowRunner:
     def _extra_env(self, unit: Unit, n: int, rnd: int) -> dict[str, str]:
         env = {
             "AGENTTRIAL_UNIT": unit.name,
-            "AGENTTRIAL_ROUND": str(rnd),
+            "AGENTTRIAL_TRY": str(rnd),
             "AGENTTRIAL_ATTEMPT": str(n),
         }
         return env

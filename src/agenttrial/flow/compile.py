@@ -196,7 +196,7 @@ def _entries(flow_spec: Mapping[str, Any]) -> tuple[list[dict[str, Any]], dict[s
                 continue
             group = e["loop"]
             loop_id = f"loop-{len(loops) + 1}"
-            loops[loop_id] = LoopDef(loop_id, group["max_rounds"], group["decides"])
+            loops[loop_id] = LoopDef(loop_id, group["max_tries"], group["decides"])
             out += [_entry_dict(phase, inner, loop_id) for inner in group["stages"]]
     return out, loops
 
@@ -290,7 +290,7 @@ def _wire(entries: list[dict[str, Any]], provided: list[str], p: Problems) -> No
                     "RESULTS_NOT_EARLIER",
                     f"stage '{e['stage']}' receives the result of '{r}', not an earlier stage",
                 )
-        # inside a loop a stage may read what a later stage of the same loop wrote last round
+        # inside a loop a stage may read what a later stage of the same loop wrote last try
         same_loop = [w for x in entries if e["loop"] and x["loop"] == e["loop"] for w in x["write"]]
         for path in e["read"]:
             if not any(overlaps(path, q) for q in [*provided, *written, *e["write"], *same_loop]):
@@ -318,7 +318,7 @@ def _frozen_dict(parts: Mapping[str, Any], entries: tuple[Entry, ...]) -> dict[s
         "arm": parts["arm"],
         "task_file": parts["task_file"],
         "task_timeout_seconds": parts["limit"],
-        "loops": {k: [v.max_rounds, v.decides] for k, v in sorted(parts["loops"].items())},
+        "loops": {k: [v.max_tries, v.decides] for k, v in sorted(parts["loops"].items())},
         "entries": [
             [e.phase, e.stage, list(e.read), list(e.write), list(e.results), e.enabled, e.loop]
             for e in entries

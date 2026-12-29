@@ -83,7 +83,7 @@ def _arm_stage_unknown(b: dict[str, Any]) -> None:
 
 def _loop_decider(b: dict[str, Any]) -> None:
     _task(b)[:] = [
-        {"loop": {"max_rounds": 2, "decides": "ghost", "stages": [_task(b)[0], _task(b)[1]]}},
+        {"loop": {"max_tries": 2, "decides": "ghost", "stages": [_task(b)[0], _task(b)[1]]}},
         *_task(b)[2:],
     ]
 

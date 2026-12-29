@@ -23,11 +23,11 @@ This page says what you can see while a run happens, what is written to disk, an
   runs/<arm>/<run>/
     plan.txt, confirmed    the plan that was shown and the confirmation
     frozen.json            hash of flow + treatment; a resume must match
-    state.yaml             where the run is (task, round, tokens, tasks done, stalled)
+    state.yaml             where the run is (task, try, tokens, tasks done, stalled)
     git/                   snapshots of the workspace after each attempt
     results/
       record.jsonl         one line per stage execution, in order
-      tasks/<task>/<stage>/[round-N/]attempt-N/{result/result.json, log.txt, outcome.json}
+      tasks/<task>/<stage>/[try-N/]attempt-N/{result/result.json, log.txt, outcome.json}
       stalled/             results of earlier attempts of a task that was restarted
     REPORT.md              written by `agenttrial report`
   workspaces/<arm>/<run>/  the shared workspace stages work in
@@ -49,7 +49,7 @@ Three families. A code is stable; the wording may be improved.
 
 **Preflight (before the first stage).** `ENV_TYPE_MISSING`, `UNENFORCED`, `REQUIREMENT` (for example a missing image or engine, or a variable a stage takes from the host that is not set), `RUN_INVALID` (a stage's `run` block is not accepted by its environment), `GIT_MISSING`.
 
-**Runtime (recorded in the run).** `RT_INPUT_MISSING`, `RT_RESULT_MISSING`, `RT_RESULT_INVALID`, `RT_TIMEOUT`, `RT_CRASH` (all are infrastructure errors), `RT_SCRUB`, `RT_SKIPPED`, `RT_BRAKE_TASK_TIMEOUT` and `RT_BRAKE_TOKEN_CAP` (a task stopped by a limit, not a fail), `RT_LOOP_STALLED` (a loop used all its rounds without a pass; resumable), `RT_LOOP_STAGE_ERROR` (a stage error inside a loop; resumable), `RT_ATTEMPTS_EXHAUSTED`, `RT_FROZEN_MISMATCH` (a resume with a changed flow or arm is refused), `RT_NOT_CONFIRMED`.
+**Runtime (recorded in the run).** `RT_INPUT_MISSING`, `RT_RESULT_MISSING`, `RT_RESULT_INVALID`, `RT_TIMEOUT`, `RT_CRASH` (all are infrastructure errors), `RT_SCRUB`, `RT_SKIPPED`, `RT_BRAKE_TASK_TIMEOUT` and `RT_BRAKE_TOKEN_CAP` (a task stopped by a limit, not a fail), `RT_LOOP_STALLED` (a loop used all its tries without a pass; resumable), `RT_LOOP_STAGE_ERROR` (a stage error inside a loop; resumable), `RT_ATTEMPTS_EXHAUSTED`, `RT_FROZEN_MISMATCH` (a resume with a changed flow or arm is refused), `RT_NOT_CONFIRMED`.
 
 The authoritative list, with one line per code, is in `src/agenttrial/flow/compile.py`, `preflight.py` and `runner.py`; a test keeps the source and the tests in step.
 

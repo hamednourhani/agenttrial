@@ -138,11 +138,11 @@ def check_blueprint(doc: Any, where: str, p: Problems) -> bool:
 
 
 def _loop(group: Any, where: str, p: Problems) -> None:
-    if not _keys(group, where, ("max_rounds", "decides", "stages"), (), p):
+    if not _keys(group, where, ("max_tries", "decides", "stages"), (), p):
         return
-    rounds = group["max_rounds"]
-    if not isinstance(rounds, int) or isinstance(rounds, bool) or rounds < 1:
-        p.add(SHAPE, f"{where}.max_rounds: must be an integer >= 1")
+    tries = group["max_tries"]
+    if not isinstance(tries, int) or isinstance(tries, bool) or tries < 1:
+        p.add(SHAPE, f"{where}.max_tries: must be an integer >= 1")
     if not is_slug(group["decides"]):
         p.add(SHAPE, f"{where}.decides: not a valid name")
     stages = group["stages"]

@@ -75,7 +75,7 @@ _REQUIRED_TOPICS: dict[str, tuple[str, ...]] = {
         "suite folder",
         "results folder",
         "always ask",
-        "--max-rounds 1",
+        "--max-tries 1",
         "scratch",
         "run-experiment",
         "provider and model",

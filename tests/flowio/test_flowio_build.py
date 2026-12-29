@@ -190,7 +190,7 @@ def test_the_starter_blueprint_builds_and_runs_end_to_end_with_no_docker_and_no_
     assert main([*argv, "--runs-root", str(runs), "--experiment", "s"]) == 0  # once
     run_argv = ["run", "--runs-root", str(runs), "--experiment", "s", "--yes"]
     assert main([*run_argv, "--arm", "stub"]) == 0
-    assert main([*run_argv, "--arm", "wrong"]) == 6  # the loop runs out its rounds: a stall
+    assert main([*run_argv, "--arm", "wrong"]) == 6  # the loop runs out its tries: a stall
     assert (runs / "s/code/stub/run-01/answers/task_02.txt").read_text(encoding="utf-8") == "earth"
 
 

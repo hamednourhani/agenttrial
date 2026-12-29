@@ -7,7 +7,7 @@ This is the map of the docs. If you are new, read the [project README](../README
 - [Quick start](guides/quickstart.md): a free run in about ten minutes, then a run with a model.
 - [Running experiments](guides/experiments.md): compare arms, replicate, resume after a stall, fork, read results.
 - [Writing a suite](guides/suite-authoring.md): tasks, hidden checks and the brief that define an experiment.
-- [Glossary](GLOSSARY.md): what flow, stage, arm, run, round, stall and attempt mean here.
+- [Glossary](GLOSSARY.md): what flow, stage, arm, run, try, stall and attempt mean here.
 
 ## Working with an AI assistant
 
