@@ -8,7 +8,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-import yaml
+from agenttrial.flowio.yamlio import load_file
 
 
 class MigrateError(Exception):
@@ -27,49 +27,42 @@ def _old_suite_dir(old: Path) -> Path:
     return suite
 
 
+def _write(path: Path, doc: dict[str, Any]) -> None:
+    """JSON is valid YAML, so the files stay plain data and no YAML writer is needed."""
+    path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+
+
 def _set_env(stage_file: Path, env: dict[str, str]) -> None:
-    doc = yaml.safe_load(stage_file.read_text(encoding="utf-8"))
+    doc = load_file(stage_file, stage_file.name)
     doc["spec"]["run"].setdefault("env", {}).update(env)
-    stage_file.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+    _write(stage_file, doc)
 
 
-def migrate_suite(old: Path, blueprint: Path, out: Path, new_name: str) -> list[str]:
-    """Write the new suite folder at `out`. Returns the list of notes for the user."""
-    if out.exists():
-        why = f"'{out}' already exists"
-        raise MigrateError(why)
-    suite = _old_suite_dir(old)
-    cfg = json.loads((suite / "suite.json").read_text(encoding="utf-8"))
-    notes: list[str] = []
-    for kind in ("flows", "stages", "environments"):
-        shutil.copytree(blueprint / kind, out / kind)
-    tasks_dir = suite / cfg.get("tasks", {}).get("dir", "tasks")
-    names = sorted((p for p in tasks_dir.glob("*.md")), key=lambda p: _natural(p.stem))
-    (out / "tasks").mkdir()
-    for path in names:
-        shutil.copyfile(path, out / "tasks" / path.name)
+def _configure_stages(out: Path, cfg: dict[str, Any]) -> None:
+    """Carry the old smoke check and gate settings into the blueprint's stage files."""
     gate, smoke = cfg.get("gate", {}), cfg.get("smoke_check", {})
     common = {"PACKAGE": str(gate.get("package_name", "app")), "TARGET": str(gate.get("target"))}
-    _set_env(
-        out / "stages" / "smoke.yaml",
-        {
-            **common,
-            "EXPECT_METHOD": str(smoke.get("expect_method") or ""),
-            "TIMEOUT_SECONDS": str(smoke.get("timeout_seconds", 30)),
-        },
-    )
-    _set_env(
-        out / "stages" / "gate.yaml",
-        {
-            **common,
-            "TIMEOUT_SECONDS": str(gate.get("timeout_seconds", 30)),
-            "INVARIANT_HOOK": str(gate.get("invariant_hook") or ""),
-        },
-    )
+    smoke_env = {
+        "EXPECT_METHOD": str(smoke.get("expect_method") or ""),
+        "TIMEOUT_SECONDS": str(smoke.get("timeout_seconds", 30)),
+    }
+    gate_env = {
+        "TIMEOUT_SECONDS": str(gate.get("timeout_seconds", 30)),
+        "INVARIANT_HOOK": str(gate.get("invariant_hook") or ""),
+    }
+    _set_env(out / "stages" / "smoke.yaml", {**common, **smoke_env})
+    _set_env(out / "stages" / "gate.yaml", {**common, **gate_env})
+
+
+def _copy_brief(suite: Path, out: Path, cfg: dict[str, Any]) -> None:
     (out / "prompts").mkdir()
     brief = cfg.get("standing_brief")
     if brief and (suite / brief).is_file():
         shutil.copyfile(suite / brief, out / "prompts" / "standing_brief.md")
+
+
+def _copy_checks(suite: Path, out: Path, gate: dict[str, Any]) -> None:
+    """Scenarios (and the optional invariant hook) go to files/checks, the gate's read folder."""
     checks = out / "files" / "checks"
     shutil.copytree(suite / gate.get("scenarios_dir", "scenarios"), checks / "scenarios")
     hook = gate.get("invariant_hook")
@@ -77,11 +70,18 @@ def migrate_suite(old: Path, blueprint: Path, out: Path, new_name: str) -> list[
         rel = str(hook).rsplit(":", 1)[0]
         (checks / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(suite / rel, checks / rel)
-    extra = [
-        m for m in cfg.get("metrics", []) if m.get("type") not in ("baseline_git", "python_ast")
-    ]
-    if extra:
-        notes.append(f"metrics not carried over: {sorted({m.get('type') for m in extra})}")
+
+
+def _copy_tasks(suite: Path, out: Path, cfg: dict[str, Any]) -> list[Path]:
+    tasks_dir = suite / cfg.get("tasks", {}).get("dir", "tasks")
+    names = sorted(tasks_dir.glob("*.md"), key=lambda p: _natural(p.stem))
+    (out / "tasks").mkdir()
+    for path in names:
+        shutil.copyfile(path, out / "tasks" / path.name)
+    return names
+
+
+def _write_suite_file(out: Path, cfg: dict[str, Any], names: list[Path], new_name: str) -> None:
     spec = {
         "description": cfg.get("title", new_name),
         "flow": "default",
@@ -92,6 +92,22 @@ def migrate_suite(old: Path, blueprint: Path, out: Path, new_name: str) -> list[
             {"from": "files/checks", "to": "checks"},
         ],
     }
-    doc = {"kind": "Suite", "version": "v2", "name": new_name, "spec": spec}
-    (out / "suite.yaml").write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
-    return notes
+    _write(out / "suite.yaml", {"kind": "Suite", "version": "v2", "name": new_name, "spec": spec})
+
+
+def migrate_suite(old: Path, blueprint: Path, out: Path, new_name: str) -> list[str]:
+    """Write the new suite folder at `out`. Returns notes for the user (what was not carried)."""
+    if out.exists():
+        why = f"'{out}' already exists"
+        raise MigrateError(why)
+    suite = _old_suite_dir(old)
+    cfg = json.loads((suite / "suite.json").read_text(encoding="utf-8"))
+    for kind in ("flows", "stages", "environments"):
+        shutil.copytree(blueprint / kind, out / kind)
+    names = _copy_tasks(suite, out, cfg)
+    _configure_stages(out, cfg)
+    _copy_checks(suite, out, cfg.get("gate", {}))
+    _copy_brief(suite, out, cfg)
+    _write_suite_file(out, cfg, names, new_name)
+    extra = {m.get("type") for m in cfg.get("metrics", [])} - {"baseline_git", "python_ast"}
+    return [f"metrics not carried over: {sorted(extra)}"] if extra else []

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -92,3 +93,13 @@ def test_example_files_match_their_yaml_schemas() -> None:
         assert errors == [], (path.name, [e.message for e in errors])
         checked += 1
     assert checked >= 14
+
+
+def test_cache_folders_are_ignored(tmp_path: Path) -> None:
+    suite = tmp_path / "s"
+    shutil.copytree(EXAMPLE, suite)
+    (suite / "__pycache__").mkdir()
+    (suite / "__pycache__" / "x.pyc").write_bytes(b"\xff\xfe\x00")
+    flow, problems = validate_suite(suite)
+    assert not problems
+    assert flow is not None

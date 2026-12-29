@@ -36,7 +36,9 @@ def _data_files(root: Path, skip: tuple[str, ...], problems: list[Problem]) -> d
     for path in sorted(root.rglob("*")):
         rel = path.relative_to(root)
         top = rel.parts[0]
-        if top.startswith(".") or any(part.startswith(".") for part in rel.parts):
+        if top.startswith(".") or any(
+            part.startswith(".") or part == "__pycache__" for part in rel.parts
+        ):
             continue
         if path.is_symlink() and top not in skip:
             problems.append(

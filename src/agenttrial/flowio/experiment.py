@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.metadata
 import json
 import os
 import re
@@ -21,7 +22,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from agenttrial import __version__
 from agenttrial.flow import CompiledFlow, compile_flow
 from agenttrial.flowio.bundle import read_arm, read_bundle
 
@@ -129,7 +129,7 @@ def create_experiment(root: Path, suite_dir: Path, require_clean: bool = False) 
         "suite_sha256": _sha(json.dumps(files, sort_keys=True).encode()),
         "files": files,
         "images": images,
-        "agenttrial_version": __version__,
+        "agenttrial_version": importlib.metadata.version("agenttrial"),
     }
     doc = {"kind": "Provenance", "version": "v1", "name": root.name, "spec": spec}
     tmp = root / "provenance.tmp"
