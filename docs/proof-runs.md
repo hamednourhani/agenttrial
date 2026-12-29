@@ -20,7 +20,7 @@ The reference code only passes the last task's cumulative gate (earlier tasks ch
 | `codebase-decay-b2b-retail-py-compact-v1` | task_01, task_02 | 1 and 1 | 0.0248 |
 | `codebase-decay-b2b-retail-py-v1` | task_01, task_02 | 1 and 1 | 0.0108 |
 
-About 0.04 USD in total. One run each, so these show that the new runner works, not how good the model is.
+About 0.04 USD in total, plus a second pass after the final cutover (first task only, one run per suite, about 0.02 USD) that gave the same outcomes: the first task passed in 2, 1 and 1 rounds. The karvian run was repeated once more with the final images, as the one that needs a second round (the conversation is continued through the agent's public `conversation()` API). One run each, so these show that the new runner works, not how good the model is.
 
 ## Repeat
 
