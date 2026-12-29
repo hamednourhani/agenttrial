@@ -1,6 +1,6 @@
 # Task Splitting: turning a domain into blind, incremental tasks
 
-Read at step 3. Everything here is a **starting heuristic**; adjust with the user. The hard rules (blind delivery, one-to-one task and scenario files, natural sort order, no future leakage) are in [docs/guides/suite-authoring.md](../../../../docs/guides/suite-authoring.md).
+Read at step 3. Everything here is a **starting heuristic**; adjust with the user. The hard rules (blind delivery, one-to-one task and scenario files, natural sort order, no future leakage) are in [design a suite](../../../../docs/how-to/design-a-suite.md).
 
 ## 1. What a task is
 

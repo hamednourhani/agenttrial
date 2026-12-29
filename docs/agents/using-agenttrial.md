@@ -1,6 +1,6 @@
 # Playbook: Using `agenttrial` (For Operators & Their AI Assistants)
 
-How to run, resume, fork, monitor and troubleshoot experiments. It is for operators and for AI assistants helping them. Authoritative for this topic; the full flag list is in the [CLI reference](../reference/cli.md).
+How to run, resume, fork, monitor and troubleshoot experiments. It is for operators and for AI assistants helping them. Every flag, with examples, is in the [command reference](../reference/cli.md); step-by-step pages are in the [how-to guides](../README.md#how-to-guides).
 
 ## 1. Command map
 

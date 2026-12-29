@@ -1,6 +1,6 @@
 # Scenario Writing: black-box checks, reference, and mutants
 
-Read at step 3 and step 6. The authoritative semantics (response envelope, fresh instance per scenario, equality rules, `repeat`, `supersedes`, hooks) are in [the suite authoring guide](../../../../docs/guides/suite-authoring.md#4-write-the-hidden-scenarios); a full example is `templates/suite/files/checks/scenarios/task_02.json`. Read both before writing files. This page adds the practical workflow and patterns.
+Read at step 3 and step 6. The authoritative semantics (response envelope, fresh instance per scenario, equality rules, `repeat`, `supersedes`, hooks) are in [design a suite](../../../../docs/how-to/design-a-suite.md#6-write-the-hidden-checks); a full example is `examples/python-dev-one-gate/files/checks/scenarios/task_02.json` in the agenttrial-blueprints repository. Read both before writing files. This page adds the practical workflow and patterns.
 
 ## 1. Patterns for each task
 

@@ -1,6 +1,6 @@
 # Playbook: Authoring Suites (For Suite Authors & Their AI Assistants)
 
-How to write a suite that runs. The long version with every rule is the [suite authoring guide](../guides/suite-authoring.md); this is the short loop.
+How to write a suite that runs. The long version, with examples, is [design a suite](../how-to/design-a-suite.md); this is the short loop.
 
 ## 1. Start from a blueprint
 
@@ -9,9 +9,9 @@ Do not design a flow from scratch. A suite holds only content (tasks, hidden sce
 ## 2. The loop
 
 1. Write `prompts/standing_brief.md` (public contract only), `tasks/task_NN.md` (observable behavior only), and `files/checks/scenarios/task_NN.json` (hidden checks). List the tasks in `suite.yaml`.
-2. `agenttrial validate <suite>` until it says `valid`. Fix every listed problem by its code (see [observability](../reference/observability.md#5-check-codes)).
-3. `agenttrial inspect <suite>` and read the access matrix: the stage that writes the code must not be able to read the checks.
-4. **Prove it for free:** write a reference stub script (the correct files per task), put it in an arm folder (copy `examples/minimal/treatments/stub/`), and run that arm. Every task must pass.
+2. `agenttrial validate <suite> --blueprint <folder>` until it says `valid`. Fix every listed problem by its code (see [observability](../reference/observability.md#5-check-codes)).
+3. `agenttrial inspect <suite> --blueprint <folder>` and read the access matrix: the stage that writes the code must not be able to read the checks.
+4. **Prove it for free:** write a reference stub script (the correct files per task), put it in an arm folder (copy the `treatments/stub/` arm of the blueprint's example suite), and run that arm. Every task must pass.
 5. **Mutation test:** break one rule on purpose per important check and confirm the gate fails at that scenario. A check that cannot fail proves nothing.
 
 ## 3. The `handle()` protocol (Python blueprint)
@@ -25,4 +25,4 @@ The agent builds a package exposing a factory (`create_system()`); the object it
 - Deterministic scenarios: no clocks, random ids or network.
 - Never hint at the hidden checks or at later tasks in a task or the brief.
 - If gate feedback would reveal expected values, run with `--max-tries 1`.
-- Other languages: replace the `smoke`, `gate` and `metrics` stage files and the checks image; the flow does not change (blueprint README, "What you can change").
+- Other languages or flows: pick or copy another blueprint ([make a blueprint](../how-to/make-a-blueprint.md)); the suite never holds stages or a flow.

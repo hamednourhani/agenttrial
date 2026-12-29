@@ -11,7 +11,7 @@ This skill is plain Markdown and works with any assistant. Where a step says `Ru
 
 **Authoritative rules live elsewhere; read them, do not guess them.**
 - Commands, flags, `--json` shapes, exit codes: [docs/reference/cli.md](../../../docs/reference/cli.md)
-- Running, resuming, forking: [docs/guides/experiments.md](../../../docs/guides/experiments.md)
+- Running, resuming, forking: [run an experiment](../../../docs/how-to/run-an-experiment.md), [resume a run](../../../docs/how-to/resume-a-run.md), [fork a run](../../../docs/how-to/fork-a-run.md)
 - What a run records, check codes, what is never hidden: [docs/reference/observability.md](../../../docs/reference/observability.md)
 - Reading results honestly: [docs/agents/analyzing-runs.md](../../../docs/agents/analyzing-runs.md)
 

@@ -1,86 +1,124 @@
 # Quick start
 
-Goal: run one experiment in about five minutes, free, with nothing to install but `agenttrial`. Then see how a real one works.
+Run a whole experiment in about five minutes, for free. No model, no key and no Docker: a fake agent gives fixed answers, so you can see every part of the tool work.
 
-You need Python 3.11+ and [uv](https://docs.astral.sh/uv/) (or `pip install agenttrial`).
+**Before you start:** [install agenttrial](install.md) from a clone (this page uses the example files in the repository). If you installed with pip, create the files shown [at the end of this page](#the-starter-files) instead.
 
-How this works, in five steps: **install** `agenttrial`; **pick a blueprint** (the machinery of one kind of experiment: flow, stages, environments, programs, images); **write or pick a suite** (the content: tasks, hidden checks, brief; it names its blueprint); **build** (check, freeze, prepare); **run**. The `agenttrial` command knows no blueprint and no stage. Real blueprints are in the [agenttrial-blueprints](https://github.com/hamednourhani/agenttrial-blueprints) catalog; this page uses the dummy `starter` that ships with the tool, so you need no Docker, no model and no key.
+## What you will run
 
-## 1. Get the starter
+```
+for each task (two tasks):
 
-Either clone this repository (`blueprints/starter/` and `examples/starter/` are in it), or create the files shown at the end of this page (sixteen small files). Then:
-
-```bash
-uv sync                    # in a clone; with pip you already have the command
+   agent  ---->  gate          the gate compares the answers with hidden expected answers
+     ^             |
+     +--- fail ----+           a fail sends the agent back for another try (up to 3)
 ```
 
-## 2. Check the suite against its blueprint
+- The **suite** (`examples/starter`) is the content: two tasks, a short brief, the hidden expected answers.
+- The **blueprint** (`blueprints/starter`) is the machinery: the flow above, its two stages and the small programs they run.
+- An **arm** is one setup you test. The suite ships two: `stub` gives the right answers (task 1 needs a second try), `wrong` never gets task 1 right.
+
+## 1. Check the suite
 
 ```bash
-uv run agenttrial validate examples/starter --blueprint blueprints/starter   # "valid", or every problem listed
-uv run agenttrial inspect examples/starter --blueprint blueprints/starter    # the plan: who may read and write what
+uv run agenttrial validate examples/starter --blueprint blueprints/starter
 ```
 
-The plan is the important part. In this suite the stage that writes the answers can read the task and the brief but **not** the checks; the stage that judges can read the checks. That is how the checks stay hidden. The runner knows nothing about those roles: it enforces the lists in the flow. The starter runs on your machine (the `host` environment), which enforces nothing, so the plan warns about it; real blueprints run stages in containers.
+It prints `valid`. If something is wrong it lists every problem at once, each with a code.
 
-## 3. Build once, then run an arm, for free
+## 2. Look at the plan
 
-An **arm** is a folder with a `treatment.yaml`: what differs in this run. The suite ships two, in `examples/starter/treatments/`: `stub` (answers right) and `wrong` (never gets task 1 right, so the loop stalls on purpose).
+```bash
+uv run agenttrial inspect examples/starter --blueprint blueprints/starter
+```
+
+Part of what it prints:
+
+```
+path           agent         gate
+checks         -             read
+code           write         read
+feedback       read          -
+feedback/gate  -             write
+prompts        read          -
+task.md        read          -
+```
+
+This table is the most important output of the tool: it shows which stage may read or write which folder. The agent can read the task and the brief, but **not** `checks`. That is how the checks stay hidden.
+
+The plan also warns that these two stages run directly on your machine, where nothing enforces the table. That is fine for this dummy. The ready-made blueprints run their stages in containers, which do enforce it.
+
+## 3. Build the experiment
 
 ```bash
 uv run agenttrial build --suite examples/starter --blueprint blueprints/starter \
   --runs-root ~/runs --experiment try-01
+```
+
+```
+[ok] read the suite and its blueprint: suite 'starter', blueprint 'starter'
+[ok] check the suite against its blueprint: 2 tasks, 2 stages
+[ok] freeze the snapshot: experiment 'try-01' created
+[ok] prepare the environments of every stage: local: runs directly on this machine; nothing to prepare
+[ok] check this machine: container engine, images and tools are ready (keys are checked when an arm runs)
+
+built: ready to run.
+Next: agenttrial run --runs-root ~/runs --experiment try-01 --arm stub
+```
+
+`build` copies the suite and the blueprint into `~/runs/try-01/snapshot/` and freezes them. From now on the experiment does not need the original folders. You build an experiment once; every arm runs from the same frozen copy.
+
+## 4. Run an arm
+
+```bash
 uv run agenttrial run --runs-root ~/runs --experiment try-01 --arm stub --yes
 ```
 
-`build` prints one line per step (read, check, freeze the snapshot, prepare the environments of every stage, check this machine), says what failed if anything did, and ends with the `run` command to use next. An experiment is built once. If a step fails, fix the problem and run the same `build` again: it continues where it stopped. `run` runs one arm; the first run of an arm freezes its folder (here from the suite's own `treatments/stub/`), and later runs of it need no folder. `run` refuses an experiment that was never built.
+It ends with `done: 2 task(s) finished`. Without `--yes`, it shows the plan and asks you to confirm first.
 
-The run ends with `done: 2 task(s) finished`. The frozen snapshot of the suite and the blueprint is in `~/runs/try-01/snapshot/`, so the run does not need either folder any more.
-
-## 4. A real experiment
-
-Pick a blueprint from the catalog, for example `python-dev-one-gate`, and a suite for it (the catalog has an example suite for each blueprint; the [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites) repository has real ones). Make an arm from the blueprint's template and fill in the model and the endpoint.
+Now run the arm that fails on purpose:
 
 ```bash
-cp -r <blueprint-folder>/treatment-templates/model arms/control
-# edit arms/control/treatment.yaml: set `name: control`, MODEL, BASE_URL (and the optional PRICE_* values)
-export AGENT_API_KEY="$MY_KEY"   # the stage reads this name; the value stays in your shell
-uv run agenttrial build --suite <suite> --blueprint <blueprint-folder> \
-  --runs-root ~/runs --experiment exp-01
-uv run agenttrial run --runs-root ~/runs --experiment exp-01 --arm control \
-  --treatment arms/control --tasks task_01..task_01 --yes
+uv run agenttrial run --runs-root ~/runs --experiment try-01 --arm wrong --yes
 ```
 
-`build` builds the images of every stage of the blueprint (needs Docker running); it does this once, for all arms. `--tasks task_01..task_01` runs one task: a cheap first look. A cost appears in the report only if the treatment sets all three `PRICE_*` values; otherwise it shows `n/a`.
+It ends with `stalled` and exit code 6: task 1 used all 3 tries without a pass. Nothing is lost. Running the same command again would try the task again (see [resume a run](../how-to/resume-a-run.md)).
 
-**Resume:** if a run stops (exit 6 or 7) or you used `--tasks`, run the same `run` command again (the `--treatment` folder is only needed the first time). A finished `--tasks` range is refused so nothing is paid for twice; give the next range or drop `--tasks`. An arm never changes once it has run: to test something else, use a new `--arm`.
-
-## 5. Look at the result
+## 5. See the results
 
 ```bash
 uv run agenttrial status --runs-root ~/runs --experiment try-01
 uv run agenttrial report --runs-root ~/runs --experiment try-01
 ```
 
-`report` writes `REPORT.md` for every run (tries, how the last stage of the loop ended, and whatever numbers the stages reported, such as tokens and cost). The files a run produced are in `~/runs/try-01/code/<arm>/<run>/`. "done" means the runner finished, not that the work was good: read the report.
+`status` prints one line per run:
 
-## 6. Make your own suite
+```
+stub:run-01 finished 2 unit(s)
+wrong:run-01 stalled 0 unit(s)
+```
 
-Copy an example suite, then change what the blueprint says it needs (see its README and `needs` in its `blueprint.yaml`): the tasks (`tasks/`), the hidden checks, the brief. The [suite authoring guide](suite-authoring.md) walks through it. You can also ask an AI assistant: the `suite-design` skill in `.claude/skills/` does it for you, starting from a blueprint.
+`report` writes a `REPORT.md` for each run. This is the one for `stub`:
 
-A suite never holds a flow, stages or environments. If you need another flow, write or copy a blueprint.
+| unit | tries | last loop stage ended | first pass | steps |
+| --- | --- | --- | --- | --- |
+| task_01 | 2 | pass | 2 | 2 |
+| task_02 | 1 | pass | 1 | 1 |
 
-## Exit codes
+Task 1 needed 2 tries: the first answer was wrong, the gate said so, and the second try passed. `steps` is a number the agent stage reported about itself; real stages also report tokens and cost.
 
-0 done, 1 unexpected error, 2 bad usage, 3 invalid suite or blueprint, 4 not found (or `run` before `build`), 5 conflict (exists, locked, changed, finished range, or a run from the 0.x line), 6 a task stalled (resume it), 7 infrastructure (a stage failed, or Docker, git, an image or a key is missing).
+"done" means the runner reached the end. It does not say the work was good: the report does.
 
-## Advanced options
+## What you just did
 
-- **Compare setups:** a second arm folder in the same experiment, run with its own `--arm` and `--treatment` and no new `build` (for example the first one plus a context guide listed under `files:`); arms never share a workspace. See [running experiments](experiments.md).
-- **Fork:** `--fork-from other-arm:run-01@task_05 --run-id run-02` starts from another run's code after `task_05`; `--fork-from other-experiment/arm:run-01@task_05` takes it from another experiment built from the same suite and blueprint.
-- **Limits:** `--max-tries` (tries per task; `--max-iters` still works). A stage's own budget (the Python agent's `MAX_TASK_TOKENS`) is set in its `run.env`.
-- **Your own flow, stages or language:** write or copy a blueprint (see the [starter README](../../blueprints/starter/README.md)), or read [the schemas](../../schemas/README.md) and [ADR-0013](../adr/0013-flow-runner-and-stage-model.md).
-- **All commands and flags:** [cli.md](../reference/cli.md).
+You built one experiment and ran two arms on the same frozen suite. That is the whole tool. A real experiment works the same way, with a real blueprint, a model, and stages in containers.
+
+## Next
+
+- [Run an experiment](../how-to/run-an-experiment.md) with a real model.
+- [Compare two setups](../how-to/compare-setups.md), for example with and without a guide.
+- [Design your own suite](../how-to/design-a-suite.md).
+- Not sure what a word means? See the [glossary](../GLOSSARY.md).
 
 ## The starter files
 

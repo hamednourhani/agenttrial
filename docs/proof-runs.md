@@ -2,6 +2,8 @@
 
 What was run on the flow runner, so you can repeat it. Results are kept outside every repository.
 
+**When:** the runs below were made before the four ready-made blueprints moved the smoke check into its own inner loop ([how loops work](concepts/loops.md#the-ready-made-blueprints)). After that change, the Python blueprint was run again for free (stub arm, real containers, 2 of 2 tasks passed); the other three are covered by their tests, not yet by a new container run, and no real model was run again.
+
 ## Free (stub agent, real containers)
 
 | Suite (migrated copy) | What ran | Result |

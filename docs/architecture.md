@@ -35,7 +35,7 @@ flowchart LR
 ```
 
 - **Phase 1, blind.** The runner runs the stages in order and records each result. It knows folders, statuses and numbers; it does not know what is right.
-- **Phase 2, loops.** A `loop` runs its stages in order. A stage whose status is not `pass` sends the loop back to its start (try 2, 3, ...) and the stages after it do not run in that try. A loop may hold other loops: a fail inside the inner loop repeats only the inner loop, and an inner loop that runs out of `max_tries` counts as a failed try of the loop around it. Running out of tries in the outermost loop is a **stall**: the run stops, keeps everything, and resumes with the same command. Stages before or after the loop run once. Worked examples with diagrams: [Loops](guides/loops.md).
+- **Phase 2, loops.** A `loop` runs its stages in order. A stage whose status is not `pass` sends the loop back to its start (try 2, 3, ...) and the stages after it do not run in that try. A loop may hold other loops: a fail inside the inner loop repeats only the inner loop, and an inner loop that runs out of `max_tries` counts as a failed try of the loop around it. Running out of tries in the outermost loop is a **stall**: the run stops, keeps everything, and resumes with the same command. Stages before or after the loop run once. Worked examples with diagrams: [Loops](concepts/loops.md).
 - **Brakes.** A task has a time limit and a loop has a try limit; the runner reads no result for either. A brake stops a task and notes why; it is not a fail. A stage that spends keeps its own budget.
 - **Retries.** A stage can be retried for the outcomes the flow names (for example a timeout), from a clean copy of its folders.
 
@@ -76,7 +76,7 @@ src/agenttrial/
 blueprints/    the starter blueprint (a dummy: host environment, stdlib programs); real ones are in the agenttrial-blueprints repository
 schemas/       # 9 YAML schemas, frozen by a hash snapshot, with examples
 examples/      the starter suite, which runs for free
-docs/          guides, reference, ADRs, design record
+docs/          start, how-to, reference, concepts, ADRs, design record
 tests/         flow/, flowio/, architecture/ (governance), docs/, schemas/, repo/
 .claude/       skills for users (suite-design, blueprint-design, run-experiment) and contributors (gatekeep)
 ```

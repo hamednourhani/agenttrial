@@ -20,7 +20,7 @@ Make a new blueprint only when no existing one can be changed to fit (another la
 
 1. **Say what the stages are.** One line per stage: what it does, what it reads, what it writes. Decide which stage must never see the hidden checks (the one that does the work).
 2. **Copy the closest blueprint** to the user's folder and rename it (`name` in `blueprint.yaml`, image names in the environment files).
-3. **Write the flow** in `flows/default.yaml`: stages in order, a `loop` around the ones that repeat until they pass (`max_tries` on each), later stages outside the loop. Read [docs/guides/loops.md](../../../../docs/guides/loops.md) for how a failure goes back.
+3. **Write the flow** in `flows/default.yaml`: stages in order, a `loop` around the ones that repeat until they pass (`max_tries` on each), later stages outside the loop. Read [docs/concepts/loops.md](../../../../docs/concepts/loops.md) for how a failure goes back.
 4. **Write the stage files** and the programs. A stage program reads and writes only the folders it was given, and writes one result file: a status (`pass`, `fail`, `error`), a one-line summary, and optionally `usage` numbers the report adds up. A stage that gives feedback replaces its feedback folder on every run and leaves it empty when it passes.
 5. **Choose where each stage runs.** A stage that runs a model or generated code goes in a container environment (`type: container`, with `build: dockerfile:`). Use the host only to try the machinery.
 6. **Declare what a suite must supply** in `needs` (for example prompts, checks, settings); the suite maps its files to those names.

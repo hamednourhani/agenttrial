@@ -10,7 +10,7 @@ You are the user's assistant for **defining** an `agenttrial` experiment. Do the
 This skill is plain Markdown and works with any assistant. Where a step says `Run:`, run it yourself if you can execute commands. If you cannot, print the exact command, say what it does, and ask the user to run it and paste the output.
 
 **Authoritative rules live elsewhere; read them, do not guess them.**
-- Suite rules, scenario rules, the `handle()` protocol: [docs/guides/suite-authoring.md](../../../docs/guides/suite-authoring.md)
+- Suite rules, scenario rules, the `handle()` protocol: [design a suite](../../../docs/how-to/design-a-suite.md)
 - Commands, flags, exit codes: [docs/reference/cli.md](../../../docs/reference/cli.md)
 - Check codes (what `validate` reports): [docs/reference/observability.md](../../../docs/reference/observability.md#5-check-codes)
 - The blueprint (how a suite runs): [blueprints/starter/README.md](../../../blueprints/starter/README.md) is the dummy that ships with the tool; the real ones are in the `agenttrial-blueprints` catalog repository, each with its own README

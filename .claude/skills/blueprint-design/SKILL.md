@@ -12,7 +12,7 @@ You are the user's assistant for the **machinery** of an `agenttrial` experiment
 This skill is plain Markdown and works with any assistant. Where a step says `Run:`, run it yourself if you can execute commands; otherwise print the exact command, say what it does, and ask the user to run it and paste the output.
 
 **Authoritative rules live elsewhere; read them, do not guess them.**
-- How a flow repeats stages, with diagrams: [docs/guides/loops.md](../../../docs/guides/loops.md)
+- How a flow repeats stages, with diagrams: [docs/concepts/loops.md](../../../docs/concepts/loops.md)
 - What a blueprint folder holds, and how to extend the dummy: [blueprints/starter/README.md](../../../blueprints/starter/README.md)
 - Commands, flags, exit codes: [docs/reference/cli.md](../../../docs/reference/cli.md)
 - The YAML kinds (Blueprint, Flow, Stage, Environment): [schemas/README.md](../../../schemas/README.md)
@@ -121,7 +121,7 @@ Re-verify whenever the flow rules, a schema, a CLI flag, a check code, the start
 
 **Update checklist (do in order, tick each):**
 1. **Re-check the catalog table** in `references/blueprint-catalog.md` against the catalog repository's README and each blueprint's README (names, what they do, what they need).
-2. **Re-check the flow explanations** against [docs/guides/loops.md](../../../docs/guides/loops.md) (tries, inner loops, what a failing stage does).
+2. **Re-check the flow explanations** against [docs/concepts/loops.md](../../../docs/concepts/loops.md) (tries, inner loops, what a failing stage does).
 3. **Re-check the changes users can ask for** in `references/adjusting-a-blueprint.md` against the real flow, stage and arm rules (an arm can turn a stage off but not add one).
 4. **Re-check the essential parts** in `references/creating-a-blueprint.md` against `blueprints/starter` and the schemas.
 5. **Re-verify every command and flag** against `agenttrial --help` and [docs/reference/cli.md](../../../docs/reference/cli.md).

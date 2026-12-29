@@ -1,6 +1,6 @@
 # Playbook: Analyzing Runs Honestly (For Analysts & Their AI Assistants)
 
-How to read an experiment and describe it honestly. Start with `agenttrial report`, then use the files below for detail. Layout reference: [observability](../reference/observability.md).
+How to read an experiment and describe it honestly. Start with `agenttrial report`, then use the files below for detail. Layout reference: [what a run records](../reference/observability.md); a guided tour: [read the results](../how-to/read-the-results.md).
 
 ## 1. The key files in `<runs-root>/<experiment>/`
 
@@ -8,7 +8,7 @@ How to read an experiment and describe it honestly. Start with `agenttrial repor
 - `arms/<arm>/treatment.yaml` - the frozen treatment (model, base URL, prices, context files).
 - `runs/<arm>/<run>/results/record.jsonl` - one line per stage execution: `unit` (task), `stage`, `try`, `attempt`, `status`, `summary`, `seconds`, `usage` (self-reported, or "not reported"), `cause`, `check`.
 - `runs/<arm>/<run>/results/tasks/<task>/<stage>/.../result/result.json` - what the stage wrote, including its `details`.
-- `runs/<arm>/<run>/REPORT.md` - per task: tries, tokens, cost, regressions.
+- `runs/<arm>/<run>/REPORT.md` - per task: tries, how the last loop stage ended, the first passing try, and every number the stages reported (for example tokens, cost, regressions).
 - `code/<arm>/<run>/` - the agent's final code.
 
 ## 2. Quick queries
@@ -32,6 +32,6 @@ jq 'select(.event=="stage" and .status=="error") | {unit, stage, check, cause, s
 - **A stall is a result.** Say which task, how many tries, and what the last feedback was.
 - **Infrastructure errors are not task failures.** Report them separately and re-run.
 - **"done" is not "good".** The runner finished; the gate verdict is in the report.
-- **Usage is self-reported** by the stage; cost needs all three price flags.
+- **Usage is self-reported** by the stage; a cost appears only when the arm sets all three `PRICE_*` settings.
 - **Name what differed.** Arms should differ in one thing; if they differ in more, say so.
 - **Nulls and negatives stay in.** No labels like "better" in the recorded files; interpretation belongs in your write-up.

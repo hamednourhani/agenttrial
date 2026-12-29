@@ -4,7 +4,7 @@ What 1.0 includes and what is open. Informative, not normative. The rule stays: 
 
 ## In 1.0
 
-- The flow runner: flows, stages, environments and treatments as YAML; a blind runner; loops, also inside each other, that go back on a fail; stalls that resume; token and time brakes; retries; git snapshots; fork.
+- The flow runner: flows, stages, environments and treatments as YAML; a blind runner; loops, also inside each other, that go back on a fail; stalls that resume; a time limit per task (a token budget belongs to the stage that spends, such as the agent stage); retries; git snapshots; fork.
 - Container and host environments; the access matrix shown and confirmed before a run.
 - Experiments on disk with a frozen suite and frozen arms; resume by repeating the command.
 - Blueprints in their own repository (`agenttrial-blueprints`), a dummy starter in the tool, suites that only name a blueprint, and `build` before `run`. A helper to carry a 0.x suite over is planned.

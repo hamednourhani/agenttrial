@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PAGE = (ROOT / "docs/guides/quickstart.md").read_text(encoding="utf-8")
+PAGE = (ROOT / "docs/start/quickstart.md").read_text(encoding="utf-8")
 
 
 def test_the_quickstart_shows_every_starter_file_exactly() -> None:

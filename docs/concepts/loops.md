@@ -1,8 +1,8 @@
-# Loops: how a flow repeats stages
+# How loops work
 
 A flow lists stages in order. A **loop** is a group of stages that repeats until everything in it passes. A loop can hold other loops. This page shows what happens in the good case and in the bad case, with one loop, one loop inside another, and two loops inside each other.
 
-Words: a **task** is one item of the backlog (`task_01`, `task_02`, ...). A **try** is one go through a loop's stages. The first try is try 1; every later one is a retry. An **attempt** is one execution of one stage, and a stage is only run again as a new attempt after a crash or a timeout (the stage file's `retry`).
+Words: a **task** is one task of the suite (`task_01`, `task_02`, ...). A **try** is one go through a loop's stages. The first try is try 1; every later one is a retry. An **attempt** is one execution of one stage, and a stage is only run again as a new attempt after a crash or a timeout (the stage file's `retry`).
 
 ## The rules
 
@@ -206,13 +206,13 @@ task_01 is done; task_02 starts with A, B and C all at try 0
 
 If `gate` kept failing, C would run out after 3 tries and fail B's try; B would start its next try with a fresh C. If B ran out, A would start its next try with a fresh B and a fresh C. If A ran out, the task stalls.
 
-## The shipped blueprints: the 0.7.0 behavior
+## The ready-made blueprints
 
 The four `*-dev-one-gate` blueprints put the smoke check in its own small loop, so a smoke fix does not use one of the task's tries:
 
 ```yaml
 task:
-  - loop:                       # A: up to 10 tries, the gate decides when it is done
+  - loop:                       # A: up to 10 tries; done when B and the gate pass
       max_tries: 10
       stages:
         - loop:                 # B: the first turn and 3 smoke retries
@@ -232,7 +232,7 @@ A try 2:  B try 1: agent -> smoke ok
           gate ok                             done; metrics; the next task starts
 ```
 
-If smoke fails 4 times, B has run out and A's try fails without running the gate; A starts its next try, and B starts from try 1 again. In 0.7.0 the gate still ran after the smoke retries had failed. That is the one difference.
+If smoke fails 4 times, B has run out and A's try fails without running the gate; A starts its next try, and B starts from try 1 again. (Upgrading from 0.7: there, the gate still ran after the smoke retries had failed. That is the one difference.)
 
 ## After the loops, and the next task
 
