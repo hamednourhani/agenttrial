@@ -6,6 +6,7 @@
 - [README.md](README.md) - Overview, free quick start, real run, navigation
 - [docs/guides/quickstart.md](docs/guides/quickstart.md) - Build the images, run for free with the stub agent, run with a model
 - [docs/guides/experiments.md](docs/guides/experiments.md) - Arms, replicates, resume, fork, reading results
+- [docs/guides/loops.md](docs/guides/loops.md) - How loops and nested loops repeat stages, good and bad cases
 - [docs/guides/suite-authoring.md](docs/guides/suite-authoring.md) - Writing a suite: brief, tasks, hidden scenarios, proof
 - [docs/agents/using-agenttrial.md](docs/agents/using-agenttrial.md) - Operator playbook: create, resume, fork, exit codes
 - [docs/agents/authoring-suites.md](docs/agents/authoring-suites.md) - Suite authoring loop and the handle() protocol

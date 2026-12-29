@@ -38,7 +38,7 @@ CORE_KEYS = {
     "flow", "suite", "blueprint", "needs", "task_file", "tasks", "task", "id", "file", "files",
     "from", "to",
     "canaries", "label", "path", "phase", "stage", "stages", "read", "write", "results",
-    "loop", "max_tries", "decides", "limits", "task_timeout_seconds", "limit",
+    "loop", "max_tries", "limits", "task_timeout_seconds", "limit",
     # stage file
     "environment", "run", "timeout_seconds", "retry", "max_attempts", "when", "unenforced",
     # treatment
@@ -49,6 +49,7 @@ CORE_KEYS = {
     "entries", "envs", "loops", "host",
     # the state file and the record
     "attempts", "base_commit", "frozen_hash", "last_commit", "position", "try", "stalled",
+    "tries", "runs", "top",
     "stop_reason", "task_elapsed_seconds", "tasks_done", "event", "reason", "unit",
 }  # fmt: skip
 
@@ -176,7 +177,6 @@ def _renamed(b: dict[str, Any], mapping: dict[str, str]) -> dict[str, Any]:
         for e in items:
             if "loop" in e:
                 loop = dict(e["loop"])
-                loop["decides"] = mapping[loop["decides"]]
                 loop["stages"] = walk(loop["stages"])
                 res.append({"loop": loop})
             else:

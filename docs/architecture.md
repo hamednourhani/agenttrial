@@ -18,7 +18,7 @@ Every file is a **kind** with a version and the same envelope (`kind`, `version`
 | --- | --- |
 | `Suite` | The tasks, the data (files) the stages may use, and the name of its blueprint. Treatment-neutral. It holds nothing about how it runs. |
 | `Blueprint` | How a kind of experiment runs: the default flow, where the task text is placed, and which workspace names a suite must supply (`needs`). Its folder also holds the flow, stage and environment files, the programs and the images. |
-| `Flow` | The order of the stages, per task and once per run, and which folders each stage may read and write. A `loop` repeats stages until a deciding stage passes. |
+| `Flow` | The order of the stages, per task and once per run, and which folders each stage may read and write. A `loop` repeats its stages (and the loops inside it) until all of them pass. |
 | `Stage` | One step: the command to run, its environment variables, its timeout. |
 | `Environment` | Where a stage runs: `host` (no isolation: nothing is enforced, it only warns and proposes a container), `container` (Docker), `stub` (tests). |
 | `Treatment` | What one arm changes: stage settings, which stages are off, extra files. Never the stages themselves or their order. |
@@ -35,7 +35,7 @@ flowchart LR
 ```
 
 - **Phase 1, blind.** The runner runs the stages in order and records each result. It knows folders, statuses and numbers; it does not know what is right.
-- **Phase 2, loops.** A `loop` runs its stages again (try 2, 3, ...) until its `decides` stage reports `pass`, or `max_tries` is reached. The runner reads only that one status. Running out of tries is a **stall**: the run stops, keeps everything, and resumes with the same command.
+- **Phase 2, loops.** A `loop` runs its stages in order. A stage whose status is not `pass` sends the loop back to its start (try 2, 3, ...) and the stages after it do not run in that try. A loop may hold other loops: a fail inside the inner loop repeats only the inner loop, and an inner loop that runs out of `max_tries` counts as a failed try of the loop around it. Running out of tries in the outermost loop is a **stall**: the run stops, keeps everything, and resumes with the same command. Stages before or after the loop run once. Worked examples with diagrams: [Loops](guides/loops.md).
 - **Brakes.** A task has a time limit and a loop has a try limit; the runner reads no result for either. A brake stops a task and notes why; it is not a fail. A stage that spends keeps its own budget.
 - **Retries.** A stage can be retried for the outcomes the flow names (for example a timeout), from a clean copy of its folders.
 

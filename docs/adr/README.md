@@ -28,7 +28,7 @@ Short, permanent records of key architectural decisions for `agenttrial` - captu
 | [0019](0019-runner-state-retries-and-brakes.md) | Explicit Runner State, Retries and Blind Brakes | Proposed |
 | [0020](0020-yaml-schemas-and-multi-file-suites.md) | YAML Schemas, Multi-File Suites and the Parser Dependency | Proposed |
 | [0021](0021-release-1-0-0-and-deprecation.md) | Release 1.0.0 and Deprecating the Old Line | Proposed |
-| [0022](0022-loops-deciding-stage-and-stalls.md) | Loops, the Deciding Stage and Stalls | Proposed |
+| [0022](0022-loops-deciding-stage-and-stalls.md) | Loops, Nested Loops and Stalls | Proposed |
 | [0023](0023-the-runner-is-blind-to-stages.md) | The Runner Is Blind to Stages and Their Settings | Proposed |
 | [0024](0024-suites-name-a-blueprint-and-build-comes-before-run.md) | Suites Name a Blueprint, and Build Comes Before Run | Proposed |
 

@@ -138,19 +138,23 @@ def check_blueprint(doc: Any, where: str, p: Problems) -> bool:
 
 
 def _loop(group: Any, where: str, p: Problems) -> None:
-    if not _keys(group, where, ("max_tries", "decides", "stages"), (), p):
+    if not _keys(group, where, ("max_tries", "stages"), (), p):
         return
     tries = group["max_tries"]
     if not isinstance(tries, int) or isinstance(tries, bool) or tries < 1:
         p.add(SHAPE, f"{where}.max_tries: must be an integer >= 1")
-    if not is_slug(group["decides"]):
-        p.add(SHAPE, f"{where}.decides: not a valid name")
     stages = group["stages"]
     if not isinstance(stages, list) or not stages:
         p.add(SHAPE, f"{where}.stages: must be a non-empty list")
         return
     for i, e in enumerate(stages):
-        _entry(e, f"{where}.stages[{i}]", p)
+        if isinstance(e, dict) and "loop" in e:
+            if set(e) != {"loop"}:
+                p.add(SHAPE, f"{where}.stages[{i}]: a loop entry holds only the `loop` key")
+            else:
+                _loop(e["loop"], f"{where}.stages[{i}].loop", p)
+        else:
+            _entry(e, f"{where}.stages[{i}]", p)
 
 
 def _phase_entries(entries: Any, phase: str, where: str, p: Problems) -> None:

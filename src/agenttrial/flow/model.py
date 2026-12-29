@@ -32,11 +32,15 @@ class Unit:
 
 @dataclass(frozen=True)
 class LoopDef:
-    """A group of stages that repeats until its deciding stage passes or a limit is reached."""
+    """A group of stages (or loops) that repeats until all of them pass or its tries run out.
+
+    A stage in the loop that does not pass sends the loop back to its start. A loop inside
+    another loop that runs out of tries counts as a failed stage for the loop around it.
+    """
 
     id: str
     max_tries: int
-    decides: str
+    parent: str | None = None
 
 
 @dataclass(frozen=True)

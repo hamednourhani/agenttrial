@@ -1,9 +1,10 @@
-"""The flow runner: stages in order, results recorded verbatim, loops with a deciding stage.
+"""The flow runner: stages in order, results recorded verbatim, loops that go back on a fail.
 
-Phase 1 is blind: it never reads `pass` or `fail`. Phase 2 reads one thing only, the status of
-the stage a loop names in `decides`, to end the loop. It enforces the four rules (access,
-scrubbing with findings, verbatim recording, freeze) and the blind brakes (retries for
-infrastructure errors, task time, task tokens, loop tries).
+Outside loops the runner never reads a result. Inside a loop it reads one thing about each
+stage, its status: a stage that does not pass sends the loop back to its start, and a loop that
+uses up its tries fails the loop around it (or stalls the task at the top). It enforces the four
+rules (access, scrubbing with findings, verbatim recording, freeze) and the blind brakes
+(retries for infrastructure errors, task time, loop tries).
 """
 
 from __future__ import annotations
@@ -22,7 +23,8 @@ from typing import Any
 from agenttrial.flow.attempt import RUNTIME_CHECKS, runner_result
 from agenttrial.flow.environment import Registry
 from agenttrial.flow.errors import FlowError, FrozenMismatch, NotConfirmed, PreflightError
-from agenttrial.flow.model import CompiledFlow, Entry, LoopDef, Unit
+from agenttrial.flow.loops import FAIL, STOP, LoopWalker
+from agenttrial.flow.model import CompiledFlow, Entry, Unit
 from agenttrial.flow.options import ForkSpec, RunOptions
 from agenttrial.flow.plan import render_plan
 from agenttrial.flow.preflight import preflight
@@ -33,7 +35,6 @@ from agenttrial.flow.snapshot import Snapshots
 from agenttrial.flow.stagerun import StageExecutor
 from agenttrial.flow.state import (
     FINAL,
-    PASS,
     RUNNING,
     FlowState,
     StageProgress,
@@ -61,11 +62,11 @@ class RunSummary:
         return {r["unit"]: r["reason"] for r in self.records if r["event"] == "stop"}
 
     def decisions(self) -> dict[str, int]:
-        """Unit -> the try in which its loop was decided (passed)."""
-        return {r["unit"]: r["try"] for r in self.records if r["event"] == "decided"}
+        """Unit -> the try of its outermost loop in which the loop passed."""
+        return {r["unit"]: r["try"] for r in self.records if r["event"] == "decided" and r["top"]}
 
 
-class FlowRunner:
+class FlowRunner(LoopWalker):
     def __init__(
         self,
         flow: CompiledFlow,
@@ -256,7 +257,7 @@ class FlowRunner:
             resuming = False
         if not resuming:
             st.task, st.position, st.task_elapsed_seconds = unit.name, unit.entries[0].stage, 0.0
-            st.stop_reason, st.stalled, st.try_no = None, False, 0
+            st.stop_reason, st.stalled, st.tries = None, False, {}
             st.base_commit = st.last_commit
             st.stages = {e.stage: StageProgress() for e in unit.entries}
         if unit.kind == "task":
@@ -278,26 +279,10 @@ class FlowRunner:
         self.state.task_elapsed_seconds += max(0.0, now - self._last)
         self._last = now
 
-    def _segments(self, unit: Unit) -> list[tuple[str | None, list[Entry]]]:
-        out: list[tuple[str | None, list[Entry]]] = []
-        for entry in unit.entries:
-            if out and out[-1][0] == entry.loop and entry.loop is not None:
-                out[-1][1].append(entry)
-            else:
-                out.append((entry.loop, [entry]))
-        return out
-
     def _run_unit(self, unit: Unit) -> str | None:
         """Run the unit. Returns why it stalled (a loop gave up), else None."""
-        for loop_id, entries in self._segments(unit):
-            if loop_id is None:
-                if self._run_entries(unit, entries):
-                    return None  # a blind brake ended the task; the run goes on
-                continue
-            reason = self._run_loop(unit, self.flow.loops[loop_id], entries)
-            if reason:
-                return reason
-        return None
+        result = self._run_items(unit, self._tree(list(unit.entries)), None)
+        return None if result in (None, STOP, FAIL) else result
 
     def _brake_reason(self, unit: Unit) -> str | None:
         st = self.state
@@ -319,66 +304,26 @@ class FlowRunner:
             if self.state.stages[entry.stage].status not in FINAL:
                 self._skip(unit, entry, f"the task stopped: {reason}", check)
 
-    def _run_entries(self, unit: Unit, entries: list[Entry]) -> str | None:
-        """Run entries in order. Returns the brake reason if one ended the task."""
-        for entry in entries:
-            if self.state.stages[entry.stage].status in FINAL:
-                continue
-            self._advance()
-            reason = self._brake_reason(unit)
-            if reason:
-                self._brake(unit, reason)
-                return reason
-            self.state.position = entry.stage
-            if entry.enabled:
-                self._run_stage(unit, entry)
-            else:
-                self._skip(unit, entry, "turned off by the arm", "RT_SKIPPED")
-        return None
-
-    def _status(self, stage: str) -> str:
-        return self.state.stages[stage].status
-
-    def _run_loop(self, unit: Unit, loop: LoopDef, entries: list[Entry]) -> str | None:
-        """Tries of the loop's stages until the deciding stage passes. Returns the stall reason."""
-        st = self.state
-        while True:
-            done = all(self._status(e.stage) in FINAL for e in entries)
-            if st.try_no == 0 or done:
-                if st.try_no and self._status(loop.decides) == PASS:
-                    return None
-                if st.try_no >= self._try_cap(loop.max_tries):
-                    return self._stall(unit, "max_tries", "RT_LOOP_STALLED")
-                st.try_no += 1
-                for e in entries:
-                    st.stages[e.stage] = StageProgress()
-                self.store.save(st)
-            reason = self._run_entries(unit, entries)
-            if reason:
-                return reason
-            if any(self._status(e.stage) == "error" for e in entries):
-                return self._stall(unit, "stage_error", "RT_LOOP_STAGE_ERROR")
-            if self._status(loop.decides) == PASS:
-                self.recorder.append_record(
-                    {"event": "decided", "unit": unit.name, "try": st.try_no, "by": loop.decides}
-                )
-                return None
-
     def _stall(self, unit: Unit, reason: str, check: str) -> str:
         self._stop(unit, reason, check)
         self.store.save(self.state)
         return reason
 
     # ---- stages -----------------------------------------------------------------------
-    def _loop_round(self, entry: Entry) -> int:
-        return self.state.try_no if entry.loop else 0
+    def _start_run(self, entry: Entry) -> int:
+        """Count a start of the stage in this task. Its number names its try-<n> folder."""
+        prog = self.state.stages[entry.stage]
+        prog.runs += 1
+        return prog.runs if entry.loop else 0
+
+    def _run_no(self, entry: Entry) -> int:
+        return self.state.stages[entry.stage].runs if entry.loop else 0
 
     def _skip(self, unit: Unit, entry: Entry, reason: str, check: str) -> None:
         prog = self.state.stages[entry.stage]
         result = runner_result("skipped", check, reason)
-        self.exec.record_not_run(
-            unit, entry, max(prog.attempts, 1), self._loop_round(entry), result, check
-        )
+        rnd = self._start_run(entry)
+        self.exec.record_not_run(unit, entry, max(prog.attempts, 1), rnd, result, check)
         prog.status = "skipped"
         self.store.save(self.state)
 
@@ -392,9 +337,10 @@ class FlowRunner:
 
     def _run_stage(self, unit: Unit, entry: Entry) -> None:
         stage, prog = self.flow.stages[entry.stage], self.state.stages[entry.stage]
-        rnd = self._loop_round(entry)
         if prog.attempts == 0:
+            self._start_run(entry)
             self.state.last_commit = self.snap.commit(f"before {unit.name}/{entry.stage}")
+        rnd = self._run_no(entry)
         while True:
             if prog.attempts >= stage.retry_max:
                 msg = (

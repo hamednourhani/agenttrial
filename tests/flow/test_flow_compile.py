@@ -81,13 +81,6 @@ def _arm_stage_unknown(b: dict[str, Any]) -> None:
     _treat(b, "model-b")["stages"]["ghost"] = {"enabled": False}
 
 
-def _loop_decider(b: dict[str, Any]) -> None:
-    _task(b)[:] = [
-        {"loop": {"max_tries": 2, "decides": "ghost", "stages": [_task(b)[0], _task(b)[1]]}},
-        *_task(b)[2:],
-    ]
-
-
 CASES: dict[str, tuple[Mutate, str | None]] = {
     "SHAPE": (_shape, None),
     "NAME_MISMATCH": (_name_mismatch, None),
@@ -105,7 +98,6 @@ CASES: dict[str, tuple[Mutate, str | None]] = {
     "RESULTS_NOT_EARLIER": (_results_later, None),
     "ARM_UNKNOWN": (lambda b: None, "no-such-arm"),
     "ARM_STAGE_UNKNOWN": (_arm_stage_unknown, "model-b"),
-    "LOOP_DECIDER": (_loop_decider, None),
 }
 
 

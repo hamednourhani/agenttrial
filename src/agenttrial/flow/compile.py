@@ -38,7 +38,6 @@ CHECKS: dict[str, str] = {
     "RESULTS_NOT_EARLIER": "results come only from stages earlier in the flow",
     "ARM_UNKNOWN": "the arm exists",
     "ARM_STAGE_UNKNOWN": "an arm changes only stages that are in the flow",
-    "LOOP_DECIDER": "a loop's deciding stage is one of its stages and is turned on",
 }
 
 
@@ -70,12 +69,11 @@ def compile_flow(bundle: Mapping[str, Any], arm: str | None = None) -> CompiledF
         canaries = apply_arm(treatment, entries, stage_docs, files, bundle, p)
     _overlaps(files, spec["task_file"], canaries, p)
     _check_names(entries, stage_docs, p)
-    _check_loops(entries, loops, p)
     if p:
         raise CompileError(p.items)
     stages, envs = _stage_defs(entries, stage_docs, env_docs, p)
     provided = [spec["task_file"], *files, *(c[1] for c in canaries)]
-    _wire(entries, provided, p)
+    _wire(entries, provided, loops, p)
     if p:
         raise CompileError(p.items)
     limits = flow["spec"].get("limits", {})
@@ -186,31 +184,29 @@ def _entry_dict(phase: str, e: Mapping[str, Any], loop: str | None) -> dict[str,
     }
 
 
+def _walk(
+    phase: str,
+    items: list[Any],
+    parent: str | None,
+    out: list[dict[str, Any]],
+    loops: dict[str, LoopDef],
+) -> None:
+    for e in items:
+        if "loop" not in e:
+            out.append(_entry_dict(phase, e, parent))
+            continue
+        group = e["loop"]
+        loop_id = f"loop-{len(loops) + 1}"
+        loops[loop_id] = LoopDef(loop_id, group["max_tries"], parent)
+        _walk(phase, group["stages"], loop_id, out, loops)
+
+
 def _entries(flow_spec: Mapping[str, Any]) -> tuple[list[dict[str, Any]], dict[str, LoopDef]]:
     out: list[dict[str, Any]] = []
     loops: dict[str, LoopDef] = {}
     for phase in PHASES:
-        for e in flow_spec.get(phase, []):
-            if "loop" not in e:
-                out.append(_entry_dict(phase, e, None))
-                continue
-            group = e["loop"]
-            loop_id = f"loop-{len(loops) + 1}"
-            loops[loop_id] = LoopDef(loop_id, group["max_tries"], group["decides"])
-            out += [_entry_dict(phase, inner, loop_id) for inner in group["stages"]]
+        _walk(phase, flow_spec.get(phase, []), None, out, loops)
     return out, loops
-
-
-def _check_loops(entries: list[dict[str, Any]], loops: Mapping[str, LoopDef], p: Problems) -> None:
-    for loop in loops.values():
-        members = [e for e in entries if e["loop"] == loop.id]
-        decider = next((e for e in members if e["stage"] == loop.decides), None)
-        if decider is None:
-            p.add(
-                "LOOP_DECIDER", f"{loop.id}: the deciding stage '{loop.decides}' is not in the loop"
-            )
-        elif not decider["enabled"]:
-            p.add("LOOP_DECIDER", f"{loop.id}: the deciding stage '{loop.decides}' is turned off")
 
 
 def _overlaps(
@@ -279,7 +275,18 @@ def _env_def(name: str, spec: Mapping[str, Any]) -> EnvDef:
     return EnvDef(name, spec["type"], copy.deepcopy({k: v for k, v in spec.items() if k != "type"}))
 
 
-def _wire(entries: list[dict[str, Any]], provided: list[str], p: Problems) -> None:
+def _outermost(loop: str | None, loops: Mapping[str, LoopDef]) -> str | None:
+    while loop is not None and loops[loop].parent is not None:
+        loop = loops[loop].parent
+    return loop
+
+
+def _wire(
+    entries: list[dict[str, Any]],
+    provided: list[str],
+    loops: Mapping[str, LoopDef],
+    p: Problems,
+) -> None:
     suite_paths = list(provided)
     written: list[str] = []
     names = [e["stage"] for e in entries]
@@ -290,8 +297,12 @@ def _wire(entries: list[dict[str, Any]], provided: list[str], p: Problems) -> No
                     "RESULTS_NOT_EARLIER",
                     f"stage '{e['stage']}' receives the result of '{r}', not an earlier stage",
                 )
-        # inside a loop a stage may read what a later stage of the same loop wrote last try
-        same_loop = [w for x in entries if e["loop"] and x["loop"] == e["loop"] for w in x["write"]]
+        # inside a loop a stage may read what a later stage of the same outermost loop wrote
+        # in the previous try
+        top = _outermost(e["loop"], loops)
+        same_loop = [
+            w for x in entries if top and _outermost(x["loop"], loops) == top for w in x["write"]
+        ]
         for path in e["read"]:
             if not any(overlaps(path, q) for q in [*provided, *written, *e["write"], *same_loop]):
                 p.add(
@@ -318,7 +329,7 @@ def _frozen_dict(parts: Mapping[str, Any], entries: tuple[Entry, ...]) -> dict[s
         "arm": parts["arm"],
         "task_file": parts["task_file"],
         "task_timeout_seconds": parts["limit"],
-        "loops": {k: [v.max_tries, v.decides] for k, v in sorted(parts["loops"].items())},
+        "loops": {k: [v.max_tries, v.parent] for k, v in sorted(parts["loops"].items())},
         "entries": [
             [e.phase, e.stage, list(e.read), list(e.write), list(e.results), e.enabled, e.loop]
             for e in entries

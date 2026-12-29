@@ -114,6 +114,7 @@ def test_resume_continues_a_halted_run_and_discards_partial_edits(tmp_path: Path
     assert state["task"] == "task_02" and state["tasks_done"] == ["task_01"]
     assert state["stages"]["acceptance"] == {
         "attempts": 1,
+        "runs": 1,
         "status": "running",
     }  # counted when it STARTED
     flag["halt"] = False

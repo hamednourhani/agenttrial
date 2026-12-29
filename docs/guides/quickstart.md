@@ -62,7 +62,7 @@ uv run agenttrial status --runs-root ~/runs --experiment try-01
 uv run agenttrial report --runs-root ~/runs --experiment try-01
 ```
 
-`report` writes `REPORT.md` for every run (tries, how the deciding stage ended, and whatever numbers the stages reported, such as tokens and cost). The files a run produced are in `~/runs/try-01/code/<arm>/<run>/`. "done" means the runner finished, not that the work was good: read the report.
+`report` writes `REPORT.md` for every run (tries, how the last stage of the loop ended, and whatever numbers the stages reported, such as tokens and cost). The files a run produced are in `~/runs/try-01/code/<arm>/<run>/`. "done" means the runner finished, not that the work was good: read the report.
 
 ## 6. Make your own suite
 
@@ -114,7 +114,6 @@ spec:
   task:
     - loop:
         max_tries: 3
-        decides: gate
         stages:
           - stage: agent
             read: [task.md, prompts, feedback]

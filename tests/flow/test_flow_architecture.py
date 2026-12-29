@@ -43,6 +43,7 @@ LAYERS: dict[str, int] = {
     "compile": 3,
     "preflight": 3,
     "stagerun": 3,
+    "loops": 3,
     "runner": 4,
     "__init__": 5,
 }

@@ -19,6 +19,7 @@ FINAL = ("pass", "fail", "error", "skipped")
 class StageProgress:
     attempts: int = 0
     status: str = PENDING
+    runs: int = 0  # how many times the stage has started in this task; it survives a new try
 
 
 @dataclass
@@ -32,7 +33,7 @@ class FlowState:
     stop_reason: str | None = None
     last_commit: str | None = None
     base_commit: str | None = None
-    try_no: int = 0
+    tries: dict[str, int] = field(default_factory=dict)  # loop id -> tries started
     stalled: bool = False
     stages: dict[str, StageProgress] = field(default_factory=dict)
 
@@ -44,7 +45,8 @@ class FlowState:
             "position": self.position,
             "task_elapsed_seconds": round(self.task_elapsed_seconds, 3),
             "stages": {
-                n: {"attempts": s.attempts, "status": s.status} for n, s in self.stages.items()
+                n: {"attempts": s.attempts, "status": s.status, "runs": s.runs}
+                for n, s in self.stages.items()
             },
         }
         if self.stop_reason:
@@ -53,7 +55,7 @@ class FlowState:
             spec["last_commit"] = self.last_commit
         if self.base_commit:
             spec["base_commit"] = self.base_commit
-        spec.update({"try": self.try_no, "stalled": self.stalled})
+        spec.update({"tries": dict(self.tries), "stalled": self.stalled})
         return {"kind": "FlowState", "version": "v1", "name": self.name, "spec": spec}
 
     @classmethod
@@ -69,10 +71,11 @@ class FlowState:
             stop_reason=spec.get("stop_reason"),
             last_commit=spec.get("last_commit"),
             base_commit=spec.get("base_commit"),
-            try_no=spec.get("try", 0),
+            tries={k: int(v) for k, v in spec.get("tries", {}).items()},
             stalled=spec.get("stalled", False),
             stages={
-                n: StageProgress(s["attempts"], s["status"]) for n, s in spec["stages"].items()
+                n: StageProgress(s["attempts"], s["status"], s.get("runs", 0))
+                for n, s in spec["stages"].items()
             },
         )
 

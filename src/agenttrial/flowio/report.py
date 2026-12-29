@@ -1,7 +1,7 @@
 """REPORT.md for one run: what happened, verbatim. No labels, no averaging across arms.
 
-Built from record.jsonl only. It knows no stage by name: the stage that ends a loop is marked in
-the record (`decides`), and every number a stage reports under `usage` is summed by its own key
+Built from record.jsonl only. It knows no stage by name: loops are marked in the record
+(`try`, `decided`), and every number a stage reports under `usage` is summed by its own key
 name (the report does not know what the keys mean).
 """
 
@@ -49,30 +49,30 @@ def _num(value: Any) -> bool:
 
 
 def task_rows(run_dir: Path) -> list[dict[str, Any]]:
-    """One row per unit that ran stages: tries, how the deciding stage ended, usage by key."""
+    """One row per unit that ran stages: tries, how its last loop stage ended, usage by key."""
     rows, _ = _records(run_dir)
     stages = [r for r in rows if r.get("event") == "stage"]
+    events = [r for r in rows if r.get("event") in ("try", "decided")]
     units = list(dict.fromkeys(r["unit"] for r in stages))
     out: list[dict[str, Any]] = []
     for unit in units:
         mine = [r for r in stages if r["unit"] == unit]
-        deciders = [r for r in mine if r.get("decides")]
+        in_loop = [r for r in mine if r.get("loop")]
+        tries = [r for r in events if r["unit"] == unit and r["event"] == "try" and r["top"]]
+        passed = [r for r in events if r["unit"] == unit and r["event"] == "decided" and r["top"]]
         usage: dict[str, float] = {}
         for r in mine:
             if isinstance(r.get("usage"), dict):
                 for key, val in r["usage"].items():
                     if _num(val):
                         usage[key] = usage.get(key, 0) + val
-        first_pass = next(
-            (i for i, r in enumerate(deciders, 1) if r["status"] == "pass"),
-            None,
-        )
+        first_pass = passed[0]["try"] if passed else None
         out.append(
             {
                 "task": unit,
-                "tries": len(deciders),
-                "final": deciders[-1]["status"] if deciders else "-",
-                "summary": deciders[-1]["summary"] if deciders else "",
+                "tries": len(tries),
+                "final": in_loop[-1]["status"] if in_loop else "-",
+                "summary": in_loop[-1]["summary"] if in_loop else "",
                 "first_pass_try": first_pass,
                 "usage": usage,
             }
@@ -100,7 +100,7 @@ def render_report(exp_name: str, arm: str, run_id: str, run_dir: Path) -> str:
     lines.append(
         f"Stalled: {bool(state.get('stalled'))}  Stop reason: {state.get('stop_reason') or '-'}"
     )
-    head = ["unit", "tries", "deciding stage ended", "first pass", *keys]
+    head = ["unit", "tries", "last loop stage ended", "first pass", *keys]
     lines += ["", "| " + " | ".join(head) + " |", "| " + " | ".join("---" for _ in head) + " |"]
     for r in rows:
         cells = [r["task"], r["tries"], r["final"], r["first_pass_try"] or "-"]

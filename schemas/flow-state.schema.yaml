@@ -41,7 +41,10 @@ properties:
       stalled:
         description: A loop gave up or a brake ended it inside a loop. The run stopped (resumable).
         type: boolean
-      try: {type: integer, minimum: 0, description: The loop try in progress.}
+      tries:
+        description: Tries started so far in the current task, by loop id (loop-1, loop-2, ...).
+        type: object
+        additionalProperties: {type: integer, minimum: 0}
       base_commit:
         description: Commit at the start of the task; a stalled task restarts from it.
         type: string
@@ -61,3 +64,7 @@ properties:
               type: integer
               minimum: 0
             status: {enum: [pending, running, pass, fail, error, skipped]}
+            runs:
+              description: Times the stage started in this task; it is the stage's try number.
+              type: integer
+              minimum: 0

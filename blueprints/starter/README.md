@@ -24,7 +24,7 @@ for each task:
 | Stage | Environment | Reads | Writes | What it does |
 | --- | --- | --- | --- | --- |
 | `agent` | `local` (host) | the task, the brief, the feedback, the arm's script | `code`, `agent-state` | Writes the answer its script lists for this task and try. No model. |
-| `gate` | `local` (host) | `code`, `checks` | `feedback/gate` | Compares every answer so far with the hidden expected answers. Its status decides the loop. |
+| `gate` | `local` (host) | `code`, `checks` | `feedback/gate` | Compares every answer so far with the hidden expected answers. If it does not pass, the loop starts its next try. |
 
 The `local` environment is the **host**: it runs on your machine and enforces nothing (the plan says so). Use a container environment for any stage that runs a model or code you do not trust.
 

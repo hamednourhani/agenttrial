@@ -1,4 +1,4 @@
-"""Phase 2: loops with a deciding stage, tries, feedback, stalls, the time brake and resume."""
+"""Loops: tries, feedback, stalls, the time brake and resume (nested loops: their own file)."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ def _run(tmp: Path, pass_on: Any = 2, **kwargs: Any) -> tuple[Harness, Any]:
     return h, h.run()
 
 
-def test_the_loop_repeats_until_the_deciding_stage_passes(tmp_path: Path) -> None:
+def test_the_loop_repeats_until_every_stage_in_it_passes(tmp_path: Path) -> None:
     h, summary = _run(tmp_path, pass_on=2)
     task = summary.stages("task_01")
     assert [
@@ -129,7 +129,7 @@ def test_a_crash_in_the_middle_of_a_try_resumes_inside_that_round(tmp_path: Path
     with pytest.raises(Halt):
         h.run()
     st = read_json(h.run_dir / "state.yaml")["spec"]
-    assert st["try"] == 2 and st["stages"]["gate"]["status"] == "running"
+    assert st["tries"] == {"loop-1": 2} and st["stages"]["gate"]["status"] == "running"
     state["halt"] = False
     summary = h.run(resume=True)
     assert summary.tasks_done == ["task_01", "task_02"]
@@ -137,12 +137,7 @@ def test_a_crash_in_the_middle_of_a_try_resumes_inside_that_round(tmp_path: Path
     assert [r["try"] for r in agents_task1] == [1, 2]  # the agent of try 2 did not run again
 
 
-def test_loop_shape_and_decider_are_checked_at_compile_time() -> None:
-    b = loop_bundle()
-    b["flows"]["default"]["spec"]["task"][0]["loop"]["decides"] = "metrics"
-    with pytest.raises(CompileError) as caught:
-        compile_flow(b)
-    assert {p.code for p in caught.value.problems} == {"LOOP_DECIDER"}
+def test_loop_shape_and_arms_are_checked_at_compile_time() -> None:
     b = loop_bundle()
     b["flows"]["default"]["spec"]["setup"] = [b["flows"]["default"]["spec"]["task"][0]]
     with pytest.raises(CompileError) as caught:
@@ -157,9 +152,7 @@ def test_loop_shape_and_decider_are_checked_at_compile_time() -> None:
             "spec": {"stages": {"gate": {"enabled": False}}},
         }
     }
-    with pytest.raises(CompileError) as caught:
-        compile_flow(b, "off")
-    assert "turned off" in str(caught.value)
+    assert compile_flow(b, "off").entries[1].enabled is False  # allowed: it counts as passed
 
 
 def test_an_arm_can_change_the_loop_stages_and_the_hash_follows(tmp_path: Path) -> None:

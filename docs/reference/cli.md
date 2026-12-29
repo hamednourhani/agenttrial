@@ -9,7 +9,7 @@
 | `build --suite S --blueprint B --runs-root R --experiment E` | Gets an experiment ready, once, before `run`. Steps, in order: `read` (suite and blueprint), `check` (compile them together), `freeze` (snapshot of both), `prepare` (every environment of every stage: a container builds its image), `machine` (engine, git; keys are checked by `run`, per arm). Prints one line per step, the plan, and the `run` command to use next. |
 | `run --runs-root R --experiment E --arm A [--treatment DIR] [--run-id ID] [--tasks a..b] [--fork-from X] [--max-tries N] [--yes]` | Runs an arm of a built experiment, or resumes. The first run of an arm checks its folder (`--treatment DIR`, or the suite's `treatments/<arm>/`) and freezes it when you confirm the plan, after the arm, the fork source and the machine have all been checked; later runs need no folder. It reads only the frozen experiment: it needs neither the suite folder nor the blueprint folder. |
 | `status --runs-root R --experiment E` | One line per run: `created`, `running`, `partial` (some tasks done, stopped between tasks), `interrupted` (stopped inside a task), `stalled` (a task hit its try limit), `finished` (every task and phase done). |
-| `report --runs-root R --experiment E` | Writes `REPORT.md` for every run: per unit, the tries, how the loop's deciding stage ended, tokens and cost as the stages reported them. |
+| `report --runs-root R --experiment E` | Writes `REPORT.md` for every run: per unit, the tries, how the last stage of the loop ended, tokens and cost as the stages reported them. |
 
 Every `--runs-root` is a folder you choose; results never go inside the suite or the repository.
 

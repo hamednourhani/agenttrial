@@ -165,13 +165,12 @@ class StageExecutor:
         findings: int,
         seconds: float,
     ) -> None:
-        loop = self.flow.loops.get(entry.loop) if entry.loop else None
         self.recorder.append_record(
             {
                 "event": "stage",
                 "unit": unit.name,
                 "stage": entry.stage,
-                "decides": loop is not None and loop.decides == entry.stage,
+                "loop": entry.loop,
                 "try": rnd,
                 "attempt": n,
                 "status": result["status"],

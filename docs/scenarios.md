@@ -42,8 +42,8 @@ Today's loop: the gate says fail, the agent gets capped feedback, tries again, u
   - agent: {read: [task.md, prompts, feedback], write: [src]}
   - tests: {read: [src, scenarios], write: [build, feedback]}
 ```
-In the flow this is a `loop` group (ADR-0022): `loop: {max_tries: 5, decides: tests, stages: [agent, tests]}`. The gate writes the capped `feedback/` folder, and the agent's `read` list includes it.
-**Verdict: Works.** Built: the loop, the deciding stage, stalls and the time brake.
+In the flow this is a `loop` group (ADR-0022): `loop: {max_tries: 5, stages: [agent, tests]}`. The gate writes the capped `feedback/` folder, and the agent's `read` list includes it.
+**Verdict: Works.** Built: the loop, loops inside loops, stalls and the time brake.
 
 ## S5. A stage crashes or times out
 
@@ -95,9 +95,9 @@ Resume uses `state.yaml` and the stored result folders; nothing reads the logs.
 A canary is placed in a path only the agent stage can read. The agent writes it into a source file and a log line. The scrubber redacts both and records two findings (label, stage, place, count), never the value.
 **Verdict: Works.**
 
-## S14. A flow with no deciding stage (observe only)
+## S14. A flow with no loop (observe only)
 
-Only `agent` and `report`. Nothing decides; every result is recorded; no pass or fail label exists for the task.
+Only `agent` and `report`. Nothing repeats; every result is recorded; no pass or fail label exists for the task.
 **Verdict: Works** (this is exactly phase 1).
 
 ## S15. An image tag moved after the experiment started
@@ -112,6 +112,6 @@ Tags are resolved to digests once at the start and frozen in the arm's hash. A r
 | # | Open point | Needs | When |
 |---|---|---|---|
 | S5, S11 | Workspace snapshots at the end of each task, and restoring write paths before a retry | a snapshot and restore rule | the walking skeleton (phase 1) |
-| S4, S7 | Loops and feedback to the agent, the deciding stage | `loop` group, a capped `feedback/` folder written by the gate | built (ADR-0022) |
+| S4, S7 | Loops (also nested) and feedback to the agent | `loop` group, a capped `feedback/` folder written by the gate | built (ADR-0022) |
 
 Everything else works with the design as written.

@@ -229,7 +229,6 @@ def loop_bundle(max_tries: int = 3) -> dict[str, Any]:
         {
             "loop": {
                 "max_tries": max_tries,
-                "decides": "gate",
                 "stages": [
                     entry("agent", ["task.md", "prompts", "feedback"], ["src"]),
                     entry("gate", ["src", "scenarios"], ["feedback"]),

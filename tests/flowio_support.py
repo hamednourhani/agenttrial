@@ -65,7 +65,6 @@ def make_suite(root: Path, tasks: int = 3) -> tuple[Path, Path]:
     )
     loop = {
         "max_tries": 3,
-        "decides": "gate",
         "stages": [
             {"stage": "agent", "read": ["task.md", "feedback", "scripts"], "write": ["code"]},
             {"stage": "gate", "read": ["code", "scripts"], "write": ["feedback/gate"]},
