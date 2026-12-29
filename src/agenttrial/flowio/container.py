@@ -106,7 +106,8 @@ class ContainerEnvironment:
                 continue
             if "build" in spec:
                 problems.append(
-                    f"environment '{env.name}': building from the suite is not supported yet; build the image first"
+                    f"environment '{env.name}': building from the suite is not supported yet; "
+                    "build the image first"
                 )
             engine = _engine(spec)
             if engine not in checked_engines:
@@ -140,7 +141,8 @@ class ContainerEnvironment:
     def run(self, call: StageCall) -> Outcome:
         name = f"agenttrial-{uuid.uuid4().hex[:12]}"
         spec = dict(call.settings)
-        limit = call.timeout_seconds or spec.get("limits", {}).get("timeout_seconds")
+        limits: dict[str, Any] = dict(spec.get("limits", {}))
+        limit = call.timeout_seconds or limits.get("timeout_seconds")
         cmd = build_command(call, name, os.getuid(), os.getgid())
         env = {
             k: v
