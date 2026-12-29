@@ -18,7 +18,7 @@ from agenttrial.flow.environment import Capabilities, Outcome, StageCall
 from agenttrial.flow.model import EnvDef, StageDef
 from agenttrial.flow.paths import covers, norm
 
-_KNOWN = ("image", "engine", "env", "engine_args", "limits", "build")
+_KNOWN = ("image", "engine", "env", "engine_args", "limits", "build", "how_to_get")
 # Options that would widen what a stage may touch. The flow lists access; the environment cannot.
 _FORBIDDEN_ARGS = (
     "-v",
@@ -130,9 +130,10 @@ class ContainerEnvironment:
             if engine not in checked_engines:
                 checked_engines[engine] = self._engine_ready(engine, problems)
             if checked_engines[engine] and not self._has_image(engine, str(spec["image"])):
+                how = spec.get("how_to_get") or "build or pull it before the run"
                 problems.append(
                     f"environment '{env.name}': image '{spec['image']}' is not available locally "
-                    f"(stage '{stage.name}'); build it with docker/build.sh or pull it"
+                    f"(stage '{stage.name}'). To get it: {how}"
                 )
         return problems
 

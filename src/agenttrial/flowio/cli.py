@@ -1,4 +1,4 @@
-"""The `agenttrial` command: validate, inspect, run, status, report, migrate-suite.
+"""The `agenttrial` command: validate, inspect, run, status, report.
 
 Also runs as `python -m agenttrial.flowio`. Exit codes: 0 ok, 1 unexpected error, 2 usage,
 3 invalid suite, 4 not found, 5 conflict, 6 stalled, 7 infrastructure error.
@@ -15,10 +15,8 @@ from pathlib import Path
 from typing import Any
 
 from agenttrial.flow import render_plan
-from agenttrial.flowio.armgen import ArmFlags
 from agenttrial.flowio.bundle import validate_suite
 from agenttrial.flowio.experiment import ExperimentError, open_experiment
-from agenttrial.flowio.migrate import MigrateError, migrate_suite
 from agenttrial.flowio.report import render_report
 from agenttrial.flowio.running import RunRequest, execute, run_status
 
@@ -48,23 +46,6 @@ def _inspect(args: argparse.Namespace) -> int:
     return 0
 
 
-def _flags(args: argparse.Namespace) -> ArmFlags:
-    return ArmFlags(
-        description=args.description,
-        agent=args.agent,
-        model=args.model,
-        base_url=args.base_url,
-        api_key_env=args.api_key_env,
-        temperature=args.temperature,
-        reasoning_effort=args.reasoning_effort,
-        contexts=[Path(c) for c in args.context],
-        stub_script=Path(args.stub_script) if args.stub_script else None,
-        price_input_uncached=args.price_input_uncached,
-        price_input_cached=args.price_input_cached,
-        price_output=args.price_output,
-    )
-
-
 def _confirm(args: argparse.Namespace) -> Any:
     def ask(plan: str) -> bool:
         sys.stderr.write(plan + "\n")
@@ -84,7 +65,7 @@ def _run(args: argparse.Namespace) -> int:
         arm=args.arm,
         suite=Path(args.suite) if args.suite else None,
         run_id=args.run_id,
-        flags=_flags(args),
+        treatment=Path(args.treatment) if args.treatment else None,
         tasks=args.tasks,
         fork_from=args.fork_from,
         confirm=_confirm(args),
@@ -107,16 +88,6 @@ def _run(args: argparse.Namespace) -> int:
         text += f"\n{out.error['code']}: {out.error['message']}"
     _emit(args, doc, text)
     return out.exit_code
-
-
-def _migrate(args: argparse.Namespace) -> int:
-    try:
-        notes = migrate_suite(Path(args.old), Path(args.blueprint), Path(args.out), args.name)
-    except MigrateError as exc:
-        _emit(args, {"ok": False, "error": str(exc)}, str(exc))
-        return 2
-    _emit(args, {"ok": True, "out": args.out, "notes": notes}, "\n".join(["migrated", *notes]))
-    return 0
 
 
 def _status(args: argparse.Namespace) -> int:
@@ -178,12 +149,6 @@ def build_parser() -> argparse.ArgumentParser:
         s.add_argument("--runs-root", required=True)
         s.add_argument("--experiment", required=True)
         s.set_defaults(fn=fn)
-    m = sub.add_parser("migrate-suite")
-    m.add_argument("old")
-    m.add_argument("--blueprint", required=True)
-    m.add_argument("--out", required=True)
-    m.add_argument("--name", required=True)
-    m.set_defaults(fn=_migrate)
     r = sub.add_parser("run")
     r.add_argument("--runs-root", required=True)
     r.add_argument("--experiment", required=True)
@@ -193,18 +158,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--tasks")
     r.add_argument("--fork-from")
     r.add_argument("--yes", action="store_true")
-    r.add_argument("--description")
-    r.add_argument("--agent", default="direct_api")
-    r.add_argument("--model")
-    r.add_argument("--base-url")
-    r.add_argument("--api-key-env")
-    r.add_argument("--temperature")
-    r.add_argument("--reasoning-effort")
-    r.add_argument("--context", action="append", default=[])
-    r.add_argument("--stub-script")
-    r.add_argument("--price-input-uncached", type=float)
-    r.add_argument("--price-input-cached", type=float)
-    r.add_argument("--price-output", type=float)
+    r.add_argument("--treatment")
     r.add_argument("--max-rounds", "--max-iters", dest="max_rounds", type=_non_negative)
     r.add_argument("--max-task-tokens", type=_non_negative)
     r.set_defaults(fn=_run)

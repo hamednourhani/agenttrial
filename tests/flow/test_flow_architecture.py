@@ -280,3 +280,37 @@ def test_every_v1_schema_has_an_owner_in_the_skeleton() -> None:
     source = "\n".join(m.read_text(encoding="utf-8") for m in MODULES)
     for schema, owner in owners.items():
         assert owner is None or owner in source, f"{schema} has no implementation ({owner})"
+
+
+# The runner is blind: it runs the stages a flow names, in order, and knows no stage by name.
+# What a stage is for lives in its own definition; a blueprint may use these words, the tool not.
+_BLIND_WORDS = re.compile(
+    r"\b(agents?|gates?|smoke|metrics?|providers?|llm|models? (?:name|id)|prompts?|briefs?)\b",
+    re.IGNORECASE,
+)
+
+
+def test_the_tool_names_no_stage_and_no_stage_purpose() -> None:
+    hits = []
+    for path in sorted(SRC.rglob("*")):
+        if path.suffix != ".py" or "__pycache__" in path.parts:
+            continue
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if _BLIND_WORDS.search(line):
+                hits.append(f"{path.relative_to(ROOT)}:{number}: {line.strip()[:80]}")
+    assert not hits, "the runner must not name what a stage is for:\n" + "\n".join(hits)
+
+
+def test_the_command_line_has_no_flag_that_changes_a_stage() -> None:
+    from agenttrial.flowio.cli import build_parser
+
+    parser = build_parser()
+    sub = next(a for a in parser._actions if a.dest == "command")
+    assert isinstance(sub.choices, dict)
+    flags = {o for a in sub.choices["run"]._actions for o in a.option_strings}
+    allowed = {
+        "-h", "--help", "--runs-root", "--experiment", "--suite", "--arm", "--treatment",
+        "--run-id", "--tasks", "--fork-from", "--yes", "--max-rounds", "--max-iters",
+        "--max-task-tokens",
+    }  # fmt: skip
+    assert flags == allowed, f"unexpected run flags: {sorted(flags ^ allowed)}"

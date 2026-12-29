@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import shutil
 import sys
 from pathlib import Path
 from typing import Any
@@ -84,14 +83,20 @@ def make_suite(root: Path, tasks: int = 3) -> Path:
     return suite
 
 
+def _treatment(folder: Path, arm: str, note: str = "") -> Path:
+    """A treatment folder of its own: the arm is data that lives outside the suite."""
+    folder.mkdir(parents=True, exist_ok=True)
+    spec = {"description": note or arm}
+    (folder / "treatment.yaml").write_text(_doc("Treatment", "v6", arm, spec), encoding="utf-8")
+    return folder
+
+
 def _run(runs: Path, suite: Path | None, *extra: str, arm: str = "a", exp: str = "e") -> int:
     argv = ["run", "--runs-root", str(runs), "--experiment", exp, "--arm", arm, "--yes"]
     if suite is not None:
         argv += ["--suite", str(suite)]
-    if not (runs / exp / "arms" / arm).is_dir() and "--model" not in extra:
-        stub = runs.parent / "stub.json"
-        stub.write_text('{"tasks": []}', encoding="utf-8")
-        argv += ["--agent", "stub", "--stub-script", str(stub)]
+    if not (runs / exp / "arms" / arm).is_dir() and "--treatment" not in extra:
+        argv += ["--treatment", str(_treatment(runs.parent / f"treat-{arm}", arm))]
     return main([*argv, *extra])
 
 
@@ -118,6 +123,7 @@ def test_a_full_run_exports_code_reports_and_reads_as_done(
     assert main(["report", "--runs-root", str(runs), "--experiment", "e"]) == 0
     report = (runs / "e/runs/a/run-01/REPORT.md").read_text(encoding="utf-8")
     assert "| task_01 | 1 | pass | 1 | 10 | 5 |" in report
+    assert "regression" not in report
 
 
 def test_tasks_range_stops_early_and_the_next_call_continues(tmp_path: Path) -> None:
@@ -139,7 +145,10 @@ def test_a_task_that_never_passes_stalls_with_exit_6_and_resumes(tmp_path: Path)
 def test_a_treatment_never_changes_after_the_arm_exists(tmp_path: Path) -> None:
     runs, suite = tmp_path / "runs", make_suite(tmp_path)
     assert _run(runs, suite, "--tasks", "task_01") == 0
-    assert _run(runs, None, "--model", "other", "--base-url", "http://x", "--api-key-env", "K") == 2
+    other = _treatment(tmp_path / "other", "a", "something else")
+    assert _run(runs, None, "--treatment", str(other)) == 2
+    same = tmp_path / "treat-a"
+    assert _run(runs, None, "--treatment", str(same)) == 0  # the same folder is a resume
 
 
 def test_the_same_command_again_resumes_and_a_changed_suite_is_refused(tmp_path: Path) -> None:
@@ -158,11 +167,30 @@ def test_a_range_that_is_already_finished_runs_nothing_more(tmp_path: Path) -> N
     assert _run(runs, None, "--tasks", "task_02..task_01") == 2
 
 
-def test_a_bad_context_path_creates_no_arm(tmp_path: Path) -> None:
+def test_a_bad_treatment_folder_creates_no_arm(tmp_path: Path) -> None:
     runs, suite = tmp_path / "runs", make_suite(tmp_path)
-    assert _run(runs, suite, "--context", str(tmp_path / "missing.md")) == 2
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert _run(runs, suite, "--treatment", str(empty)) == 2
     assert not (runs / "e/arms/a").exists()
     assert not list((runs / "e/arms").glob(".*"))
+
+
+def test_an_arm_that_exists_nowhere_is_refused_with_the_way_to_make_one(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    runs, suite = tmp_path / "runs", make_suite(tmp_path)
+    argv = ["run", "--runs-root", str(runs), "--experiment", "e", "--arm", "x", "--yes"]
+    assert main([*argv, "--suite", str(suite)]) == 2
+    assert "--treatment" in capsys.readouterr().out
+
+
+def test_the_suite_can_ship_its_arms_in_treatments(tmp_path: Path) -> None:
+    runs, suite = tmp_path / "runs", make_suite(tmp_path)
+    _treatment(suite / "treatments" / "shipped", "shipped")
+    argv = ["run", "--runs-root", str(runs), "--experiment", "e", "--arm", "shipped", "--yes"]
+    assert main([*argv, "--suite", str(suite), "--tasks", "task_01"]) == 0
+    assert (runs / "e/arms/shipped/treatment.yaml").is_file()
 
 
 def test_a_fork_cannot_land_on_an_existing_run(tmp_path: Path) -> None:
@@ -209,71 +237,6 @@ def test_fork_starts_from_another_runs_finished_task(tmp_path: Path) -> None:
     code = _run(runs, None, "--fork-from", "a:run-01@task_01", "--run-id", "run-02")
     assert code == 0
     assert (runs / "e/code/a/run-02/task_03.txt").is_file()
-
-
-def test_migrate_suite_carries_an_old_suite_over(tmp_path: Path) -> None:
-    old = tmp_path / "old"
-    (old / "suite/tasks").mkdir(parents=True)
-    (old / "suite/scenarios").mkdir()
-    (old / "suite/tasks/task_01.md").write_text("t1", encoding="utf-8")
-    (old / "suite/tasks/task_10.md").write_text("t10", encoding="utf-8")
-    (old / "suite/tasks/task_02.md").write_text("t2", encoding="utf-8")
-    (old / "suite/scenarios/task_01.json").write_text("{}", encoding="utf-8")
-    (old / "suite/standing_brief.md").write_text("brief", encoding="utf-8")
-    cfg = {
-        "title": "T",
-        "standing_brief": "standing_brief.md",
-        "tasks": {"dir": "tasks"},
-        "smoke_check": {"package_name": "app", "target": "app:make", "expect_method": "handle"},
-        "gate": {"package_name": "app", "target": "app:make", "scenarios_dir": "scenarios"},
-        "metrics": [{"type": "baseline_git"}, {"type": "other"}],
-    }
-    (old / "suite/suite.json").write_text(json.dumps(cfg), encoding="utf-8")
-    blueprint = Path(__file__).resolve().parents[2] / "blueprints/longitudinal-python"
-    out = tmp_path / "new"
-    argv = ["migrate-suite", str(old), "--blueprint", str(blueprint), "--out", str(out)]
-    assert main([*argv, "--name", "new-v1"]) == 0
-    assert main(["validate", str(out)]) == 0
-    ids = [t["id"] for t in json.loads((out / "suite.yaml").read_text())["spec"]["tasks"]]
-    assert ids == ["task_01", "task_02", "task_10"]
-    assert main([*argv, "--name", "new-v1"]) == 2  # never overwrites
-
-
-def test_migrate_without_a_brief_writes_a_note_and_a_failure_leaves_nothing(tmp_path: Path) -> None:
-    old = tmp_path / "old"
-    (old / "tasks").mkdir(parents=True)
-    (old / "scenarios").mkdir()
-    (old / "tasks/task_01.md").write_text("t", encoding="utf-8")
-    (old / "scenarios/task_01.json").write_text("{}", encoding="utf-8")
-    cfg = {
-        "smoke_check": {"target": "app:make"},
-        "gate": {"package_name": "app", "target": "app:make"},
-    }
-    (old / "suite.json").write_text(json.dumps(cfg), encoding="utf-8")
-    blueprint = Path(__file__).resolve().parents[2] / "blueprints/longitudinal-python"
-    out = tmp_path / "new"
-    argv = ["migrate-suite", str(old), "--blueprint", str(blueprint), "--out", str(out)]
-    assert main([*argv, "--name", "n"]) == 0
-    assert main(["validate", str(out)]) == 0
-    shutil.rmtree(old / "scenarios")
-    bad = tmp_path / "bad"
-    assert (
-        main(
-            [
-                "migrate-suite",
-                str(old),
-                "--blueprint",
-                str(blueprint),
-                "--out",
-                str(bad),
-                "--name",
-                "n",
-            ]
-        )
-        == 2
-    )
-    assert not bad.exists()
-    assert not (tmp_path / ".bad.tmp").exists()
 
 
 def test_an_experiment_from_the_0x_line_is_recognized_named_and_refused(

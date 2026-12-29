@@ -6,7 +6,7 @@
     arms/<arm>/              the arm's treatment (frozen) and the files it brings
     runs/<arm>/<run_id>/     the runner's folder (state, results, git)
     workspaces/<arm>/<run_id>/   the shared workspace the stages work in
-    code/<arm>/<run_id>/     clean export of the agent's code
+    code/<arm>/<run_id>/     clean export of the code the stages wrote
 """
 
 from __future__ import annotations

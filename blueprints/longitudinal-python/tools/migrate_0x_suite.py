@@ -1,14 +1,24 @@
-"""Turn a 0.7.0 suite folder into a flow suite folder, using a blueprint for the stages."""
+"""Turn a 0.7.0 suite folder into a flow suite folder for this blueprint.
+
+Usage: python tools/migrate_0x_suite.py <old-suite> --out <new-suite> --name <name>
+
+This is a blueprint tool, not part of the runner: it knows this blueprint's stage files and
+settings. Needs PyYAML (installed with agenttrial). The new folder appears all at once.
+"""
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import shutil
+import sys
 from pathlib import Path
 from typing import Any
 
-from agenttrial.flowio.yamlio import YamlProblem, load_file
+import yaml
+
+BLUEPRINT = Path(__file__).resolve().parents[1]
 
 
 class MigrateError(Exception):
@@ -33,7 +43,7 @@ def _write(path: Path, doc: dict[str, Any]) -> None:
 
 
 def _set_env(stage_file: Path, env: dict[str, str]) -> None:
-    doc = load_file(stage_file, stage_file.name)
+    doc = yaml.safe_load(stage_file.read_text(encoding="utf-8"))
     doc["spec"]["run"].setdefault("env", {}).update(env)
     _write(stage_file, doc)
 
@@ -110,7 +120,7 @@ def _write_suite_file(out: Path, cfg: dict[str, Any], names: list[Path], new_nam
     _write(out / "suite.yaml", {"kind": "Suite", "version": "v2", "name": new_name, "spec": spec})
 
 
-def migrate_suite(old: Path, blueprint: Path, out: Path, new_name: str) -> list[str]:
+def migrate_suite(old: Path, out: Path, new_name: str) -> list[str]:
     """Write the new suite folder at `out`. Returns notes for the user (what was not carried).
 
     The folder appears all at once: it is built next to `out` and renamed when complete.
@@ -125,7 +135,7 @@ def migrate_suite(old: Path, blueprint: Path, out: Path, new_name: str) -> list[
     try:
         cfg = json.loads((suite / "suite.json").read_text(encoding="utf-8"))
         for kind in ("flows", "stages", "environments"):
-            shutil.copytree(blueprint / kind, staging / kind)
+            shutil.copytree(BLUEPRINT / kind, staging / kind)
         names = _copy_tasks(suite, staging, cfg)
         _configure_stages(staging, cfg)
         _copy_checks(suite, staging, cfg.get("gate", {}))
@@ -135,10 +145,29 @@ def migrate_suite(old: Path, blueprint: Path, out: Path, new_name: str) -> list[
         if extra:
             notes.append(f"metrics not carried over: {sorted(extra)}")
         staging.rename(out)
-    except (OSError, ValueError, YamlProblem, MigrateError) as exc:
+    except (OSError, ValueError, yaml.YAMLError, MigrateError) as exc:
         shutil.rmtree(staging, ignore_errors=True)
         if isinstance(exc, MigrateError):
             raise
         why = f"cannot convert '{old.name}': {type(exc).__name__}: {exc}"
         raise MigrateError(why) from exc
     return notes
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("old")
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--name", required=True)
+    args = parser.parse_args(argv)
+    try:
+        notes = migrate_suite(Path(args.old), Path(args.out), args.name)
+    except MigrateError as exc:
+        sys.stderr.write(f"{exc}\n")
+        return 2
+    sys.stdout.write("\n".join(["migrated", *notes]) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

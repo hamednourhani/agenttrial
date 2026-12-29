@@ -7,7 +7,7 @@ import re
 import shutil
 import subprocess
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -26,8 +26,7 @@ from agenttrial.flow import (
     compile_flow,
 )
 from agenttrial.flow.state import StateStore
-from agenttrial.flowio.armgen import ArmFlags, arm_matches, copy_suite_arm, write_arm
-from agenttrial.flowio.blueprint import AGENT_STAGE, KEY_ALIAS
+from agenttrial.flowio.armgen import arm_matches, copy_suite_arm, write_arm
 from agenttrial.flowio.bundle import LoadError
 from agenttrial.flowio.container import ContainerEnvironment
 from agenttrial.flowio.experiment import (
@@ -54,7 +53,7 @@ class RunRequest:
     suite: Path | None = None
     arm: str | None = None
     run_id: str = "run-01"
-    flags: ArmFlags = field(default_factory=ArmFlags)
+    treatment: Path | None = None
     tasks: str | None = None
     fork_from: str | None = None
     confirm: Callable[[str], bool] = lambda plan: True
@@ -91,40 +90,28 @@ def _registry() -> dict[str, Any]:
 
 
 def _environ(flow: CompiledFlow) -> dict[str, str]:
-    """Only the variables stages ask for. The user's key variable is passed under a fixed name.
-
-    A key already named AGENT_API_KEY in the shell is never used by accident: the alias is built
-    from the arm's own `--api-key-env` variable only. The stub agent gets a dummy value.
-    """
-    wanted = {n for s in flow.stages.values() for n in s.pass_env} - {KEY_ALIAS}
-    env = {n: os.environ[n] for n in wanted if n in os.environ}
-    agent = flow.stages.get(AGENT_STAGE)
-    if agent is not None and agent.env.get("AGENT") == "stub":
-        env[KEY_ALIAS] = "unused-by-the-stub-agent"
-    elif agent is not None and KEY_ALIAS in agent.pass_env:
-        name = agent.env.get("API_KEY_ENV", "")
-        if name in os.environ:
-            env[KEY_ALIAS] = os.environ[name]
-        else:
-            why = f"the key variable '{name}' (--api-key-env) is not set in this shell"
-            raise ExperimentError(why, 2)
-    return env
+    """Only the host variables that stage definitions ask for (`pass_env`), by their own names."""
+    wanted = {n for s in flow.stages.values() for n in s.pass_env}
+    return {n: os.environ[n] for n in sorted(wanted) if n in os.environ}
 
 
 def _ensure_arm(exp: Experiment, req: RunRequest) -> None:
     arm = req.arm or ""
     if exp.arm_dir(arm).is_dir():
-        if req.flags.any_set() and not arm_matches(exp, arm, req.flags):
+        if req.treatment is not None and not arm_matches(exp, arm, req.treatment):
             why = (
-                f"arm '{arm}' is frozen with different treatment flags; to resume it, repeat "
-                "the same flags or omit them; to test something else, use a new --arm"
+                f"arm '{arm}' is frozen with a different treatment folder; to resume it, repeat "
+                "the same --treatment or omit it; to test something else, use a new --arm"
             )
             raise ExperimentError(why, 2)
         return
-    if req.flags.any_set():
-        write_arm(exp, arm, req.flags)
+    if req.treatment is not None:
+        write_arm(exp, arm, req.treatment)
     elif not copy_suite_arm(exp, arm):
-        why = f"arm '{arm}' does not exist; give the treatment flags (or --agent stub)"
+        why = (
+            f"arm '{arm}' does not exist; give --treatment <folder> or put the arm in the "
+            "suite's treatments/ folder"
+        )
         raise ExperimentError(why, 2)
 
 

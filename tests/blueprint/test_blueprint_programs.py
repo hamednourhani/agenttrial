@@ -21,7 +21,7 @@ from fake_endpoint import completion, serve, tool_call_message
 ROOT = Path(__file__).resolve().parents[2]
 PROGRAMS = ROOT / "blueprints/longitudinal-python/programs"
 EXAMPLE = ROOT / "examples/minimal"
-SCRIPT = json.loads((EXAMPLE / "stub_script.json").read_text(encoding="utf-8"))
+SCRIPT = json.loads((EXAMPLE / "treatments/stub/stub/script.json").read_text(encoding="utf-8"))
 FILES = {t["task_id"]: t["files"] for t in SCRIPT["tasks"]}
 CHECK_ENV = {"PACKAGE": "app", "TARGET": "app:create_system", "TIMEOUT_SECONDS": "30"}
 KEY_VALUE = "loopback-key-value-0001"
@@ -33,7 +33,7 @@ def _workspace(tmp_path: Path, task: str = "task_01") -> Path:
     shutil.copytree(EXAMPLE / "files/checks", ws / "checks")
     shutil.copytree(EXAMPLE / "prompts", ws / "prompts")
     shutil.copy(EXAMPLE / f"tasks/{task}.md", ws / "task.md")
-    shutil.copy(EXAMPLE / "stub_script.json", ws / "stub_script.json")
+    shutil.copy(EXAMPLE / "treatments/stub/stub/script.json", ws / "stub_script.json")
     (ws / "code").mkdir()
     return ws
 

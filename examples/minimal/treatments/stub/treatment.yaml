@@ -1,0 +1,13 @@
+kind: Treatment
+version: v6
+name: stub
+spec:
+  description: "No model: the agent stage replays a fixed answer per task. Free."
+  stages:
+    agent:
+      env:
+        AGENT: stub
+        STUB_SCRIPT: stub/script.json
+      read_add: [stub]
+  files:
+    - {from: stub, to: stub}
