@@ -70,6 +70,7 @@ These came with item 6b. Tell me which you want changed.
 ## Questions to discuss later
 
 21. **Where should blueprints live?** Entry 5 is accepted (blueprints are not in the pip package, by design, to keep the tool small). Idea from review: keep blueprints out of the tool repo, either inside the suites repo or in a separate blueprints repo. To discuss: what happens to the suites in that case, and what is the relation between a blueprint and a suite (a suite today copies a blueprint's flows, stages and environments; a test checks that the copy equals the blueprint)? Options to compare: (a) blueprints stay in the tool repo; (b) blueprints move into the suites repo, next to the suites that use them; (c) a separate blueprints repo that suites reference or copy from.
+22b. **Report columns (item 29):** accepted for now, to be improved later (for example two spellings of one number give two columns, and the order is alphabetical).
 
 ## Still to review by you
 
