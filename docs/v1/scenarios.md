@@ -41,9 +41,9 @@ Today's loop: the gate says fail, the agent gets capped feedback, tries again, u
 ```yaml
   - agent: {read: [task.md, prompts, feedback], write: [src]}
   - tests: {read: [src, scenarios], write: [build, feedback]}
-repeat: {until: tests, max_rounds: 5}          # phase 2
 ```
-**Verdict: Hole (phase 2).** Needs `repeat`, the deciding stage, and the rule that the gate itself prepares what is safe to show. Not built in phase 1.
+In the flow this is a `loop` group (ADR-0022): `loop: {max_rounds: 5, decides: tests, stages: [agent, tests]}`. The gate writes the capped `feedback/` folder, and the agent's `read` list includes it.
+**Verdict: Works.** Built: the loop, the deciding stage, stalls and the token brake.
 
 ## S5. A stage crashes or times out
 
@@ -111,6 +111,6 @@ Tags are resolved to digests once at the start and frozen in the arm's hash. A r
 | # | Open point | Needs | When |
 |---|---|---|---|
 | S5, S11 | Workspace snapshots at the end of each task, and restoring write paths before a retry | a snapshot and restore rule | the walking skeleton (phase 1) |
-| S4, S7 | Loops and feedback to the agent, the deciding stage | `repeat`, a capped `feedback/` folder written by the gate | phase 2 |
+| S4, S7 | Loops and feedback to the agent, the deciding stage | `loop` group, a capped `feedback/` folder written by the gate | built (ADR-0022) |
 
 Everything else works with the design as written.

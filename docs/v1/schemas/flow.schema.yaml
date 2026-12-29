@@ -5,8 +5,8 @@ description: >-
   Stage names in three phases. For every stage the flow lists the workspace
   folders it may read and write, and whose results it receives. This is the ONLY
   place where access is granted. The runner knows no roles: it does not know what
-  a stage is, only the lists. Phase 1: every stage runs once, in order; no loops
-  and no deciding stage.
+  a stage is, only the lists. Stages run in order. A `loop` group repeats its stages
+  until its deciding stage passes or `max_rounds` is reached (ADR-0022).
 type: object
 additionalProperties: false
 required: [kind, version, name, spec]

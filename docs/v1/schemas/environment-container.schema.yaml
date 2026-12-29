@@ -25,9 +25,6 @@ properties:
     properties:
       dockerfile: {type: string, description: Path inside the suite folder.}
       network: {type: string}
-  network:
-    description: Passed unchanged to the engine. Default none.
-    type: string
   env:
     type: object
     additionalProperties: {type: string}

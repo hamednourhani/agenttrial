@@ -5,5 +5,4 @@ title: Checks image (smoke, gate, metrics; no network)
 spec:
   type: container
   image: agenttrial-stage-checks:dev
-  network: none
   limits: {cpus: 2, memory: 2g}

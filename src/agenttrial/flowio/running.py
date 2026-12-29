@@ -27,6 +27,7 @@ from agenttrial.flow import (
 )
 from agenttrial.flow.state import StateStore
 from agenttrial.flowio.armgen import ArmFlags, arm_matches, copy_suite_arm, write_arm
+from agenttrial.flowio.blueprint import AGENT_STAGE, KEY_ALIAS
 from agenttrial.flowio.bundle import LoadError
 from agenttrial.flowio.container import ContainerEnvironment
 from agenttrial.flowio.experiment import (
@@ -41,7 +42,6 @@ from agenttrial.flowio.experiment import (
 )
 from agenttrial.flowio.locks import LockHeld, RunLock
 
-KEY_ALIAS = "AGENT_API_KEY"
 _FORK_RE = re.compile(
     r"^(?:(?P<exp>[^/:@]+)/)?(?P<arm>[^/:@]+)(?::(?P<run>[^/:@]+))?(?:@(?P<task>[^/:@]+))?$"
 )
@@ -98,7 +98,7 @@ def _environ(flow: CompiledFlow) -> dict[str, str]:
     """
     wanted = {n for s in flow.stages.values() for n in s.pass_env} - {KEY_ALIAS}
     env = {n: os.environ[n] for n in wanted if n in os.environ}
-    agent = flow.stages.get("agent")
+    agent = flow.stages.get(AGENT_STAGE)
     if agent is not None and agent.env.get("AGENT") == "stub":
         env[KEY_ALIAS] = "unused-by-the-stub-agent"
     elif agent is not None and KEY_ALIAS in agent.pass_env:

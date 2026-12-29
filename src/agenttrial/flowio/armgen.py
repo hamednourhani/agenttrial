@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from agenttrial.flowio.blueprint import AGENT_STAGE
 from agenttrial.flowio.experiment import Experiment, ExperimentError, tree_hashes
 
 
@@ -96,14 +97,14 @@ def _copy_context(paths: list[Path], dest: Path) -> int:
 
 def _build_arm(folder: Path, arm: str, flags: ArmFlags) -> None:
     folder.mkdir(parents=True)
-    spec: dict[str, Any] = {"stages": {"agent": {"env": _agent_env(flags)}}, "files": []}
+    spec: dict[str, Any] = {"stages": {AGENT_STAGE: {"env": _agent_env(flags)}}, "files": []}
     if flags.description:
         spec["description"] = flags.description
     if flags.agent == "stub" and flags.stub_script is not None:
         (folder / "stub").mkdir()
         shutil.copyfile(flags.stub_script, folder / "stub" / "script.json")
         spec["files"].append({"from": "stub", "to": "stub"})
-        spec["stages"]["agent"]["read_add"] = ["stub"]
+        spec["stages"][AGENT_STAGE]["read_add"] = ["stub"]
     if flags.contexts and _copy_context(flags.contexts, folder / "context"):
         spec["files"].append({"from": "context", "to": "prompts/context"})
     doc = {"kind": "Treatment", "version": "v6", "name": arm, "spec": spec}

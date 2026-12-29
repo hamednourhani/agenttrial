@@ -37,6 +37,9 @@ class StageCall:
     network: str
     settings: Mapping[str, object] = field(default_factory=dict)
     secrets: tuple[str, ...] = ()  # names in `env` whose values must not appear in a command line
+    limits: Mapping[str, object] = field(
+        default_factory=dict
+    )  # the stage's own, over the environment's
 
 
 @dataclass(frozen=True)

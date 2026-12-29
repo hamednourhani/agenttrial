@@ -3,16 +3,23 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
+from agenttrial.flowio.blueprint import AGENT_STAGE, GATE_STAGE
+
+logger = logging.getLogger(__name__)
+
 
 def _load(path: Path) -> dict[str, Any]:
+    """A damaged or missing file is reported (log and the report text), never read as empty."""
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return raw if isinstance(raw, dict) else {}
+    except (OSError, ValueError) as exc:
+        logger.warning("cannot read %s (%s)", path.name, type(exc).__name__)
+        return {"unreadable": path.name}
+    return raw if isinstance(raw, dict) else {"unreadable": path.name}
 
 
 def _attempts(unit_dir: Path, stage: str) -> list[tuple[int, int, dict[str, Any]]]:
@@ -32,8 +39,8 @@ def task_rows(run_dir: Path) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     base = run_dir / "results" / "tasks"
     for unit_dir in sorted(base.glob("*")) if base.is_dir() else []:
-        gates = _attempts(unit_dir, "gate")
-        usage = [r[2].get("usage") or {} for r in _attempts(unit_dir, "agent")]
+        gates = _attempts(unit_dir, GATE_STAGE)
+        usage = [r[2].get("usage") or {} for r in _attempts(unit_dir, AGENT_STAGE)]
         regress = set()
         for _, _, res in gates:
             regress.update((res.get("details") or {}).get("regression_ids", []))
@@ -59,10 +66,15 @@ def task_rows(run_dir: Path) -> list[dict[str, Any]]:
 
 
 def render_report(exp_name: str, arm: str, run_id: str, run_dir: Path) -> str:
-    state = _load(run_dir / "state.yaml").get("spec", {})
+    raw = _load(run_dir / "state.yaml")
+    state = raw.get("spec", {})
     rows = task_rows(run_dir)
     done = [t for t in state.get("tasks_done", []) if t not in ("setup", "finish")]
     lines = [f"# Report: {exp_name} / {arm} / {run_id}", ""]
+    if "unreadable" in raw:
+        lines.append(
+            "WARNING: the run state could not be read; the numbers below may be incomplete"
+        )
     lines.append(f"Tasks finished: {len(done)}")
     lines.append(
         f"Stalled: {bool(state.get('stalled'))}  Stop reason: {state.get('stop_reason') or '-'}"

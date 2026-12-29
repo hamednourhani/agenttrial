@@ -7,7 +7,7 @@ Status: working plan for the `next/v1` branch. Review file for open choices: [de
 One branch (`next/v1` here, `migrate/v1` in the suites repo) where:
 
 1. Every suite we have today (`codebase-decay-b2b-retail-py`, `codebase-decay-b2b-retail-py-compact`, `karvian-facts`) is migrated and **runs on v1**: 1 to 3 real tasks each with the cheap model, plus full runs with the stub agent at no cost.
-2. The v1 command line does what the 0.7.0 one does: `validate`, `inspect`, `run` (create, resume, fork), `status`, `report`, `schemas`, `guide`, with the same exit codes and similar `--json` shapes.
+2. The v1 command line does what the 0.7.0 one does: `validate`, `inspect`, `run` (create, resume, fork), `status`, `report`, `migrate-suite`, with the same exit codes and similar `--json` shapes.
 3. All tests pass (`scripts/check.sh` exits 0), including container tests that really run Docker. All documents are updated.
 4. Nothing is merged, tagged or pushed to `main`. The old engine stays in the tree until you decide the cutover (see "Cutover").
 
@@ -43,7 +43,7 @@ docker/                       every Dockerfile we need, one folder per image, pl
   agent/Dockerfile               direct_api agent stage
   checks/Dockerfile              smoke, gate and metrics stages
   build.sh                       builds all images from the programs folder and prints their digests
-tests/flow/  tests/flowio/  tests/blueprints/
+tests/flow/  tests/flowio/   (stage-program parity tests: open, see decisions)
 docs/v1/                      ADRs, schemas, plan, decisions, guide
 ```
 

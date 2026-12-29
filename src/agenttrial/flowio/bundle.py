@@ -23,6 +23,9 @@ def _yaml_docs(folder: Path, where: str, problems: list[Problem]) -> dict[str, A
     docs: dict[str, Any] = {}
     if not folder.is_dir():
         return docs
+    for path in sorted(folder.glob("*.yml")):
+        why = f"{where}/{path.name}: use the extension .yaml (a .yml file is not read)"
+        problems.append(Problem("YAML", why))
     for path in sorted(folder.glob("*.yaml")):
         try:
             docs[path.stem] = load_file(path, f"{where}/{path.name}")

@@ -31,14 +31,39 @@ def _no_duplicates(
 
 
 _StrictLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _no_duplicates)
-# YAML 1.1 reads yes, no, on, off (and y, n) as booleans. Only true and false are booleans here.
+# YAML 1.1 reads yes, no, on, off as booleans, 1:30 as 90, 012 as octal and 2024-01-01 as a date.
+# Here the implicit types follow the YAML 1.2 core schema: true and false, plain decimal, 0x and
+# 0o integers, plain floats. Dates and times stay text.
+_DROPPED = ("bool", "int", "float", "timestamp")
 _StrictLoader.yaml_implicit_resolvers = {
-    first: [(tag, rx) for tag, rx in rules if tag != "tag:yaml.org,2002:bool"]
+    first: [(tag, rx) for tag, rx in rules if tag.rsplit(":", 1)[-1] not in _DROPPED]
     for first, rules in yaml.SafeLoader.yaml_implicit_resolvers.items()
 }
-_StrictLoader.add_implicit_resolver(
-    "tag:yaml.org,2002:bool", re.compile(r"^(?:true|false)$"), list("tf")
-)
+_CORE = {
+    "bool": (re.compile(r"^(?:true|false)$"), list("tf")),
+    "int": (re.compile(r"^(?:[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+)$"), list("-+0123456789")),
+    "float": (
+        re.compile(r"^[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?$"),
+        list("-+0123456789."),
+    ),
+}
+for _name, (_rx, _first) in _CORE.items():
+    _StrictLoader.add_implicit_resolver(f"tag:yaml.org,2002:{_name}", _rx, _first)
+
+
+def _core_int(loader: yaml.SafeLoader, node: yaml.ScalarNode) -> int:
+    text = str(node.value)
+    if text.lstrip("+-").startswith("0o"):
+        return int(text.replace("0o", ""), 8)
+    return int(text, 0) if text.lstrip("+-").startswith("0x") else int(text, 10)
+
+
+def _core_float(loader: yaml.SafeLoader, node: yaml.ScalarNode) -> float:
+    return float(str(node.value))
+
+
+_StrictLoader.add_constructor("tag:yaml.org,2002:int", _core_int)
+_StrictLoader.add_constructor("tag:yaml.org,2002:float", _core_float)
 
 
 def load_text(text: str, where: str = "text") -> Any:

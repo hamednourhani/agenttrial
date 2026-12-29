@@ -54,6 +54,7 @@ class StageDef:
     retry_when: tuple[str, ...] = ()
     unenforced: tuple[str, ...] = ()
     title: str = ""
+    limits: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -85,9 +86,6 @@ class CompiledFlow:
     canaries: tuple[tuple[str, str], ...]
     frozen: dict[str, Any]
     hash: str
-
-    def loop_entries(self, loop_id: str) -> list[Entry]:
-        return [e for e in self.entries if e.loop == loop_id]
 
     def phase(self, name: str) -> list[Entry]:
         return [e for e in self.entries if e.phase == name]

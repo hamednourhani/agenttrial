@@ -18,16 +18,28 @@ from agenttrial.flow.environment import Capabilities, Outcome, StageCall
 from agenttrial.flow.model import EnvDef, StageDef
 from agenttrial.flow.paths import covers, norm
 
-_KNOWN = ("image", "engine", "network", "env", "engine_args", "limits", "build")
+_KNOWN = ("image", "engine", "env", "engine_args", "limits", "build")
+# Options that would widen what a stage may touch. The flow lists access; the environment cannot.
+_FORBIDDEN_ARGS = (
+    "-v",
+    "--volume",
+    "--mount",
+    "--privileged",
+    "--network",
+    "--net",
+    "--cap-add",
+    "--device",
+    "--pid",
+    "--ipc",
+    "--user",
+    "-u",
+    "--security-opt",
+    "--userns",
+)
 
 
 def _engine(spec: dict[str, Any]) -> str:
     return str(spec.get("engine", "docker"))
-
-
-def _effective_network(call: StageCall) -> str:
-    chosen = call.network if call.network != "none" else str(call.settings.get("network", "none"))
-    return chosen or "none"
 
 
 def mount_modes(call: StageCall) -> dict[str, str]:
@@ -52,7 +64,7 @@ def build_command(call: StageCall, name: str, uid: int, gid: int) -> list[str]:
         "--name",
         name,
         "--network",
-        _effective_network(call),
+        call.network or "none",
         "--user",
         f"{uid}:{gid}",
         "--workdir",
@@ -67,7 +79,7 @@ def build_command(call: StageCall, name: str, uid: int, gid: int) -> list[str]:
         "-e",
         "HOME=/tmp",
     ]
-    limits = spec.get("limits", {})
+    limits = {**spec.get("limits", {}), **call.limits}
     if "cpus" in limits:
         cmd += ["--cpus", str(limits["cpus"])]
     if "memory" in limits:
@@ -104,6 +116,11 @@ class ContainerEnvironment:
             if "image" not in spec:
                 problems.append(f"environment '{env.name}': 'image' is required")
                 continue
+            problems += [
+                f"environment '{env.name}': engine_args may not use '{a}' (the flow sets access)"
+                for a in map(str, spec.get("engine_args", []))
+                if a.split("=")[0] in _FORBIDDEN_ARGS
+            ]
             if "build" in spec:
                 problems.append(
                     f"environment '{env.name}': building from the suite is not supported yet; "

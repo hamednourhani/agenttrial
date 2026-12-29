@@ -103,3 +103,27 @@ def test_cache_folders_are_ignored(tmp_path: Path) -> None:
     flow, problems = validate_suite(suite)
     assert not problems
     assert flow is not None
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("a: 1:30", "1:30"),
+        ("a: 012", 12),
+        ("a: 2024-01-01", "2024-01-01"),
+        ("a: 0x1F", 31),
+        ("a: 1.5", 1.5),
+        ("a: yes", "yes"),
+        ("a: true", True),
+    ],
+)
+def test_yaml_scalars_follow_the_one_two_core_rules(text: str, expected: object) -> None:
+    assert load_text(text)["a"] == expected
+
+
+def test_a_yml_file_is_a_problem_not_silently_ignored(tmp_path: Path) -> None:
+    suite = tmp_path / "s"
+    shutil.copytree(EXAMPLE, suite)
+    (suite / "stages" / "extra.yml").write_text("kind: Stage\n", encoding="utf-8")
+    _, problems = validate_suite(suite)
+    assert any(".yml" in p.message for p in problems)

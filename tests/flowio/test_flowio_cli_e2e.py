@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
@@ -236,3 +237,40 @@ def test_migrate_suite_carries_an_old_suite_over(tmp_path: Path) -> None:
     ids = [t["id"] for t in json.loads((out / "suite.yaml").read_text())["spec"]["tasks"]]
     assert ids == ["task_01", "task_02", "task_10"]
     assert main([*argv, "--name", "new-v1"]) == 2  # never overwrites
+
+
+def test_migrate_without_a_brief_writes_a_note_and_a_failure_leaves_nothing(tmp_path: Path) -> None:
+    old = tmp_path / "old"
+    (old / "tasks").mkdir(parents=True)
+    (old / "scenarios").mkdir()
+    (old / "tasks/task_01.md").write_text("t", encoding="utf-8")
+    (old / "scenarios/task_01.json").write_text("{}", encoding="utf-8")
+    cfg = {
+        "smoke_check": {"target": "app:make"},
+        "gate": {"package_name": "app", "target": "app:make"},
+    }
+    (old / "suite.json").write_text(json.dumps(cfg), encoding="utf-8")
+    blueprint = Path(__file__).resolve().parents[2] / "blueprints/longitudinal-python"
+    out = tmp_path / "new"
+    argv = ["migrate-suite", str(old), "--blueprint", str(blueprint), "--out", str(out)]
+    assert main([*argv, "--name", "n"]) == 0
+    assert main(["validate", str(out)]) == 0
+    shutil.rmtree(old / "scenarios")
+    bad = tmp_path / "bad"
+    assert (
+        main(
+            [
+                "migrate-suite",
+                str(old),
+                "--blueprint",
+                str(blueprint),
+                "--out",
+                str(bad),
+                "--name",
+                "n",
+            ]
+        )
+        == 2
+    )
+    assert not bad.exists()
+    assert not (tmp_path / ".bad.tmp").exists()

@@ -11,7 +11,7 @@ Everything for the 1.0.0 rewrite is built in **new folders** (this one, and `doc
 | Design record: golden rules, decisions with reasons, rejected options, plan | [RFC-0004](../design/0004-flow-runner-and-stage-model.md) | Draft |
 | **Scenarios** (the whole picture, start here) | [scenarios.md](scenarios.md) | For review |
 | **Proposed ADRs** (step 1, for review) | [adr/](adr/README.md) | Proposed |
-| Draft YAML schemas and an example suite (step 2) | [flow-v1](../design/flow-v1/README.md) | Draft, **out of date**: written before ADR-0015 changed access to flow wiring; rewritten in step 2 |
+| YAML schemas and an example suite | [schemas/](schemas/README.md) | Built, matches the loader |
 | **Quick start** and commands | [guides/quickstart.md](guides/quickstart.md), [guides/cli.md](guides/cli.md) | New |
 | Blueprint (ready-made flow) | [blueprints/longitudinal-python](../../blueprints/longitudinal-python/README.md) | New |
 | Full plan, decisions for review | [plan.md](plan.md), [decisions-for-review.md](decisions-for-review.md) | For review |
@@ -38,30 +38,18 @@ Read them in order. Each says what is decided, what it costs, and which invarian
 | [0021](adr/0021-release-1-0-0-and-deprecation.md) | 1.0.0, old runs recognized and refused, suite upgrade path, deprecation | INV-05 restated |
 | [0022](adr/0022-loops-deciding-stage-and-stalls.md) | loops, deciding stage, rounds, stalls, token brake (phase 2) | none |
 
-## Things I need you to look at
+## Open for review
 
-1. **Retries and workspace snapshots.** The workspace is shared and persists across tasks. A failed attempt may leave half-changed folders, so the runner may snapshot them. The walking skeleton settles it.
-2. **The `Environment` contract** is described in prose in ADR-0017 (`requirements()`, `capabilities()`, `run(request)`). Exact fields are fixed in the skeleton and added to the ADR, as the project rules ask for an ADR before a protocol changes.
-3. **INV-05** is rewritten in ADR-0021, and the frozen compatibility corpus needs your hands. Both are deliberate edits of a protected area.
-4. **The YAML library** is not chosen. ADR-0020 states the requirement (YAML 1.2, or strict enough to reject the 1.1 surprises).
-5. **Phase 2** (deciding stage, loops, ask-fix judge, today's agent loop as a blueprint) has no ADR yet. It arrives before the merge and is the biggest remaining design step.
-
-## Next after your review
-
-Step 2: revise the draft schemas to match the agreed ADRs and review them together. Step 3: the walking skeleton. I will not start either before you say so.
+1. **Retries and snapshots, the `Environment` contract, phase 2:** built; see ADR-0017 and ADR-0022 and the code in `src/agenttrial/flow/` and `src/agenttrial/flowio/`.
+2. **INV-05** is rewritten in ADR-0021, and the frozen compatibility corpus needs your hands. Both are deliberate edits of a protected area, listed in [decisions-for-review.md](decisions-for-review.md) under the cutover.
+3. **YAML:** PyYAML behind a strict loader (YAML 1.2 core scalars, no duplicate keys, no anchors); see [decisions-for-review.md](decisions-for-review.md).
 
 ## Schemas and example (step 2)
 
 See [schemas/README.md](schemas/README.md). Review after the ADRs are agreed.
 
-## Walking skeleton (step 3)
+## What is built
 
-Code: `src/agenttrial/flow/` (standard library only, nothing else imports it yet). Tests: `tests/flow/`, run on their own with `uv run pytest tests/flow`.
+Code: `src/agenttrial/flow/` (standard library only: compile, plan, preflight, blind runner, loops, snapshots, state, resume, scrubbing) and `src/agenttrial/flowio/` (YAML loader, container environment, experiments on disk, fork, report, `migrate-suite`, command line). Tests: `tests/flow/`, `tests/flowio/`. Governance tests (imports, layers, size, the blind runner, every check code declared, raised and tested) are in `tests/flow/test_flow_architecture.py` and `tests/flowio/test_flowio_architecture.py`.
 
-- **compile**: a parsed suite plus one arm becomes one frozen, hashed flow. It takes parsed data (dicts), so no YAML library is needed yet. The file loader is the next small piece and needs a library choice.
-- **plan and preflight**: the access matrix is printed and must be confirmed before anything runs; all machine problems are listed at once.
-- **runner (blind)**: runs the stages in order, records every result verbatim, keeps `state.yaml` (JSON, which is valid YAML), per-attempt result folders and git snapshots outside the workspace. It retries only infrastructure errors, stops a task on its time limit, and resumes from its own state.
-- **environments**: `stub` (tests, enforces the lists mechanically) and `host` (real subprocess, cannot enforce, so stages say `unenforced`). `container` is not in the skeleton.
-- **governance**: `tests/flow/test_flow_architecture.py` checks imports, layers, purity, size, the blind runner, and that every check code is declared, raised and tested.
-
-Not in the skeleton yet: file loader (YAML), container environment, CLI commands (need your approval), forks, phase 2 (deciding stage, loops).
+Not built: replacing the `agenttrial` command and removing the old engine (the cutover), and parity tests for the blueprint's stage programs (they are proven by the real runs in [proof-runs.md](proof-runs.md)).

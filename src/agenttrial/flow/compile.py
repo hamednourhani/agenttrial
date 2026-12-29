@@ -247,6 +247,7 @@ def _stage_defs(
             retry_when=tuple(retry.get("when", ("error", "timeout"))) if retry else (),
             unenforced=tuple(spec.get("unenforced", ())),
             title=doc.get("title", ""),
+            limits=copy.deepcopy(dict(run.get("limits", {}))),
         )
     return stages, envs
 
@@ -310,6 +311,7 @@ def _frozen_dict(parts: Mapping[str, Any], entries: tuple[Entry, ...]) -> dict[s
                 "timeout_seconds": s.timeout_seconds,
                 "retry": [s.retry_max, list(s.retry_when)],
                 "unenforced": list(s.unenforced),
+                "limits": s.limits,
             }
             for n, s in sorted(stages.items())
         },

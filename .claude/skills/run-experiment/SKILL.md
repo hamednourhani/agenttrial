@@ -23,7 +23,7 @@ Say "run the experiment" (and point to the plan if it is not in the current fold
 
 ## Flow runner suites (folders with `suite.yaml`)
 
-If the suite folder has `suite.yaml` instead of `suite.json`, it is a flow suite: follow the [flow runner quick start](../../../docs/v1/guides/quickstart.md) and the [commands](../../../docs/v1/guides/cli.md) (`python -m agenttrial.flowio validate`, `run --yes`, `status`, `report`). The steps below still apply: one spend gate, a cheap first look with `--tasks task_01..task_02`, exit code 6 or 7 means resume with the same command. A user with no suite and no flow is sent to the [blueprint](../../../blueprints/longitudinal-python/README.md) through the suite-design skill.
+If the suite folder has `suite.yaml` instead of `suite.json`, it is a flow suite: follow the [flow runner quick start](../../../docs/v1/guides/quickstart.md) and the [commands](../../../docs/v1/guides/cli.md) (`uv run python -m agenttrial.flowio validate`, `run --yes`, `status`, `report`). The steps below still apply: one spend gate, a cheap first look with `--tasks task_01..task_02`, exit code 6 or 7 means resume with the same command. A user with no suite and no flow is sent to the [blueprint](../../../blueprints/longitudinal-python/README.md) through the suite-design skill.
 
 ## Interaction rules (apply at every step)
 

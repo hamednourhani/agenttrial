@@ -11,6 +11,7 @@ import pytest
 
 import flow_support
 from agenttrial.flow import StageCall, compile_flow
+from agenttrial.flow.model import EnvDef, StageDef
 from agenttrial.flowio.container import ContainerEnvironment, build_command, mount_modes
 
 IMAGE = "python:3.12-slim"
@@ -153,3 +154,13 @@ def test_a_flow_runs_a_stage_in_a_container_end_to_end(tmp_path: Path) -> None:
     summary = h.run()
     assert [r["summary"] for r in summary.stages("task_01")] == ["in a container"]
     assert (h.workspace / "src/main.go").read_text() == "hi"
+
+
+def test_engine_args_cannot_widen_access_and_stage_limits_win(tmp_path: Path) -> None:
+    env = EnvDef("e", "container", {"image": IMAGE, "engine_args": ["--privileged", "-v=/:/x"]})
+    stage = StageDef("s", ("true",), "e")
+    problems = ContainerEnvironment().requirements([(stage, env)])
+    assert sum("engine_args may not use" in p for p in problems) == 2
+    call = _call(tmp_path, settings={"image": IMAGE, "limits": {"cpus": 1}}, limits={"cpus": 2})
+    cmd = build_command(call, "n", 1, 1)
+    assert cmd[cmd.index("--cpus") + 1] == "2"

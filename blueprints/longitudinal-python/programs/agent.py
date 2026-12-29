@@ -111,12 +111,26 @@ def _request(ws: Path, unit: str, rnd: int, prompt: str) -> AgentRequest:
 
 
 def _restore_history(agent: Any, state: Path, unit: str, rnd: int) -> None:
+    """Give the agent its conversation back for rounds 2 and later of the same task.
+
+    The 0.7.0 adapter keeps the conversation in two private attributes. If they are missing the
+    conversation would silently be lost, so this fails loudly instead. At the cutover the adapter
+    gets a public way to load and save history and this function shrinks to two calls.
+    """
+    if rnd <= 1 or os.environ.get("AGENT") == "stub":
+        return
     path = state / "messages.json"
-    if rnd > 1 and path.is_file() and hasattr(agent, "_messages"):
-        saved = json.loads(path.read_text(encoding="utf-8"))
-        if saved.get("unit") == unit:
-            agent._messages = saved["messages"]
-            agent._session_key = (unit, 1)
+    if not path.is_file() or not hasattr(agent, "_messages") or not hasattr(agent, "_session_key"):
+        why = (
+            "cannot restore the conversation for this round (history file or adapter field missing)"
+        )
+        raise RuntimeError(why)
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    if saved.get("unit") != unit:
+        why = "the saved conversation belongs to another task"
+        raise RuntimeError(why)
+    agent._messages = saved["messages"]
+    agent._session_key = (unit, 1)
 
 
 def _save_history(agent: Any, state: Path, unit: str) -> None:

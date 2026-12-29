@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- Flow runner (work area for 1.0.0, next to the 0.7.0 engine, which is unchanged): `src/agenttrial/flow/` (compile, plan, preflight, blind runner with retries, loops with a deciding stage, token brake, resume, snapshots) and `src/agenttrial/flowio/` (strict YAML loader, container environment, experiments on disk, fork, report, `migrate-suite`, CLI run as `python -m agenttrial.flowio`). New runtime dependency: `pyyaml`. See `docs/v1/`.
+- Flow runner (work area for 1.0.0, next to the 0.7.0 engine, which is unchanged): `src/agenttrial/flow/` (compile, plan, preflight, blind runner with retries, loops with a deciding stage, token brake, resume, snapshots) and `src/agenttrial/flowio/` (strict YAML loader, container environment, experiments on disk, fork, report, `migrate-suite`, CLI run as `python -m agenttrial.flowio`). New runtime dependency: `pyyaml`. Start with [docs/v1/guides/quickstart.md](docs/v1/guides/quickstart.md); `docs/v1/` has the design record.
 - `blueprints/longitudinal-python`: the 0.7.0 stages as a ready-made flow, with stage programs, and `docker/` with the stage images and `docker/build.sh`.
 
 ## [0.7.0] - 2026-12-28

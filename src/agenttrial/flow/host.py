@@ -21,7 +21,8 @@ class HostEnvironment:
     def requirements(self, uses: Sequence[tuple[StageDef, EnvDef]]) -> list[str]:
         out = []
         for s, _ in uses:
-            if shutil.which(s.command[0]) is None:
+            first = s.command[0]
+            if "/" not in first and shutil.which(first) is None:  # paths are the workspace's
                 out.append(
                     f"stage '{s.name}': command '{s.command[0]}' was not found on this machine"
                 )
