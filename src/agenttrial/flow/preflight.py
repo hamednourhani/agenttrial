@@ -56,6 +56,7 @@ def preflight(flow: CompiledFlow, registry: Registry, environ: Mapping[str, str]
                         f"stage '{e.stage}' takes {name} from the host, but it is not set",
                     )
     for type_name, names in by_type.items():
-        for problem in registry[type_name].requirements([flow.stages[n] for n in names]):
+        uses = [(flow.stages[n], flow.environments[flow.stages[n].environment]) for n in names]
+        for problem in registry[type_name].requirements(uses):
             p.add("REQUIREMENT", problem)
     return p.items

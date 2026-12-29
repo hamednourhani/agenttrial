@@ -14,7 +14,7 @@ from typing import Any
 
 from agenttrial.flow.environment import Capabilities, Outcome, StageCall
 from agenttrial.flow.errors import AccessDenied
-from agenttrial.flow.model import StageDef
+from agenttrial.flow.model import EnvDef, StageDef
 from agenttrial.flow.paths import clean_request, covered_by_any
 
 logger = logging.getLogger(__name__)
@@ -78,10 +78,10 @@ class StubEnvironment:
         self.behaviors = dict(behaviors)
         self.calls: list[tuple[str, str, int]] = []
 
-    def requirements(self, stages: Sequence[StageDef]) -> list[str]:
+    def requirements(self, uses: Sequence[tuple[StageDef, EnvDef]]) -> list[str]:
         return [
             f"stage '{s.name}': no stub behavior is registered for it"
-            for s in stages
+            for s, _ in uses
             if s.name not in self.behaviors
         ]
 

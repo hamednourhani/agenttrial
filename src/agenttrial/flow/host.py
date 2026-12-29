@@ -8,7 +8,7 @@ import subprocess
 from collections.abc import Sequence
 
 from agenttrial.flow.environment import Capabilities, Outcome, StageCall
-from agenttrial.flow.model import StageDef
+from agenttrial.flow.model import EnvDef, StageDef
 
 _KEEP = ("PATH", "LANG", "LC_ALL", "TMPDIR")
 
@@ -18,9 +18,9 @@ class HostEnvironment:
 
     type_name = "host"
 
-    def requirements(self, stages: Sequence[StageDef]) -> list[str]:
+    def requirements(self, uses: Sequence[tuple[StageDef, EnvDef]]) -> list[str]:
         out = []
-        for s in stages:
+        for s, _ in uses:
             if shutil.which(s.command[0]) is None:
                 out.append(
                     f"stage '{s.name}': command '{s.command[0]}' was not found on this machine"

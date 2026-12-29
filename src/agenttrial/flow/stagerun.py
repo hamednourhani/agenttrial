@@ -86,6 +86,7 @@ class StageExecutor:
                 stage.timeout_seconds,
                 stage.network,
                 env_def.spec,
+                stage.pass_env,
             )
             outcome = self.registry[env_def.type].run(call)
             result, cause = interpret(outcome, folder, stage.timeout_seconds)

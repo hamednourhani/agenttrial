@@ -191,11 +191,13 @@ class Harness:
         confirm: Callable[[str], bool] | None = None,
         environ: Mapping[str, str] | None = None,
         clock: Callable[[], float] | None = None,
+        registry_extra: Mapping[str, Any] | None = None,
     ) -> None:
         self.run_dir, self.workspace = tmp / "run-1", tmp / "workspace"
         self.stub = StubEnvironment({**default_behaviors(), **(behaviors or {})})
         self.plans: list[str] = []
         self.flow, self.environ, self.clock = flow, environ or {}, clock
+        self.extra = dict(registry_extra or {})
         self.confirm = confirm or (lambda plan: self.plans.append(plan) or True)
 
     def runner(self) -> FlowRunner:
@@ -206,7 +208,7 @@ class Harness:
             self.flow,
             self.run_dir,
             self.workspace,
-            {"stub": self.stub, "host": HostEnvironment()},
+            {"stub": self.stub, "host": HostEnvironment(), **self.extra},
             self.confirm,
             **kwargs,
         )

@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, Protocol
 
-from agenttrial.flow.model import StageDef
+from agenttrial.flow.model import EnvDef, StageDef
 
 SCOPES = ("read", "write", "network")
 
@@ -36,6 +36,7 @@ class StageCall:
     timeout_seconds: float | None
     network: str
     settings: Mapping[str, object] = field(default_factory=dict)
+    secrets: tuple[str, ...] = ()  # names in `env` whose values must not appear in a command line
 
 
 @dataclass(frozen=True)
@@ -48,7 +49,7 @@ class Outcome:
 
 
 class Environment(Protocol):
-    def requirements(self, stages: Sequence[StageDef]) -> list[str]:
+    def requirements(self, uses: Sequence[tuple[StageDef, EnvDef]]) -> list[str]:
         """Problems that would stop these stages from running here (empty when fine)."""
         ...
 

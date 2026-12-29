@@ -56,7 +56,7 @@ docs/v1/                      ADRs, schemas, plan, decisions, guide
 - **M4 Blueprint programs and images**: port agent, smoke, gate (with hooks), metrics. Parity tests against the suites' reference implementations and the old gate rules.
 - **M5 Experiment layer**: create from suite folder (snapshot, provenance, hash), arms and treatments, locks, resume, fork, code export, status, report.
 - **M6 CLI**: commands, exit codes, `--json`. New commands were approved in this plan: `migrate-suite` and the v1 set above.
-- **M7 Suite migration**: migrate the three suites on a new branch `migrate/v1` of the suites repo (local, push attempted only for the branch, never `main`). Conformance tests carry over.
+- **M7 Suite migration**: the three suites are **copied** with new names (`<suite>-v1`) on a new branch `migrate/v1` of the suites repo (local, push attempted only for the branch, never `main`). The existing suite folders are not touched, so 0.7.0 keeps working. Conformance tests carry over.
 - **M8 Proof runs**: stub agent full runs for all three suites; real runs (karvian 1 task, compact 2 tasks, b2b 1 to 2 tasks) with the cheap model. Results stay outside every repo.
 - **M9 Docs and tests**: reference docs, guides, skills text, changelog, ADR index, `scripts/check.sh` green, gatekeeper review.
 
