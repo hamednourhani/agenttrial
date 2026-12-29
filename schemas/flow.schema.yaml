@@ -63,10 +63,10 @@ $defs:
         required: [stages]
         properties:
           max_tries:
-            description: How many tries this loop gets; 3 when left out.
+            description: How many tries this loop gets; 10 when left out.
             type: integer
             minimum: 1
-            default: 3
+            default: 10
           stages:
             description: Stage entries and nested loops, in order.
             type: array

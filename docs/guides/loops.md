@@ -9,7 +9,7 @@ Words: a **task** is one item of the backlog (`task_01`, `task_02`, ...). A **tr
 1. Stages run in order. A stage that ends in `pass` lets the loop go on.
 2. A stage that does not pass (`fail`) sends **its own loop back to the start**. The next try begins, and the stages after the failed one do **not** run in this try.
 3. A loop that has passed in every stage is finished. The flow goes on with whatever follows the loop.
-4. A loop has its own `max_tries`; a loop that leaves it out gets 3. If a loop uses up its tries:
+4. A loop has its own `max_tries`; a loop that leaves it out gets the default, 10. If a loop uses up its tries:
    - when it is inside another loop, it **fails that loop**, which starts its next try (the inner loop starts again from try 1);
    - when it is the outermost loop, the **task stalls** and the run stops (exit 6).
 5. A stage that ends in `error` (the machinery broke, not the work) stalls the task at once.
@@ -228,6 +228,7 @@ Rule for a stage that gives feedback: replace your whole feedback folder on ever
 
 - A failure always goes back to the **start of its own loop**. It cannot jump to a stage of your choice. If you need a different route, put those stages in their own loop.
 - Every loop counts its own tries, so a smoke fail in the same loop as the gate uses one of that loop's tries. To give smoke its own count, put `agent` and `smoke` in an inner loop with its own `max_tries`.
+- **Default.** A loop that leaves `max_tries` out gets 10 tries. A `max_tries` written on the loop always wins over the default. Order, strongest first: `--max-tries` on `run`, then the loop's own `max_tries`, then the default of 10.
 - `--max-tries N` on `run` replaces the `max_tries` of **every** loop in the flow (use `--max-tries 1` to give each loop one try).
 - Only turning a stage **off** is possible in an arm, not adding or moving one ([ADR-0024](../adr/0024-suites-name-a-blueprint-and-build-comes-before-run.md)).
 - The report counts the tries of the outermost loop. Every stage's own tries are in `results/record.jsonl` and in the `try-<n>` folders.

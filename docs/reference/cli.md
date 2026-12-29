@@ -23,7 +23,7 @@ Exit codes: 0 done (or built), 1 unexpected error, 2 bad usage, 3 invalid suite,
 
 `run --treatment DIR` names the arm's folder the first time the arm runs (it must hold `treatment.yaml` whose `name` equals `--arm`). Giving the same folder again is fine; a different one for an arm that exists is exit 5, because a frozen arm never changes. Without `--treatment`, the arm is taken from the suite's `treatments/<arm>/`. A bad arm folder (exit 2 or 3), a failed fork source, a missing key or image, or a plan you decline creates no arm, so you can fix the problem and give a different folder. An arm may turn stages off and change their settings, access and files; it cannot add a stage or change the order. Building the same inputs again is fine and changes nothing ("already frozen, unchanged"; that is how you retry after a failed step); a different suite or blueprint for an experiment that exists is exit 5. `build` creates nothing until `read` and `check` pass; after the first failure the later steps are shown as `skipped`. With `--json`, `build` prints `{built, steps, next}`.
 
-Operational limits (may differ between invocations): `--max-tries` (alias `--max-iters`), `--tasks a..b`. A `--tasks` range that is already finished is refused (exit 5).
+Operational limits (may differ between invocations): `--max-tries` (alias `--max-iters`; it replaces the `max_tries` of every loop, and a loop with none of its own gets 10), `--tasks a..b`. A `--tasks` range that is already finished is refused (exit 5).
 
 ## What lands on disk
 
