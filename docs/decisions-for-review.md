@@ -9,26 +9,40 @@ Each entry says what was chosen, why, and how to undo it. This file is temporary
 3. **A clean break from 0.x (option A).** The frozen 0.x compatibility corpus (`tests/compat/`) is deleted with the engine that read it. Experiments from 0.x are recognized, named and refused (exit 5, ADR-0021). Accepted.
 4. **Commit trailers.** The 23 early commits carried a model trailer. The branch was rewritten locally and pushed under a new name (`next/v1-flow-runner`); the old branch was deleted by you. New commits have no trailer. Done.
 
+## Settled with you in the open-questions round
+
+5. **Not packaged, not published.** Blueprints, `docker/` and examples stay out of the pip package, and no images are published until there is a real need. The documented practice is four steps: install, pick a blueprint (ours or your own), build its images, run. A missing image stops the run before it starts and the message says how to get it (`how_to_get` in the environment file). Accepted.
+6. **The runner is blind to stages ([ADR-0023](adr/0023-the-runner-is-blind-to-stages.md)).** It knows no stage by name and there is no flag that changes a stage. Arms are treatment folders (`--treatment <folder>` or the suite's `treatments/<arm>/`); a key is a host variable a stage file lists under `pass_env`; the report is built from `record.jsonl`. A test fails if the runner source names a stage purpose. Kept as flags because they are the runner's own mechanisms: `--max-rounds` (the loop), `--max-task-tokens` (the brake), `--tasks` (a slice). Accepted by you; how I read two details is in "My reading" below.
+7. **Three more languages as blueprints.** TypeScript, Go and Java (Gradle), each with a minimal example. They share one stdlib-only checks program and reuse the Python blueprint's agent image. Each passed 2 of 2 tasks with the stub (real containers) and with a real model.
+
+## My reading of your answers (tell me if wrong)
+
+- **"Cannot override them by flag on the stages":** I removed every flag that sets a stage value, including a generic `--set`. If you meant a generic `--set stage.KEY=value` is fine, it is a small addition.
+- **`--max-rounds` and `--max-task-tokens` stay** (loop and brake, not stage settings).
+- **The stub arm needs a key variable set** (any value), because the stage file lists `AGENT_API_KEY` under `pass_env` and a treatment cannot remove it. A treatment field for `pass_env` would fix it but needs a new treatment schema version (a frozen snapshot edit, so I did not do it).
+- **The report lost its "regressions" column** (it was a gate-specific detail). The gate still writes `regression_ids` in its own `result.json`.
+- **The 0.x suite converter moved** from a command to `blueprints/longitudinal-python/tools/migrate_0x_suite.py`.
+- **`how_to_get` and `tmp_exec`** are new optional keys of a container environment (data, not flags). `tmp_exec` was needed so Go can run the binary it just built; the default stays hardened.
+- **Image Dockerfiles moved** from `docker/` into each blueprint (`images/<image>/Dockerfile` and `tag`); `docker/build.sh <blueprint>` builds them.
+
 ## Choices I made for the cutover (review these)
 
-5. **The blueprint carries its own code.** The 0.7.0 agent (direct API), smoke check, gate and metrics code moved into `blueprints/longitudinal-python/programs/lpy/`. The stage images no longer contain the `agenttrial` package; they install one pinned library each (`httpx` for the agent, `radon` for the checks). A stage program is independent of the runner. Undo: none needed; a second blueprint can copy the library or write its own.
-6. **Public conversation API on the agent.** `DirectApiAgent` got `conversation()` and `continue_conversation()` so the agent program no longer reads private attributes to keep the chat between rounds. The saved chat is `agent-state/messages.json`.
-7. **Smoke check is a stage in the loop.** A failing smoke check is reported to the agent in the next round together with the gate feedback, and it consumes a round. In 0.7.0 smoke retries did not consume an iteration. Why: keeps the core generic.
-8. **Examples.** `examples/minimal` is the old `minimal-v1` carried over with `migrate-suite`, plus its stub script. **`minimal-go`, `minimal-java` and `minimal-typescript` were deleted** (they used the removed `command` adapters). Other languages return as blueprints (a checks image and three stage files); none is built. This loses the multi-language demo until then. Undo: restore them from 0.7.x and write the blueprints.
-9. **Invariants rewritten (INV-01 to INV-13)** for the new layout, with named tests. INV-01 and INV-09 stay review-only (`tests/architecture/baseline.json`). The size and vendor-term ratchets of the old core are gone; the flow core has its own size and name tests.
-10. **ADRs.** 0013 to 0022 are marked "Proposed (accepted when the 1.0 branch is merged)", so merging is what accepts them. 0001 to 0012 stay as history, with a note in the index where the 1.0 design replaces one. The "Enforced by" headers of 0010 to 0012 were updated (a header line, not the decision). RFCs 0001 to 0003 are kept as history.
-11. **Schemas are frozen** by `tests/schemas/schema_hashes.json` from now on.
-12. **CI** no longer installs Go, Java or Node. `CODEOWNERS` and the PR template follow the new paths.
-13. **Version stays `0.7.0` in `pyproject.toml`.** The CHANGELOG has the `[Unreleased]` entry for 1.0.0. Bumping the version, `uv.lock` and tagging is the release step (yours).
-14. **Not shipped in the wheel:** `blueprints/`, `docker/` and `examples/`. A `pip install agenttrial` user has the command but needs a repository clone for the blueprint, the Dockerfiles and the example. Open question: ship them as package resources, or publish the images.
-15. **The suites repository (`migrate/v1`).** Three `-v1` copies of the suites, pushed as a branch (not `main`). Their conformance tests now use the blueprint's own library (set `AGENTTRIAL_BLUEPRINT_PROGRAMS`, or keep a sibling checkout named `agenttrial`).
-16. **Skills** were rewritten for the new commands, the check codes and the blueprint. Their test checks every command and flag they mention against the real CLI, and that the template suite equals `examples/minimal`.
+8. **The blueprint carries its own code.** The 0.7.0 agent, smoke check, gate and metrics code live in `blueprints/longitudinal-python/programs/lpy/`; the images hold one pinned library each and not the `agenttrial` package.
+9. **Public conversation API on the agent.** `DirectApiAgent` has `conversation()` and `continue_conversation()`; the saved chat is `agent-state/messages.json`.
+10. **Smoke check is a stage in the loop and consumes a round** (in 0.7.0 it did not). Results of 1.0 and 0.x are not strictly comparable on rounds used. Stated in the CHANGELOG.
+11. **Invariants INV-01 to INV-13 rewritten** for the new layout, with named tests; INV-03 now includes the blind rule.
+12. **ADRs 0013 to 0023 are "Proposed"** until the 1.0 branch is merged. 0001 to 0012 stay as history.
+13. **Schemas are frozen** by `tests/schemas/schema_hashes.json` from now on.
+14. **CI** no longer installs Go, Java or Node; `CODEOWNERS` and the PR template follow the new paths.
+15. **Version stays `0.7.0` in `pyproject.toml`.** Bumping the version, `uv.lock` and tagging is the release step (yours).
+16. **The suites repository (`migrate/v1`).** Three `-v1` copies, pushed as a branch (not `main`); their conformance tests use the blueprint's own library.
+17. **Skills** were rewritten for the new commands and the arm folders; their test checks every command and flag against the real CLI.
 
-## Earlier choices (still stand)
+## Still open
 
-17. **Stub agent still needs a key variable defined:** the CLI passes a dummy value for `--agent stub`.
-18. **Churn is not in the report yet** (computable from the git snapshots).
-19. **Not done from the Opus review:** a flow-agnostic treatment-flag layer (the flags assume the blueprint's `agent` and `gate` stage names, kept in `flowio/blueprint.py`); `--mount` instead of `-v` for paths with `:` or `,`; scrubbing of secrets shorter than 4 characters; Windows paths in the scrubber; the stub knob `smoke_fail_turns` does not work across rounds (one process per round).
+18. **Smoke consumes a round:** keep (recommended) or add an option so smoke retries are free as in 0.7.0.
+19. **Small hardening:** `--mount` for paths containing `:` or `,`, scrubbing of very short secrets (both recommended before 1.0); Windows paths in the scrubber and the stub's `smoke_fail_turns` across rounds (document as limits).
+20. **Churn in the report:** deferred (computable from the git snapshots).
 
 ## Still to review by you
 

@@ -93,7 +93,7 @@ Results and `--json` go to standard output; logs to standard error. Exit codes `
 
 ## Going further (advanced)
 
-- **Other languages or stages:** a flow is YAML and the runner knows no stage by name. Write a blueprint: its flow, its stage files, its images. This repository has examples for Python, TypeScript, Go and Java. See the [blueprint README](blueprints/longitudinal-python/README.md#what-you-can-change-advanced) and the [schemas](schemas/README.md).
+- **Other languages or stages:** a flow is YAML and the runner knows no stage by name. Write a blueprint: its flow, its stage files, its images. This repository ships blueprints and a minimal example for [Python](blueprints/longitudinal-python/README.md), [TypeScript](blueprints/longitudinal-typescript/README.md), [Go](blueprints/longitudinal-go/README.md) and [Java with Gradle](blueprints/longitudinal-java/README.md). See the [blueprint README](blueprints/longitudinal-python/README.md#what-you-can-change-advanced) and the [schemas](schemas/README.md).
 - **Limits and brakes:** `--max-rounds`, `--max-task-tokens`, per-stage timeouts and retries, CPU and memory limits per stage.
 - **Upgrading from 0.x:** version 1 cannot read runs made by 0.x (it names them and refuses); open them with 0.7.x. A suite carries over with the blueprint's `tools/migrate_0x_suite.py`. See the [changelog](CHANGELOG.md).
 

@@ -1,0 +1,30 @@
+{
+  "kind": "Suite",
+  "version": "v2",
+  "name": "minimal-java",
+  "spec": {
+    "description": "Minimal toy fixture suite (Java 21 with Gradle 8)",
+    "flow": "default",
+    "task_file": "task.md",
+    "tasks": [
+      {
+        "id": "task_01",
+        "file": "tasks/task_01.md"
+      },
+      {
+        "id": "task_02",
+        "file": "tasks/task_02.md"
+      }
+    ],
+    "files": [
+      {
+        "from": "prompts",
+        "to": "prompts"
+      },
+      {
+        "from": "files/checks",
+        "to": "checks"
+      }
+    ]
+  }
+}

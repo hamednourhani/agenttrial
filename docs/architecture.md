@@ -72,7 +72,7 @@ A stage is trusted to try, not to behave (the one that runs a model most of all)
 src/agenttrial/
   flow/        the runner core: standard library only, no I/O assumptions (INV-02, INV-03)
   flowio/      YAML loader, experiments on disk, containers, locks, report, CLI
-blueprints/    ready-made flows (flow, stage and environment files + the programs the images run)
+blueprints/    ready-made flows (flow, stage and environment files, the programs the images run, and the image Dockerfiles): Python, TypeScript, Go, Java
 docker/        every Dockerfile, and build.sh
 schemas/       # 8 YAML schemas, frozen by a hash snapshot, with examples
 examples/      a small suite that runs for free

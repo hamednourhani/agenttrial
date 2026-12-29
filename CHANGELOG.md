@@ -21,12 +21,13 @@ Version 1.0.0 (not released yet).
 
 - `src/agenttrial/flow/` (the runner core, standard library only) and `src/agenttrial/flowio/` (strict YAML loader, container environment, experiments on disk, fork, report, CLI). Experiments are created atomically, repeating a command resumes, a finished `--tasks` range is refused, and exit codes `0` to `7` keep their 0.x meaning.
 - `blueprints/longitudinal-python`: the 0.7.0 behavior as a ready-made flow, with its own stage programs (`programs/`, including the moved agent, gate, smoke check and metrics code) and `docker/` with the two stage images and `docker/build.sh`. Proven with real containers and a real model ([docs/proof-runs.md](docs/proof-runs.md)).
+- `blueprints/longitudinal-typescript`, `longitudinal-go` and `longitudinal-java` (Gradle) with `examples/minimal-<language>`: the languages that ran on 0.x through the `command` adapters, now as blueprints. They share one stdlib-only checks program (`check.py`: build in a copy of the code, then drive the program with the hidden scenarios over JSON lines) and reuse the Python blueprint's agent image. A container environment may set `tmp_exec` (so a checks stage can run a binary it just built) and `how_to_get` (a hint shown when its image is missing).
 - `schemas/` (YAML schemas for every kind, frozen by a hash snapshot) and `examples/minimal` (a two-task suite that ships a `stub` arm and runs for free).
 - New governance: invariants INV-01 to INV-13 rewritten for the new layout, with tests for the runner's blindness, access lists, scrubbing, check codes and layers; skills `suite-design` and `run-experiment` start from the blueprint when a user has no flow.
 
 ### Removed
 
-- The 0.x engine (`core/`, `contracts/`, `adapters/`, `report/`, the old CLI), its tests, and the examples `minimal-v1`, `minimal-go`, `minimal-java` and `minimal-typescript`. Go, Java and TypeScript suites return as blueprints (a checks image and three stage files); none is shipped yet ([roadmap](docs/roadmap.md)).
+- The 0.x engine (`core/`, `contracts/`, `adapters/`, `report/`, the old CLI), its tests, and the examples `minimal-v1`, `minimal-go`, `minimal-java` and `minimal-typescript` of 0.x (they return rebuilt on blueprints, see Added).
 
 ## [0.7.0] - 2026-12-28
 

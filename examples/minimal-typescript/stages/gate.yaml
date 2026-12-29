@@ -1,0 +1,23 @@
+{
+  "kind": "Stage",
+  "version": "v1",
+  "name": "gate",
+  "title": "Gate (cumulative black-box scenarios over JSON lines)",
+  "spec": {
+    "run": {
+      "environment": "checks-image",
+      "command": [
+        "python3",
+        "/opt/stage/check.py",
+        "gate"
+      ],
+      "env": {
+        "BUILD_COMMAND": "node -e \"require('node:module').stripTypeScriptTypes(require('node:fs').readFileSync('src/main.ts','utf8'))\"",
+        "RUN_COMMAND": "node src/main.ts",
+        "TIMEOUT_SECONDS": "120",
+        "STEP_TIMEOUT_SECONDS": "10"
+      },
+      "timeout_seconds": 900
+    }
+  }
+}

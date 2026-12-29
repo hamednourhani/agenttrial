@@ -9,11 +9,11 @@ What 1.0 includes and what is open. Informative, not normative. The rule stays: 
 - Experiments on disk with a frozen suite and frozen arms; resume by repeating the command.
 - The `longitudinal-python` blueprint, and a script in it to carry a 0.x suite over.
 - A runner that is blind to stages: arms are treatment folders, no stage flags ([ADR-0023](adr/0023-the-runner-is-blind-to-stages.md)).
+- Blueprints for TypeScript, Go and Java (Gradle) with minimal example suites, each proven in real containers with the stub and with a real model.
 - Skills for users: `suite-design` and `run-experiment`.
 
 ## Open
 
-- **More blueprints.** Go, Java and TypeScript suites ran on 0.7 through the `command` adapters. In 1.0 each is a blueprint (a checks image and three stage files); none is shipped yet.
 - **Line churn in the report** (computable from the git snapshots).
 - **`--mount` instead of `-v`** for paths that contain `:` or `,`; scrubbing of very short secrets and of Windows paths.
 - **Other agents** (a command-line coding agent as a stage) and **other environments** (a remote runner), each a stage or an environment, never a core change.

@@ -11,7 +11,7 @@ The new model breaks the suite format, the treatment format, the run log and the
 ## Decision
 1. **The release is `1.0.0`**, developed on a long-lived integration branch, merged to `main` only when complete and tested, with `main` merged into the branch regularly. Small PRs for review target the branch, never `main`.
 2. **Old runs are not kept readable by the new version.** No upcasters are kept for them. The new version recognizes an old run, says which version created it, says it can be opened with that version (for example `0.7.x`), and says it cannot be resumed or forked with the new version. Anyone mid-work keeps using `0.7.0`.
-3. **Suites can be upgraded.** `agenttrial migrate-suite` turns an old `suite.json` pack into the new folder format and leaves the old folder untouched.
+3. **Suites can be upgraded.** A script in the blueprint (`tools/migrate_0x_suite.py`, not a command of the runner, [ADR-0023](0023-the-runner-is-blind-to-stages.md)) turns an old `suite.json` pack into the new folder format and leaves the old folder untouched.
 4. **Deprecation notice** in the README and docs, a final `0.7.x` patch line if needed, and the package-index step by the maintainer.
 5. **INV-05 is restated:** schema-first and versioned stays; "every published run log stays readable" is replaced by "runs from an older major line are recognized, named and refused, never misread". The frozen compatibility corpus of 0.x runs under `tests/compat/` is removed together with the engine that read it (the maintainer confirmed this choice: a clean break, not a converter). From 1.0 on, the schemas are frozen by a hash snapshot, and a corpus of 1.x runs can be added when the first 1.x release is made.
 

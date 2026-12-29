@@ -1,0 +1,16 @@
+{
+  "kind": "Environment",
+  "version": "v1",
+  "name": "checks-image",
+  "title": "Checks image (TypeScript (Node.js 24, types stripped, no build step); no network)",
+  "spec": {
+    "type": "container",
+    "image": "agenttrial-stage-typescript-checks:dev",
+    "how_to_get": "in a checkout of agenttrial run docker/build.sh longitudinal-python and docker/build.sh longitudinal-typescript (see the blueprint README)",
+    "tmp_exec": true,
+    "limits": {
+      "cpus": 2,
+      "memory": "2g"
+    }
+  }
+}

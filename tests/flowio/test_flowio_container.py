@@ -63,6 +63,13 @@ def test_mounts_are_exactly_the_listed_folders(tmp_path: Path) -> None:
     assert "--network" in cmd and cmd[cmd.index("--network") + 1] == "none"
 
 
+def test_a_temp_folder_can_run_programs_only_when_the_environment_says_so(tmp_path: Path) -> None:
+    plain = build_command(_call(tmp_path), "n", 1, 1)
+    assert plain[plain.index("--tmpfs") + 1] == "/tmp"
+    opted = build_command(_call(tmp_path, settings={"image": IMAGE, "tmp_exec": True}), "n", 1, 1)
+    assert opted[opted.index("--tmpfs") + 1] == "/tmp:exec"
+
+
 def test_secret_values_never_appear_in_the_command_line(tmp_path: Path) -> None:
     call = _call(
         tmp_path, env={"API_TOKEN": "tok-" + "123456", "MODE": "x"}, secrets=("API_TOKEN",)

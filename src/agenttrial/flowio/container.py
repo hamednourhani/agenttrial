@@ -18,7 +18,7 @@ from agenttrial.flow.environment import Capabilities, Outcome, StageCall
 from agenttrial.flow.model import EnvDef, StageDef
 from agenttrial.flow.paths import covers, norm
 
-_KNOWN = ("image", "engine", "env", "engine_args", "limits", "build", "how_to_get")
+_KNOWN = ("image", "engine", "env", "engine_args", "limits", "build", "how_to_get", "tmp_exec")
 # Options that would widen what a stage may touch. The flow lists access; the environment cannot.
 _FORBIDDEN_ARGS = (
     "-v",
@@ -75,7 +75,7 @@ def build_command(call: StageCall, name: str, uid: int, gid: int) -> list[str]:
         "no-new-privileges",
         "--read-only",
         "--tmpfs",
-        "/tmp",
+        "/tmp:exec" if spec.get("tmp_exec") is True else "/tmp",
         "-e",
         "HOME=/tmp",
     ]

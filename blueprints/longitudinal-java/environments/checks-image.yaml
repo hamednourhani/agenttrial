@@ -1,0 +1,16 @@
+{
+  "kind": "Environment",
+  "version": "v1",
+  "name": "checks-image",
+  "title": "Checks image (Java 21 with Gradle 8; no network)",
+  "spec": {
+    "type": "container",
+    "image": "agenttrial-stage-java-checks:dev",
+    "how_to_get": "in a checkout of agenttrial run docker/build.sh longitudinal-python and docker/build.sh longitudinal-java (see the blueprint README)",
+    "tmp_exec": true,
+    "limits": {
+      "cpus": 2,
+      "memory": "3g"
+    }
+  }
+}

@@ -1,5 +1,5 @@
 # Stage image: smoke check, gate and metrics for Python suites.
-# Built by docker/build.sh. Context: a folder holding programs/ and requirements-checks.txt.
+# Built by docker/build.sh (or: copy programs/ and requirements-checks.txt into a folder and `docker build -f Dockerfile` there).
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

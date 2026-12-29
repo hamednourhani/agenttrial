@@ -1,0 +1,23 @@
+{
+  "kind": "Stage",
+  "version": "v1",
+  "name": "gate",
+  "title": "Gate (cumulative black-box scenarios over JSON lines)",
+  "spec": {
+    "run": {
+      "environment": "checks-image",
+      "command": [
+        "python3",
+        "/opt/stage/check.py",
+        "gate"
+      ],
+      "env": {
+        "BUILD_COMMAND": "go build -o \"$OUT/app\" .",
+        "RUN_COMMAND": "\"$OUT/app\"",
+        "TIMEOUT_SECONDS": "180",
+        "STEP_TIMEOUT_SECONDS": "10"
+      },
+      "timeout_seconds": 900
+    }
+  }
+}
