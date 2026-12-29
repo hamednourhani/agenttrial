@@ -95,14 +95,14 @@ def test_preflight_is_clean_for_a_wired_flow() -> None:
         ),
         "host": HostEnvironment(),
     }
-    assert preflight(flow_for("plain"), registry, {}) == []
+    assert preflight(flow_for("plain"), registry) == []
 
 
 def test_preflight_reports_component_requirements_and_a_missing_git(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     registry = {"stub": StubEnvironment({}), "host": HostEnvironment()}
-    problems = preflight(flow_for("plain"), registry, {})
+    problems = preflight(flow_for("plain"), registry)
     assert {p.code for p in problems} == {"REQUIREMENT"} and len(problems) == 4
     monkeypatch.setattr(shutil, "which", lambda name: None)
-    assert "GIT_MISSING" in {p.code for p in preflight(flow_for("plain"), registry, {})}
+    assert "GIT_MISSING" in {p.code for p in preflight(flow_for("plain"), registry)}

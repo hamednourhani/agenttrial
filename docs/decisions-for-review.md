@@ -41,6 +41,8 @@ Each entry says what was chosen, why, and how to undo it. This file is temporary
 16. **The suites repository (`migrate/v1`).** Three `-v1` copies, pushed as a branch (not `main`); their conformance tests use the blueprint's own library.
 17. **Skills** were rewritten for the new commands and the arm folders; their test checks every command and flag against the real CLI.
 
+- Secrets: the runner and the environments hold no secret values. A stage lists names in `run.pass_env`; a container gets `-e NAME`. One mandatory last step hides secrets in the whole run folder without knowing names (key shapes, bearer tokens, `NAME=value`, long random strings, long values of the runner's shell). It is best effort: a secret with no recognizable shape and not in the shell can get through. Workspace files are scanned and reported, not rewritten. Item 26 below is this change.
+
 ## Changes of the blind-runner follow-up that you have not reviewed
 
 These came with item 6b. Tell me which you want changed.
@@ -49,7 +51,7 @@ These came with item 6b. Tell me which you want changed.
 23. **`RUN_INVALID` is a new preflight code.** Each environment checks its own `run` block (`check_run`). `PASS_ENV_UNSET` is gone: an unset secret variable is now a `REQUIREMENT` message from the environment. A bad key in a `run` block used to be `SHAPE`.
 24. **The environment contract changed.** Six methods: `check_run`, `requirements(uses, host)`, `secrets`, `describe`, `capabilities`, `run`. The call carries `run`, `facts` (what the runner sets for every stage) and `host` (the host variables). Environments enforce only `read` and `write`; `network` is no longer a scope, so `unenforced` accepts `read` and `write` only.
 25. **A treatment changes a stage only under `run`.** `env` and `command` as direct keys are gone; `run` is merged by deep merge (mappings merge, lists and text are replaced).
-26. **The runner now receives the whole host environment.** Before, the I/O layer passed only the names a stage listed. Now each environment picks what its stages' `run` blocks name. The scrubber still hides only the values the environments report as secrets.
+26. **Secrets: no one holds a value, and one last step hides them.** (Replaces the earlier "runner receives the whole host environment".) The stage call has no `host` field and an environment has no `secrets()` method. A container forwards names with `-e NAME`; the engine fetches the value. See the note above for the last step.
 27. **The plan's "network" column became an environment-written cell** (a container writes `net:bridge` and the names it receives). New modules: `flow/contract.py` (the reviewed list), `flow/process.py` (shared reading of a process-style `run` block), `flowio/registry.py`.
 28. **The stage record's `check` field holds only codes the runner wrote itself.** A stage's own `details` is never read. `usage` and `details` are free-form, and the result check only requires `usage` to be an object.
 29. **The report has one column per `usage` key** that stages reported, instead of fixed in/out/cost columns.

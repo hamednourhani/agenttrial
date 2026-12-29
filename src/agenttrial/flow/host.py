@@ -10,12 +10,7 @@ from typing import Any
 
 from agenttrial.flow.environment import Capabilities, Outcome, StageCall
 from agenttrial.flow.model import EnvDef, StageDef
-from agenttrial.flow.process import (
-    check_process_run,
-    parse_process_run,
-    secret_values,
-    unset_names,
-)
+from agenttrial.flow.process import check_process_run, parse_process_run, unset_names
 
 _KEEP = ("PATH", "LANG", "LC_ALL", "TMPDIR")
 
@@ -28,9 +23,7 @@ class HostEnvironment:
     def check_run(self, run: Mapping[str, Any]) -> list[str]:
         return check_process_run(run)
 
-    def requirements(
-        self, uses: Sequence[tuple[StageDef, EnvDef]], host: Mapping[str, str]
-    ) -> list[str]:
+    def requirements(self, uses: Sequence[tuple[StageDef, EnvDef]]) -> list[str]:
         out = []
         for s, _ in uses:
             first = parse_process_run(s.run).command[0]
@@ -38,12 +31,9 @@ class HostEnvironment:
                 out.append(f"stage '{s.name}': command '{first}' was not found on this machine")
             out += [
                 f"stage '{s.name}' takes {n} from the host, but it is not set"
-                for n in unset_names(s.run, host)
+                for n in unset_names(s.run)
             ]
         return out
-
-    def secrets(self, run: Mapping[str, Any], host: Mapping[str, str]) -> dict[str, str]:
-        return secret_values(run, host)
 
     def describe(self, run: Mapping[str, Any]) -> tuple[str, list[str]]:
         names = parse_process_run(run).pass_env
@@ -62,7 +52,7 @@ class HostEnvironment:
         run = parse_process_run(call.run)
         env = {k: os.environ[k] for k in _KEEP if k in os.environ}
         env.update(run.env)
-        env.update({n: call.host[n] for n in run.pass_env})
+        env.update({n: os.environ[n] for n in run.pass_env if n in os.environ})
         env.update(call.facts)
         env["AGENTTRIAL_WORKSPACE"] = str(call.workspace)
         env["AGENTTRIAL_RESULT_DIR"] = str(call.result_dir)

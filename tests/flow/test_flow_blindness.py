@@ -239,7 +239,7 @@ def test_a_run_block_with_keys_nobody_knows_compiles_and_only_its_environment_ob
     assert [p.code for p in found] == ["RUN_INVALID"]
     assert "unknown key 'zzz'" in found[0].message
     registry = {"host": HostEnvironment(), "stub": StubEnvironment({})}
-    assert "RUN_INVALID" in {p.code for p in preflight(flow, registry, {})}
+    assert "RUN_INVALID" in {p.code for p in preflight(flow, registry)}
 
 
 def test_the_host_environment_refuses_a_shell_string_as_a_command() -> None:
@@ -295,5 +295,5 @@ def test_the_stage_file_has_no_other_place_for_run_settings() -> None:
 
 def test_a_stage_that_runs_in_no_registered_environment_is_a_preflight_problem() -> None:
     flow = flow_for("plain")
-    problems = preflight(flow, {"host": HostEnvironment()}, {})
+    problems = preflight(flow, {"host": HostEnvironment()})
     assert "ENV_TYPE_MISSING" in {p.code for p in problems}

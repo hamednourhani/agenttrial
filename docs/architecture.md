@@ -64,7 +64,7 @@ A run starts from the frozen snapshot only. A **fork** starts a new run from ano
 
 ## 7. Threat model, in short
 
-A stage is trusted to try, not to behave (the one that runs a model most of all). It runs in a container with no extra capabilities, a read-only root file system, only the listed folders mounted, and no network unless its stage asks for it. Secrets are passed by name, never written to files, and the scrubber removes local paths and secret values from everything recorded; a planted canary test proves it. A `host` stage has none of this: it is not isolated, the plan says so, and we recommend a container.
+A stage is trusted to try, not to behave (the one that runs a model most of all). It runs in a container with no extra capabilities, a read-only root file system, only the listed folders mounted, and no network unless its stage asks for it. Secrets are passed by name, never written to files, and the scrubber removes local paths from everything recorded, and one mandatory last step hides secret-looking values without knowing any variable name (best effort); a planted canary test proves the canary part. A `host` stage has none of this: it is not isolated, the plan says so, and we recommend a container.
 
 ## 8. Repository layout
 

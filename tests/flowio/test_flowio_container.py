@@ -31,7 +31,6 @@ def _call(
     command: tuple[str, ...] = ("python", "-c", "pass"),
     env: dict[str, str] | None = None,
     pass_env: tuple[str, ...] = (),
-    host: dict[str, str] | None = None,
     network: str = "none",
     limits: dict[str, Any] | None = None,
     **kw: Any,
@@ -56,7 +55,6 @@ def _call(
         "results": {},
         "timeout_seconds": 20,
         "run": run,
-        "host": host or {},
         "settings": {"image": IMAGE},
     }
     base.update(kw)
@@ -89,13 +87,16 @@ def test_secret_values_never_appear_in_the_command_line(tmp_path: Path) -> None:
         tmp_path,
         env={"MODE": "x"},
         pass_env=("API_TOKEN",),
-        host={"API_TOKEN": "tok-" + "123456"},
     )
     cmd = build_command(call, "n", 1, 1)
-    assert "tok-123456" not in " ".join(cmd) and "API_TOKEN" in cmd and "MODE=x" in cmd
+    # the variable goes in by name only: the engine client fetches the value from the shell
+    assert "API_TOKEN" in cmd and "MODE=x" in cmd and not any("API_TOKEN=" in a for a in cmd)
 
 
-def test_a_real_container_sees_only_its_folders_and_cannot_use_the_network(tmp_path: Path) -> None:
+def test_a_real_container_sees_only_its_folders_and_cannot_use_the_network(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("API_TOKEN", "s3cret")
     script = "\n".join(
         [
             "import json, os, socket",
@@ -120,7 +121,6 @@ def test_a_real_container_sees_only_its_folders_and_cannot_use_the_network(tmp_p
         command=("python", "-c", script),
         env={"K": "v"},
         pass_env=("API_TOKEN",),
-        host={"API_TOKEN": "s3cret"},
     )
     out = ContainerEnvironment().run(call)
     assert out.kind == "exited" and out.exit_code == 0, out.log
@@ -147,13 +147,11 @@ def test_requirements_list_a_missing_image_and_an_unknown_engine() -> None:
 
     s = StageDef("s", "e", {"command": ["x"]})
     comp = ContainerEnvironment()
-    assert comp.requirements([(s, EnvDef("e", "container", {"image": IMAGE}))], {}) == []
-    missing = comp.requirements(
-        [(s, EnvDef("e", "container", {"image": "no-such-image:never"}))], {}
-    )
+    assert comp.requirements([(s, EnvDef("e", "container", {"image": IMAGE}))]) == []
+    missing = comp.requirements([(s, EnvDef("e", "container", {"image": "no-such-image:never"}))])
     assert len(missing) == 1 and "not available locally" in missing[0]
     odd = comp.requirements(
-        [(s, EnvDef("e", "container", {"engine": "no-such-engine", "image": "x", "bogus": 1}))], {}
+        [(s, EnvDef("e", "container", {"engine": "no-such-engine", "image": "x", "bogus": 1}))]
     )
     assert any("was not found" in p for p in odd) and any(
         "unknown setting 'bogus'" in p for p in odd
@@ -186,7 +184,7 @@ def test_a_flow_runs_a_stage_in_a_container_end_to_end(tmp_path: Path) -> None:
 def test_engine_args_cannot_widen_access_and_stage_limits_win(tmp_path: Path) -> None:
     env = EnvDef("e", "container", {"image": IMAGE, "engine_args": ["--privileged", "-v=/:/x"]})
     stage = StageDef("s", "e", {"command": ["true"]})
-    problems = ContainerEnvironment().requirements([(stage, env)], {})
+    problems = ContainerEnvironment().requirements([(stage, env)])
     assert sum("engine_args may not use" in p for p in problems) == 2
     call = _call(tmp_path, settings={"image": IMAGE, "limits": {"cpus": 1}}, limits={"cpus": 2})
     cmd = build_command(call, "n", 1, 1)
@@ -201,7 +199,7 @@ def test_the_container_environment_owns_its_run_block_and_checks_it() -> None:
     assert len(bad) == 4  # command, network, limits, unknown key
     # a stage that names a host variable that is not set is stopped before the run
     missing = comp.requirements(
-        [(StageDef("s", "e", good), EnvDef("e", "container", {"image": IMAGE}))], {}
+        [(StageDef("s", "e", good), EnvDef("e", "container", {"image": IMAGE}))]
     )
     assert any("takes K from the host" in p for p in missing)
 

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 import shutil
 import subprocess
@@ -81,11 +80,6 @@ def _fail(req: RunRequest, code: int, err: str, message: str) -> RunOutcome:
         0,
         {"code": err, "message": message},
     )
-
-
-def _environ() -> dict[str, str]:
-    """The host's variables. Each environment takes only what its stages' `run` blocks name."""
-    return dict(os.environ)
 
 
 def _ensure_arm(exp: Experiment, req: RunRequest) -> None:
@@ -267,7 +261,6 @@ def _execute(req: RunRequest) -> RunOutcome:
             workspace,
             default_registry(),
             req.confirm,
-            environ=_environ(),
             options=_options(req, until, fork),
         )
         summary = runner.run(resume=resume)

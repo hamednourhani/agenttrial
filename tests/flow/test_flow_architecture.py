@@ -35,6 +35,7 @@ LAYERS: dict[str, int] = {
     "arm": 2,
     "plan": 2,
     "recording": 2,
+    "redact": 2,
     "options": 0,
     "snapshot": 2,
     "host": 2,
@@ -59,7 +60,7 @@ IO_MODULES = {
     "secrets",
     "tempfile",
 }
-ENV_METHODS = ("check_run", "requirements", "secrets", "describe", "capabilities", "run")
+ENV_METHODS = ("check_run", "requirements", "describe", "capabilities", "run")
 MAX_MODULE_LINES = 430  # ratchet: lower it when runner.py is split, never raise it
 MAX_FUNCTION_LINES = 60
 BANNED_TERMS = (
@@ -256,7 +257,7 @@ def test_every_check_code_is_asserted_by_a_test_that_is_not_this_file() -> None:
 
 def test_scrubbing_findings_are_tested_through_their_kinds() -> None:
     corpus = (TESTS / "test_flow_runner_e2e.py").read_text(encoding="utf-8")
-    for kind in ("known_secret", "canary", "local_path"):
+    for kind in ("secret", "canary", "local_path", "not_scanned"):
         assert kind in corpus
 
 

@@ -6,6 +6,7 @@ check and read the `run` block of a stage, which is theirs to define (ADR-0023).
 
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -51,10 +52,6 @@ def parse_process_run(run: Mapping[str, Any]) -> ProcessRun:
     )
 
 
-def unset_names(run: Mapping[str, Any], host: Mapping[str, str]) -> list[str]:
-    return [n for n in run.get("pass_env", ()) if n not in host]
-
-
-def secret_values(run: Mapping[str, Any], host: Mapping[str, str]) -> dict[str, str]:
-    """name -> value of every host variable this stage takes (the scrubber hides them)."""
-    return {n: host[n] for n in run.get("pass_env", ()) if n in host}
+def unset_names(run: Mapping[str, Any]) -> list[str]:
+    """Names the stage takes from the shell that are not set there."""
+    return [n for n in run.get("pass_env", ()) if n not in os.environ]

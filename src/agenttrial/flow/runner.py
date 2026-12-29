@@ -27,6 +27,7 @@ from agenttrial.flow.options import ForkSpec, RunOptions
 from agenttrial.flow.plan import render_plan
 from agenttrial.flow.preflight import preflight
 from agenttrial.flow.recording import Recorder
+from agenttrial.flow.redact import redact_run
 from agenttrial.flow.scrub import Scrubber
 from agenttrial.flow.snapshot import Snapshots
 from agenttrial.flow.stagerun import StageExecutor
@@ -84,14 +85,12 @@ class FlowRunner:
         self.recorder = Recorder(self.run_dir)
         self.snap = Snapshots(self.run_dir / "git", self.workspace, flow.tracked_paths())
         self.store = StateStore(self.run_dir / "state.yaml")
-        self.exec = StageExecutor(
-            flow, self.recorder, registry, self.environ, self.workspace, clock
-        )
+        self.exec = StageExecutor(flow, self.recorder, registry, self.workspace, clock)
         self._last = 0.0
 
     # ---- public -----------------------------------------------------------------------
     def run(self, *, resume: bool = False) -> RunSummary:
-        problems = preflight(self.flow, self.registry, self.environ)
+        problems = preflight(self.flow, self.registry)
         if problems:
             raise PreflightError(problems)
         if resume:
@@ -105,6 +104,13 @@ class FlowRunner:
             self.store.save(self.state)  # a crash from here on resumes instead of being refused
         self.exec.scrubber = self._make_scrubber()
         self._record_limits()
+        try:
+            self._run_units()
+        finally:
+            self._redact_everything()  # mandatory, whatever way the invocation ended
+        return self.summary()
+
+    def _run_units(self) -> None:
         for unit in self._units():
             if unit.name in self.state.tasks_done:
                 if unit.name == self.opts.until:
@@ -121,7 +127,6 @@ class FlowRunner:
             self._leave(unit)
             if unit.name == self.opts.until:
                 break
-        return self.summary()
 
     def _round_cap(self, declared: int) -> int:
         given = self.opts.max_rounds
@@ -211,17 +216,28 @@ class FlowRunner:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
 
-    def _make_scrubber(self) -> Scrubber:
-        secret_values: dict[str, str] = {}
-        for s in self.flow.stages.values():
-            component = self.registry[self.flow.environments[s.environment].type]
-            secret_values.update(component.secrets(s.run, self.environ))
+    def _scrub_inputs(self) -> tuple[dict[str, str], tuple[str, ...]]:
         canaries = {
             label: (self.workspace / rel).read_text(encoding="utf-8").strip()
             for label, rel in self.flow.canaries
         }
-        return Scrubber(
-            secret_values, canaries, (str(self.workspace.resolve()), str(self.run_dir.resolve()))
+        return canaries, (str(self.workspace.resolve()), str(self.run_dir.resolve()))
+
+    def _make_scrubber(self) -> Scrubber:
+        """What the runner itself knows: its canaries and its own folders (paths)."""
+        canaries, paths = self._scrub_inputs()
+        return Scrubber(None, canaries, paths)
+
+    def _redact_everything(self) -> None:
+        """The mandatory last step: hide secrets in all that was recorded, best effort."""
+        canaries, paths = self._scrub_inputs()
+        full = Scrubber(
+            None, canaries, paths, shell_values=tuple(self.environ.values()), guess=True
+        )
+        changed, found = redact_run(self.run_dir, self.workspace, self.flow.tracked_paths(), full)
+        self.recorder.append_findings("run", "redaction", 0, found)
+        self.recorder.append_record(
+            {"event": "redaction", "files_changed": changed, "findings": len(found)}
         )
 
     # ---- units ------------------------------------------------------------------------

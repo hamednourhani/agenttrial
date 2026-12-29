@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import shutil
-from collections.abc import Mapping
 
 from agenttrial.flow.environment import Registry
 from agenttrial.flow.errors import Problem, Problems
@@ -30,7 +29,7 @@ def check_runs(flow: CompiledFlow, registry: Registry) -> list[Problem]:
     return p.items
 
 
-def preflight(flow: CompiledFlow, registry: Registry, environ: Mapping[str, str]) -> list[Problem]:
+def preflight(flow: CompiledFlow, registry: Registry) -> list[Problem]:
     """All problems at once, each saying how to fix it."""
     p = Problems()
     if shutil.which("git") is None:
@@ -63,6 +62,6 @@ def preflight(flow: CompiledFlow, registry: Registry, environ: Mapping[str, str]
                 )
     for type_name, names in by_type.items():
         uses = [(flow.stages[n], flow.environments[flow.stages[n].environment]) for n in names]
-        for problem in registry[type_name].requirements(uses, environ):
+        for problem in registry[type_name].requirements(uses):
             p.add("REQUIREMENT", problem)
     return p.items

@@ -10,8 +10,7 @@ from pathlib import Path
 from agenttrial.flowio.cli import main as cli_main
 
 TOOL = (
-    Path(__file__).resolve().parents[2]
-    / "blueprints/longitudinal-python/tools/migrate_0x_suite.py"
+    Path(__file__).resolve().parents[2] / "blueprints/longitudinal-python/tools/migrate_0x_suite.py"
 )
 _spec = importlib.util.spec_from_file_location("migrate_0x_suite", TOOL)
 assert _spec is not None and _spec.loader is not None

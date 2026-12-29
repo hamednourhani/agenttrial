@@ -71,7 +71,7 @@ Arm `model-b` sets `MODEL: model-b` in the agent stage's environment variables. 
 
 ## S9. An extra stage that writes to a database
 
-A `persist` stage reads `report/`, needs the network and a password: `run.pass_env: [DB_PASSWORD]`, `run.network: bridge`. The plan warns: network on, and the variable name passed from the host (never the value). The scrubber labels any finding.
+A `persist` stage reads `report/`, needs the network and a password: `run.pass_env: [DB_PASSWORD]`, `run.network: bridge`. The plan warns: network on, and the variable name passed from the host (never the value). At the end of the run the last step hides secret-looking values everywhere, without knowing the name, and records a finding.
 **Verdict: Works.**
 
 ## S10. No container engine on this machine

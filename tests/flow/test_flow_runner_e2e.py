@@ -6,6 +6,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from flow_support import Harness, bundle, doc, entry, flow_for, read_json, stage, statuses
 from stub_environment import StubView
 
@@ -221,9 +223,7 @@ def test_a_real_host_stage_runs_and_its_result_is_recorded(tmp_path: Path) -> No
 
 def test_a_host_stage_over_its_time_is_an_error_with_the_timeout_check(tmp_path: Path) -> None:
     def slow(b: dict[str, Any]) -> None:
-        s = stage(
-            "report", environment=None, unenforced=["read", "write"], timeout_seconds=1
-        )
+        s = stage("report", environment=None, unenforced=["read", "write"], timeout_seconds=1)
         s["spec"]["run"]["command"] = [sys.executable, "-c", "import time; time.sleep(30)"]
         b["stages"]["report"] = s
 
@@ -231,8 +231,11 @@ def test_a_host_stage_over_its_time_is_an_error_with_the_timeout_check(tmp_path:
     assert (row["status"], row["check"], row["cause"]) == ("error", "RT_TIMEOUT", "timeout")
 
 
-def test_secrets_and_local_paths_are_scrubbed_and_findings_carry_no_values(tmp_path: Path) -> None:
+def test_secrets_and_local_paths_are_scrubbed_and_findings_carry_no_values(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     secret = "tok-" + "abcdef123456"
+    monkeypatch.setenv("API_TOKEN", secret)
     local = "/" + "ho" + "me/someone/project/file.go"
 
     def leaky(v: StubView) -> dict[str, Any]:
@@ -247,14 +250,15 @@ def test_secrets_and_local_paths_are_scrubbed_and_findings_carry_no_values(tmp_p
         b["stages"]["agent"]["spec"]["run"]["pass_env"] = ["API_TOKEN"]
 
     h = Harness(
-        tmp_path, flow_for("plain", with_pass_env), {"agent": leaky}, environ={"API_TOKEN": secret}
+        tmp_path, flow_for("plain", with_pass_env), {"agent": leaky}, environ={"X_VALUE": secret}
     )
     summary = h.run()
     row = summary.stages("task_01")[0]
     assert secret not in row["summary"] and local not in row["summary"] and row["findings"] >= 2
     assert secret not in _all_run_text(h.run_dir) and "someone" not in _all_run_text(h.run_dir)
     kinds = {(f["kind"], f["label"]) for f in summary.findings}
-    assert ("known_secret", "API_TOKEN") in kinds and ("local_path", "pattern") in kinds
+    # found by value, at the end, without the runner knowing which variable it came from
+    assert ("secret", "shell-value") in kinds and ("local_path", "pattern") in kinds
     assert all("value" not in f and f["check"] == "RT_SCRUB" for f in summary.findings)
     assert any(
         f["where"] == "src/main.go" for f in summary.findings
@@ -309,3 +313,35 @@ def test_setup_and_finish_phases_run_once(tmp_path: Path) -> None:
     assert (h.workspace / "final/x").read_text(encoding="utf-8") == "report written"
     assert doc("x", "y", "z", {})  # builders stay importable
     assert bundle()["suite"]["name"] == "orders-go"
+
+
+def test_the_final_step_hides_secrets_it_was_never_told_about(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shaped = "sk-" + "proj" + "A1b2C3d4E5f6G7h8"  # looks like a key, is in no variable
+    in_shell = "plain" + "value" + "1234567890"  # long value of the runner's own shell
+    monkeypatch.setenv("SOME_SETTING", in_shell)
+
+    def leaky(v: StubView) -> dict[str, Any]:
+        v.write("src/main.go", f"// {shaped}\n")
+        (v._call.workspace / "build" / "blob.bin").write_bytes(b"\xff\xfe\x00 not text")
+        return {"status": "pass", "summary": f"saw {shaped} and {in_shell}", "details": {}}
+
+    h = Harness(tmp_path, flow_for("plain"), {"agent": leaky}, environ={"SOME_SETTING": in_shell})
+    summary = h.run()
+    text = _all_run_text(h.run_dir)
+    assert shaped not in text and in_shell not in text
+    kinds = {(f["kind"], f["label"]) for f in summary.findings}
+    assert ("secret", "key-prefix") in kinds and ("secret", "shell-value") in kinds
+    # the stage's own workspace file is looked at, not rewritten
+    assert any(f["where"] == "src/main.go" for f in summary.findings)
+    assert shaped in (h.workspace / "src/main.go").read_text(encoding="utf-8")
+    # what cannot be read as text is said, not skipped silently
+    assert any(f["kind"] == "not_scanned" for f in summary.findings)
+
+
+def test_the_final_step_leaves_the_runners_own_hashes_alone(tmp_path: Path) -> None:
+    h = Harness(tmp_path, flow_for("plain"))
+    h.run()
+    h2 = Harness(tmp_path, flow_for("plain"))  # a resume would fail if a hash had been hidden
+    assert "[secret]" not in _all_run_text(h.run_dir) and h2.run_dir == h.run_dir

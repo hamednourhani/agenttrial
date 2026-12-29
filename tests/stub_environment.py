@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -30,7 +31,7 @@ class StubView:
     def __init__(self, call: StageCall) -> None:
         self._call = call
         self.stage, self.unit, self.attempt = call.stage, call.unit, call.attempt
-        taken = {n: call.host[n] for n in call.run.get("pass_env", ()) if n in call.host}
+        taken = {n: os.environ[n] for n in call.run.get("pass_env", ()) if n in os.environ}
         self.env = {**dict(call.run.get("env", {})), **taken, **call.facts}
 
     def _resolve(self, path: str, *, writing: bool) -> Path:
@@ -82,9 +83,7 @@ class StubEnvironment:
     def check_run(self, run: Mapping[str, Any]) -> list[str]:
         return []
 
-    def requirements(
-        self, uses: Sequence[tuple[StageDef, EnvDef]], host: Mapping[str, str]
-    ) -> list[str]:
+    def requirements(self, uses: Sequence[tuple[StageDef, EnvDef]]) -> list[str]:
         out = [
             f"stage '{s.name}': no stub behavior is registered for it"
             for s, _ in uses
@@ -94,13 +93,9 @@ class StubEnvironment:
             out += [
                 f"stage '{s.name}' takes {n} from the host, but it is not set"
                 for n in s.run.get("pass_env", ())
-                if n not in host
+                if n not in os.environ
             ]
         return out
-
-    def secrets(self, run: Mapping[str, Any], host: Mapping[str, str]) -> dict[str, str]:
-        names = run.get("pass_env", ())
-        return {n: host[n] for n in names if n in host}
 
     def describe(self, run: Mapping[str, Any]) -> tuple[str, list[str]]:
         names = tuple(run.get("pass_env", ()))

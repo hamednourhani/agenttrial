@@ -10,23 +10,8 @@ from agenttrial.flow.attempt import interpret, runner_result
 from agenttrial.flow.environment import Registry, StageCall
 from agenttrial.flow.model import CompiledFlow, Entry, Unit
 from agenttrial.flow.recording import Recorder
+from agenttrial.flow.redact import read_text
 from agenttrial.flow.scrub import Finding, Scrubber
-
-_MAX_SCAN_BYTES = 1_000_000
-
-
-def _read_text(path: Path) -> tuple[str | None, str | None]:
-    """(text, None) when the file can be scanned; (None, reason) when it cannot."""
-    if path.is_symlink():
-        return None, "symlink"
-    try:
-        if path.stat().st_size > _MAX_SCAN_BYTES:
-            return None, "too_large"
-        return path.read_text(encoding="utf-8"), None
-    except UnicodeDecodeError:
-        return None, "not_text"
-    except OSError:
-        return None, "unreadable"
 
 
 class StageExecutor:
@@ -35,12 +20,11 @@ class StageExecutor:
         flow: CompiledFlow,
         recorder: Recorder,
         registry: Registry,
-        environ: Mapping[str, str],
         workspace: Path,
         clock: Callable[[], float],
     ) -> None:
         self.flow, self.recorder, self.registry = flow, recorder, registry
-        self.environ, self.workspace, self.clock = environ, workspace, clock
+        self.workspace, self.clock = workspace, clock
         self.scrubber = Scrubber()
         self._phase = {e.stage: e.phase for e in flow.entries}
 
@@ -91,7 +75,6 @@ class StageExecutor:
                 run=stage.run,
                 settings=env_def.spec,
                 facts=extra_env,
-                host=self.environ,
             )
             outcome = self.registry[env_def.type].run(call)
             result, cause, check = interpret(outcome, folder, stage.timeout_seconds)
@@ -139,7 +122,7 @@ class StageExecutor:
             for p in folder.rglob("*")
             if (p.is_file() or p.is_symlink()) and p.name != "result.json"
         ):
-            text, why = _read_text(extra)
+            text, why = read_text(extra)
             label = f"{where}/result/{extra.name}"
             if text is None:
                 found.append(Finding("not_scanned", why or "unknown", label, 1))
@@ -162,7 +145,7 @@ class StageExecutor:
         files = [root] if root.is_file() else root.rglob("*")
         for f in sorted(p for p in files if p.is_file() or p.is_symlink()):
             name = str(f.relative_to(self.workspace))
-            text, why = _read_text(f)
+            text, why = read_text(f)
             if text is None:
                 out.append(Finding("not_scanned", why or "unknown", name, 1))
             else:

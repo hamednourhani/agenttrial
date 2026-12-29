@@ -38,7 +38,6 @@ class StageCall:
     run: Mapping[str, Any]
     settings: Mapping[str, object] = field(default_factory=dict)  # the environment file's own
     facts: Mapping[str, str] = field(default_factory=dict)  # set by the runner for any stage
-    host: Mapping[str, str] = field(default_factory=dict)  # the host's variables; it picks its own
 
 
 @dataclass(frozen=True)
@@ -55,14 +54,8 @@ class Environment(Protocol):
         """Problems with a stage's `run` block (empty when fine)."""
         ...
 
-    def requirements(
-        self, uses: Sequence[tuple[StageDef, EnvDef]], host: Mapping[str, str]
-    ) -> list[str]:
+    def requirements(self, uses: Sequence[tuple[StageDef, EnvDef]]) -> list[str]:
         """Problems that would stop these stages from running here (empty when fine)."""
-        ...
-
-    def secrets(self, run: Mapping[str, Any], host: Mapping[str, str]) -> dict[str, str]:
-        """name -> value of every secret this stage will receive, so the scrubber hides them."""
         ...
 
     def describe(self, run: Mapping[str, Any]) -> tuple[str, list[str]]:

@@ -18,12 +18,7 @@ from typing import Any
 from agenttrial.flow.environment import Capabilities, Outcome, StageCall
 from agenttrial.flow.model import EnvDef, StageDef
 from agenttrial.flow.paths import covers, norm
-from agenttrial.flow.process import (
-    check_process_run,
-    parse_process_run,
-    secret_values,
-    unset_names,
-)
+from agenttrial.flow.process import check_process_run, parse_process_run, unset_names
 
 _KNOWN = ("image", "engine", "env", "engine_args", "limits", "build", "how_to_get", "tmp_exec")
 # Options that would widen what a stage may touch. The flow lists access; the environment cannot.
@@ -120,9 +115,6 @@ class ContainerEnvironment:
             out.append("run.limits: may only hold cpus and memory")
         return out
 
-    def secrets(self, run: Mapping[str, Any], host: Mapping[str, str]) -> dict[str, str]:
-        return secret_values(run, host)
-
     def describe(self, run: Mapping[str, Any]) -> tuple[str, list[str]]:
         network = str(run.get("network") or "none")
         names = parse_process_run(run).pass_env
@@ -131,14 +123,12 @@ class ContainerEnvironment:
             notes.append(f"receives {', '.join(names)} from the host environment")
         return (f"net:{network}  " + (",".join(names) or "-")), notes
 
-    def requirements(
-        self, uses: Sequence[tuple[StageDef, EnvDef]], host: Mapping[str, str]
-    ) -> list[str]:
+    def requirements(self, uses: Sequence[tuple[StageDef, EnvDef]]) -> list[str]:
         problems: list[str] = []
         for stage, _ in uses:
             problems += [
                 f"stage '{stage.name}' takes {n} from the host, but it is not set"
-                for n in unset_names(stage.run, host)
+                for n in unset_names(stage.run)
             ]
         checked_engines: dict[str, bool] = {}
         seen: set[str] = set()
@@ -201,16 +191,9 @@ class ContainerEnvironment:
         limits: Any = spec.get("limits", {})
         limit = call.timeout_seconds or limits.get("timeout_seconds")
         cmd = build_command(call, name, os.getuid(), os.getgid())
-        env = {
-            k: v
-            for k, v in os.environ.items()
-            if k in ("PATH", "HOME", "DOCKER_HOST", "DOCKER_CONFIG")
-        }
-        env.update(secret_values(call.run, call.host))
+        # The engine client inherits the shell, so `-e NAME` (no value) lets it fetch the value.
         try:
-            done = subprocess.run(
-                cmd, capture_output=True, text=True, env=env, timeout=limit, check=False
-            )
+            done = subprocess.run(cmd, capture_output=True, text=True, timeout=limit, check=False)
         except subprocess.TimeoutExpired as exc:
             subprocess.run([_engine(spec), "rm", "-f", name], capture_output=True, check=False)
             return Outcome("timeout", None, _text(exc.stdout) + _text(exc.stderr))
