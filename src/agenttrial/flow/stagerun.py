@@ -33,7 +33,9 @@ class StageExecutor:
         environ: Mapping[str, str],
         workspace: Path,
         clock: Callable[[], float],
+        overrides: Mapping[str, Mapping[str, str]] | None = None,
     ) -> None:
+        self.overrides = overrides or {}
         self.flow, self.recorder, self.registry = flow, recorder, registry
         self.environ, self.workspace, self.clock = environ, workspace, clock
         self.scrubber = Scrubber()
@@ -70,7 +72,12 @@ class StageExecutor:
             result = runner_result("error", "RT_INPUT_MISSING", missing)
             info, log = {"kind": "not_run"}, ""
         else:
-            env = {**stage.env, **{k: self.environ[k] for k in stage.pass_env}, **extra_env}
+            env = {
+                **stage.env,
+                **self.overrides.get(entry.stage, {}),
+                **{k: self.environ[k] for k in stage.pass_env},
+                **extra_env,
+            }
             env_def = self.flow.environments[stage.environment]
             call = StageCall(
                 entry.stage,

@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import secrets
+import shutil
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -37,8 +38,28 @@ from agenttrial.flow.state import (
     StateStore,
 )
 
-__all__ = ["RUNTIME_CHECKS", "FlowRunner", "RunSummary"]
+__all__ = ["RUNTIME_CHECKS", "FlowRunner", "ForkSpec", "RunOptions", "RunSummary"]
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class ForkSpec:
+    """Start from another run's snapshot history at a commit, with its finished units inherited."""
+
+    source_git: Path
+    commit: str
+    tasks_done: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class RunOptions:
+    """What may change between invocations of the same frozen run (operational limits)."""
+
+    max_rounds: int | None = None
+    task_tokens: int | None = None
+    env: Mapping[str, Mapping[str, str]] | None = None  # stage -> extra variables
+    until: str | None = None  # stop after this task
+    fork: ForkSpec | None = None
 
 
 @dataclass(frozen=True)
@@ -73,7 +94,9 @@ class FlowRunner:
         *,
         environ: Mapping[str, str] | None = None,
         clock: Callable[[], float] = time.monotonic,
+        options: RunOptions | None = None,
     ) -> None:
+        self.opts = options or RunOptions()
         self.flow, self.run_dir, self.workspace = flow, Path(run_dir), Path(workspace)
         self.registry, self.confirm, self.clock = registry, confirm, clock
         self.environ = dict(os.environ if environ is None else environ)
@@ -81,7 +104,7 @@ class FlowRunner:
         self.snap = Snapshots(self.run_dir / "git", self.workspace, flow.tracked_paths())
         self.store = StateStore(self.run_dir / "state.yaml")
         self.exec = StageExecutor(
-            flow, self.recorder, registry, self.environ, self.workspace, clock
+            flow, self.recorder, registry, self.environ, self.workspace, clock, self.opts.env or {}
         )
         self._last = 0.0
 
@@ -99,9 +122,12 @@ class FlowRunner:
         if not resume:
             self.state = self._prepare()
         self.exec.scrubber = self._make_scrubber()
+        self._record_limits()
         for unit in self._units():
             if unit.name in self.state.tasks_done:
                 continue
+            if unit.kind == "finish" and self.opts.until is not None:
+                break  # a partial run (--tasks) never runs the finish phase
             self._enter(unit)
             stall = self._run_unit(unit)
             if stall:
@@ -109,7 +135,21 @@ class FlowRunner:
                 self.store.save(self.state)
                 break
             self._leave(unit)
+            if unit.name == self.opts.until:
+                break
         return self.summary()
+
+    def _record_limits(self) -> None:
+        o = self.opts
+        self.recorder.append_record(
+            {
+                "event": "limits",
+                "max_rounds": o.max_rounds,
+                "task_tokens": o.task_tokens,
+                "env_overrides": {k: sorted(v) for k, v in (o.env or {}).items()},
+                "until": o.until,
+            }
+        )
 
     def summary(self) -> RunSummary:
         st = self.state
@@ -161,8 +201,23 @@ class FlowRunner:
         (self.run_dir / "frozen.json").write_text(
             json.dumps(self.flow.frozen, indent=2, sort_keys=True), encoding="utf-8"
         )
-        commit = self.snap.init()
-        return FlowState(self.run_dir.name, self.flow.hash, "", last_commit=commit)
+        fork = self.opts.fork
+        if fork is None:
+            return FlowState(self.run_dir.name, self.flow.hash, "", last_commit=self.snap.init())
+        shutil.copytree(fork.source_git, self.run_dir / "git")
+        self.snap.write_excludes()
+        self.snap.restore(self.flow.tracked_paths(), fork.commit)
+        commit = self.snap.commit("fork")
+        self.recorder.append_record(
+            {"event": "forked", "inherited": list(fork.tasks_done), "commit": fork.commit}
+        )
+        return FlowState(
+            self.run_dir.name,
+            self.flow.hash,
+            "",
+            tasks_done=list(fork.tasks_done),
+            last_commit=commit,
+        )
 
     def _put(self, rel: str, text: str) -> None:
         target = self.workspace / rel
@@ -243,7 +298,7 @@ class FlowRunner:
         limit = self.flow.task_timeout_seconds if unit.kind == "task" else None
         if limit is not None and st.task_elapsed_seconds >= limit:
             return "task_timeout"
-        cap = self.flow.task_token_limit
+        cap = self.opts.task_tokens or self.flow.task_token_limit
         if cap is not None and unit.kind == "task" and st.task_tokens >= cap:
             return "token_cap"
         return None
@@ -289,7 +344,7 @@ class FlowRunner:
             if st.round == 0 or done:
                 if st.round and self._status(loop.decides) == PASS:
                     return None
-                if st.round >= loop.max_rounds:
+                if st.round >= (self.opts.max_rounds or loop.max_rounds):
                     return self._stall(unit, "max_rounds", "RT_LOOP_STALLED")
                 st.round += 1
                 for e in entries:
@@ -330,7 +385,7 @@ class FlowRunner:
             "AGENTTRIAL_ROUND": str(rnd),
             "AGENTTRIAL_ATTEMPT": str(n),
         }
-        cap = self.flow.task_token_limit
+        cap = self.opts.task_tokens or self.flow.task_token_limit
         if cap is not None and unit.kind == "task":
             env["AGENTTRIAL_TOKENS_LEFT"] = str(max(0, cap - self.state.task_tokens))
         return env

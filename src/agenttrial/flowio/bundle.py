@@ -79,6 +79,20 @@ def read_bundle(suite_dir: Path) -> dict[str, Any]:
     return bundle
 
 
+def read_arm(arm_dir: Path, name: str) -> dict[str, Any]:
+    """One arm folder -> {treatment, stages, files}. Raises LoadError."""
+    problems: list[Problem] = []
+    treatment = _yaml_docs(arm_dir, f"arms/{name}", problems).get("treatment")
+    arm = {
+        "treatment": treatment,
+        "stages": _yaml_docs(arm_dir / "stages", f"arms/{name}/stages", problems),
+        "files": _data_files(arm_dir, ("treatment.yaml", "stages"), problems),
+    }
+    if problems:
+        raise LoadError(problems)
+    return arm
+
+
 def validate_suite(
     suite_dir: Path, arm: str | None = None
 ) -> tuple[CompiledFlow | None, list[Problem]]:

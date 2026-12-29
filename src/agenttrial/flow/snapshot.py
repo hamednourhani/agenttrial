@@ -50,10 +50,10 @@ class Snapshots:
     def init(self) -> str:
         self.git_dir.mkdir(parents=True, exist_ok=True)
         self._git("init", "--quiet")
-        self._write_excludes()
+        self.write_excludes()
         return self.commit("start")
 
-    def _write_excludes(self) -> None:
+    def write_excludes(self) -> None:
         lines = ["/*"]
         for path in self.tracked:
             parts = path.split("/")

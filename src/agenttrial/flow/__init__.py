@@ -19,7 +19,7 @@ from agenttrial.flow.host import HostEnvironment
 from agenttrial.flow.model import CompiledFlow
 from agenttrial.flow.plan import render_plan
 from agenttrial.flow.preflight import PREFLIGHT_CHECKS, preflight
-from agenttrial.flow.runner import RUNTIME_CHECKS, FlowRunner, RunSummary
+from agenttrial.flow.runner import RUNTIME_CHECKS, FlowRunner, ForkSpec, RunOptions, RunSummary
 from agenttrial.flow.stub import StubEnvironment, StubTimeout, StubView
 
 __all__ = [
@@ -33,6 +33,8 @@ __all__ = [
     "Environment",
     "FlowError",
     "FlowRunner",
+    "ForkSpec",
+    "RunOptions",
     "FrozenMismatch",
     "HostEnvironment",
     "NotConfirmed",
