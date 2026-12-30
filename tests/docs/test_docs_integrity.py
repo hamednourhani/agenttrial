@@ -123,6 +123,7 @@ def test_all_relative_links_and_anchors_resolve() -> None:
 
 
 _REPO_BLOB = "https://github.com/hamednourhani/agenttrial/blob/main/"
+_README_TARGET_RE = re.compile(r"\]\(([^)\s]+)\)")
 
 
 def test_readme_links_are_absolute_and_point_at_files_that_exist() -> None:
@@ -130,8 +131,9 @@ def test_readme_links_are_absolute_and_point_at_files_that_exist() -> None:
     relative: list[str] = []
     missing: list[str] = []
     anchor_cache: dict[Path, set[str]] = {}
+    # `\]\(` also finds the link around a badge image: `[![alt](image)](target)`
     for line in _strip_fenced_blocks((REPO_ROOT / "README.md").read_text(encoding="utf-8")):
-        for match in _MD_LINK_RE.finditer(line):
+        for match in _README_TARGET_RE.finditer(line):
             target = match.group(1)
             if target.startswith(_REPO_BLOB):
                 path_part, _, fragment = target[len(_REPO_BLOB) :].partition("#")
