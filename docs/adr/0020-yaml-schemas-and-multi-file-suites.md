@@ -1,6 +1,6 @@
 # ADR-0020: YAML Schemas, Multi-File Suites and the Parser Dependency
 
-- **Status:** Proposed (accepted when the 1.0 branch is merged)
+- **Status:** Accepted
 - **Date:** 2026-12-28
 - **Enforced by:** `test_yaml_one_one_booleans_stay_text`, `test_yaml_scalars_follow_the_one_two_core_rules`, `test_a_yml_file_is_a_problem_not_silently_ignored`, `test_only_the_loader_touches_yaml`, `test_runtime_dependencies_match_allowlist`.
 - **Design record:** [RFC-0004](../design/0004-flow-runner-and-stage-model.md), section 3.4; drafts in flow-v1.

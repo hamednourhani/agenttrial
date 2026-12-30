@@ -19,20 +19,20 @@ Short, permanent records of key architectural decisions for `agenttrial` - captu
 | [0011](0011-adapter-owned-agent-config-and-treatment-v5.md) | Adapter-Owned `agent_config` and `treatment/v5` | Accepted (0.x adapters; superseded by 0014) |
 | [0012](0012-language-neutral-command-adapters.md) | Language-Neutral `command` Smoke Check and Gate | Accepted (0.x adapters; superseded by 0014 and the blueprint) |
 
-| [0013](0013-flow-runner-and-stage-model.md) | Flow Runner and Stage Model | Proposed |
-| [0014](0014-stage-interface-and-configuration.md) | Stage Interface and Configuration | Proposed |
-| [0015](0015-access-enforcement.md) | Access Is Listed in the Flow, Enforced by the Runner, and Shown Before the Run | Proposed |
-| [0016](0016-recording-rules.md) | Scrubbing With Findings and Verbatim Recording | Proposed |
-| [0017](0017-environments-containers-and-requirements.md) | Environments, Containers and Mandatory Requirements | Proposed |
-| [0018](0018-arms-and-freeze.md) | Arms Change Stages; Freezing Covers the Whole Arm | Proposed |
-| [0019](0019-runner-state-retries-and-brakes.md) | Explicit Runner State, Retries and Blind Brakes | Proposed |
-| [0020](0020-yaml-schemas-and-multi-file-suites.md) | YAML Schemas, Multi-File Suites and the Parser Dependency | Proposed |
-| [0021](0021-release-1-0-0-and-deprecation.md) | Release 1.0.0 and Deprecating the Old Line | Proposed |
-| [0022](0022-loops-deciding-stage-and-stalls.md) | Loops, Nested Loops and Stalls | Proposed |
-| [0023](0023-the-runner-is-blind-to-stages.md) | The Runner Is Blind to Stages and Their Settings | Proposed |
-| [0024](0024-suites-name-a-blueprint-and-build-comes-before-run.md) | Suites Name a Blueprint, and Build Comes Before Run | Proposed |
+| [0013](0013-flow-runner-and-stage-model.md) | Flow Runner and Stage Model | Accepted |
+| [0014](0014-stage-interface-and-configuration.md) | Stage Interface and Configuration | Accepted |
+| [0015](0015-access-enforcement.md) | Access Is Listed in the Flow, Enforced by the Runner, and Shown Before the Run | Accepted |
+| [0016](0016-recording-rules.md) | Scrubbing With Findings and Verbatim Recording | Accepted |
+| [0017](0017-environments-containers-and-requirements.md) | Environments, Containers and Mandatory Requirements | Accepted |
+| [0018](0018-arms-and-freeze.md) | Arms Change Stages; Freezing Covers the Whole Arm | Accepted |
+| [0019](0019-runner-state-retries-and-brakes.md) | Explicit Runner State, Retries and Blind Brakes | Accepted |
+| [0020](0020-yaml-schemas-and-multi-file-suites.md) | YAML Schemas, Multi-File Suites and the Parser Dependency | Accepted |
+| [0021](0021-release-1-0-0-and-deprecation.md) | Release 1.0.0 and Deprecating the Old Line | Accepted |
+| [0022](0022-loops-deciding-stage-and-stalls.md) | Loops, Nested Loops and Stalls | Accepted |
+| [0023](0023-the-runner-is-blind-to-stages.md) | The Runner Is Blind to Stages and Their Settings | Accepted |
+| [0024](0024-suites-name-a-blueprint-and-build-comes-before-run.md) | Suites Name a Blueprint, and Build Comes Before Run | Accepted |
 
-**Proposed** means written during the 1.0 work and accepted when the branch that carries it is merged. ADRs 0001 to 0012 are kept as history; where the 1.0 design replaces one, the Status column says so.
+ADRs 0013 to 0024 describe the 1.0 design and were accepted with the 1.0.0 release. ADRs 0001 to 0012 are kept as history; where the 1.0 design replaces one, the Status column says so.
 
 ## When to Write a New ADR
 Write an append-only ADR **before** changing:

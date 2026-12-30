@@ -1,6 +1,6 @@
 # ADR-0015: Access Is Listed in the Flow, Enforced by the Runner, and Shown Before the Run
 
-- **Status:** Proposed (accepted when the 1.0 branch is merged)
+- **Status:** Accepted
 - **Date:** 2026-12-28
 - **Enforced by:** `test_a_stage_cannot_read_or_write_outside_its_lists`, `test_the_plan_warns_about_unenforced_scopes_and_what_the_environment_reports`, `test_mounts_are_exactly_the_listed_folders`, `test_nothing_runs_until_the_plan_is_confirmed`.
 - **Design record:** [RFC-0004](../design/0004-flow-runner-and-stage-model.md), section 4 (rule 1); walk-through in [scenarios](../scenarios.md).

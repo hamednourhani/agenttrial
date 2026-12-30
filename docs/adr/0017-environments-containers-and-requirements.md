@@ -1,6 +1,6 @@
 # ADR-0017: Environments, Containers and Mandatory Requirements
 
-- **Status:** Proposed (accepted when the 1.0 branch is merged)
+- **Status:** Accepted
 - **Date:** 2026-12-28
 - **Enforced by:** `test_environment_components_implement_the_contract`, `test_a_flow_runs_a_stage_in_a_container_end_to_end`, `test_preflight_lists_every_problem_before_anything_runs`, `test_requirements_list_a_missing_image_and_an_unknown_engine`.
 - **Design record:** [RFC-0004](../design/0004-flow-runner-and-stage-model.md), sections 5 and 6.

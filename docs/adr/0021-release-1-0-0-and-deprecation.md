@@ -1,6 +1,6 @@
 # ADR-0021: Release 1.0.0 and Deprecating the Old Line
 
-- **Status:** Proposed (accepted when the 1.0 branch is merged)
+- **Status:** Accepted
 - **Date:** 2026-12-28
 - **Enforced by:** `test_an_experiment_from_the_0x_line_is_recognized_named_and_refused`, `test_schema_hashes_match_snapshot`, `test_a_suite_that_still_carries_its_own_flow_is_refused_and_told_where_it_goes`.
 - **Design record:** [RFC-0004](../design/0004-flow-runner-and-stage-model.md), sections 8 (decision 20) and 9.

@@ -1,6 +1,6 @@
 # ADR-0019: Explicit Runner State, Retries and Blind Brakes
 
-- **Status:** Proposed (accepted when the 1.0 branch is merged)
+- **Status:** Accepted
 - **Date:** 2026-12-28
 - **Enforced by:** `test_resume_continues_a_halted_run_and_discards_partial_edits`, `test_an_interrupted_attempt_counts_so_nothing_is_retried_forever`, `test_a_timeout_is_retried_from_a_clean_copy_of_the_stage_folders`, `test_the_task_time_brake_skips_the_rest_and_records_why`.
 - **Design record:** [RFC-0004](../design/0004-flow-runner-and-stage-model.md), section 3.10.

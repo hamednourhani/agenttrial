@@ -1,6 +1,6 @@
 # ADR-0018: Arms Change Stages; Freezing Covers the Whole Arm
 
-- **Status:** Proposed (accepted when the 1.0 branch is merged)
+- **Status:** Accepted
 - **Date:** 2026-12-28
 - **Enforced by:** `test_a_treatment_never_changes_after_the_arm_exists`, `test_a_changed_flow_cannot_resume`, `test_an_arm_that_brings_a_file_and_widens_a_read_lets_that_stage_see_it`.
 - **Design record:** [RFC-0004](../design/0004-flow-runner-and-stage-model.md), sections 3.5 and 4 (rule 4); builds on [ADR-0003](0003-snapshot-first-experiments-and-treatment-neutral-suites.md) and [ADR-0011](0011-adapter-owned-agent-config-and-treatment-v5.md).
