@@ -4,7 +4,7 @@ This file is for **developing `agenttrial`**. If you are **using `agenttrial`** 
 
 ## Toolchain
 
-Python `>= 3.11`, managed with `uv`: `uv sync` · `scripts/check.sh` (single DoD gate) · `uv run agenttrial validate examples/starter --blueprint blueprints/starter`.
+Python `>= 3.11`, managed with `uv`: `uv sync` | `scripts/check.sh` (single DoD gate) | `uv run agenttrial validate examples/starter --blueprint blueprints/starter`.
 **Freeze policy:** released schemas are frozen (snapshot: `tests/schemas/schema_hashes.json`). A breaking change needs an ADR and a new schema version file.
 
 ## Invariants
