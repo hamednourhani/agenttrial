@@ -10,21 +10,20 @@ This page runs a real experiment: a model builds a small Python program task by 
 - You have an API key for a model behind an OpenAI-compatible endpoint (most providers offer one).
 - New to the tool? Do the free [quick start](../start/quickstart.md) first. It shows the same steps with no cost.
 
-The commands below use these two folders:
-
-```
-BP=agenttrial-blueprints/blueprints/longitudinal/python-dev-one-gate   # the blueprint
-SUITE=agenttrial-blueprints/examples/python-dev-one-gate               # a suite for it
-```
+The commands below run from the folder that contains your clone of `agenttrial-blueprints`. They use two folders in it: the blueprint `agenttrial-blueprints/blueprints/longitudinal/python-dev-one-gate`, and a suite for it, `agenttrial-blueprints/examples/python-dev-one-gate`.
 
 ## 1. Read the blueprint
 
-Open `$BP/README.md`. It shows the flow (agent, smoke check, gate, metrics), what each stage reads and writes, and which settings an arm can change. You do not need to change the blueprint to run it.
+Open `agenttrial-blueprints/blueprints/longitudinal/python-dev-one-gate/README.md`. It shows the flow (agent, smoke check, gate, metrics), what each stage reads and writes, and which settings an arm can change. You do not need to change the blueprint to run it.
 
 ## 2. Build the experiment
 
 ```bash
-agenttrial build --suite "$SUITE" --blueprint "$BP" --runs-root ~/runs --experiment py-01
+agenttrial build \
+  --suite agenttrial-blueprints/examples/python-dev-one-gate \
+  --blueprint agenttrial-blueprints/blueprints/longitudinal/python-dev-one-gate \
+  --runs-root ~/runs \
+  --experiment py-01
 ```
 
 `build` checks the suite against the blueprint, freezes a copy of both under `~/runs/py-01/snapshot/`, builds the Docker images of every stage, and checks your machine. The first time, the images take a few minutes. It ends with the `run` command to use next.
@@ -36,7 +35,11 @@ If a step fails, it says which one and why. Fix the problem and run the same `bu
 The example suite ships a `stub` arm: a fake agent that replays fixed answers. No model, no key.
 
 ```bash
-agenttrial run --runs-root ~/runs --experiment py-01 --arm stub --yes
+agenttrial run \
+  --runs-root ~/runs \
+  --experiment py-01 \
+  --arm stub \
+  --yes
 ```
 
 If this ends with `done`, the images, the checks and your machine all work.
@@ -46,7 +49,9 @@ If this ends with `done`, the images, the checks and your machine all work.
 An **arm** is a folder with a `treatment.yaml`: it says what is different in this run. The blueprint has a template for a model arm:
 
 ```bash
-cp -r "$BP/treatment-templates/model" arms/control
+cp -r \
+  agenttrial-blueprints/blueprints/longitudinal/python-dev-one-gate/treatment-templates/model \
+  arms/control
 ```
 
 Edit `arms/control/treatment.yaml`: set `name` to `control` (it must equal the arm name), and fill in the model and the endpoint.
@@ -81,8 +86,12 @@ The value stays in your shell. It is passed to the container by name, never writ
 ## 6. Run one task first
 
 ```bash
-agenttrial run --runs-root ~/runs --experiment py-01 \
-  --arm control --treatment arms/control --tasks task_01..task_01
+agenttrial run \
+  --runs-root ~/runs \
+  --experiment py-01 \
+  --arm control \
+  --treatment arms/control \
+  --tasks task_01..task_01
 ```
 
 Without `--yes`, `run` shows the plan and asks before anything starts. Read it: the agent stage must not be able to read `checks`. After you confirm, the arm is frozen: its folder is copied into the experiment and never changes.
@@ -94,7 +103,11 @@ Without `--yes`, `run` shows the plan and asks before anything starts. Read it: 
 Run the same command without `--tasks`. The `--treatment` folder is only needed the first time:
 
 ```bash
-agenttrial run --runs-root ~/runs --experiment py-01 --arm control --yes
+agenttrial run \
+  --runs-root ~/runs \
+  --experiment py-01 \
+  --arm control \
+  --yes
 ```
 
 Finished tasks are never run again. If the run stops (exit 6 or 7), the same command continues it: see [resume a run](resume-a-run.md).
@@ -102,7 +115,9 @@ Finished tasks are never run again. If the run stops (exit 6 or 7), the same com
 ## 8. Read the result
 
 ```bash
-agenttrial report --runs-root ~/runs --experiment py-01
+agenttrial report \
+  --runs-root ~/runs \
+  --experiment py-01
 ```
 
 Open `~/runs/py-01/runs/control/run-01/REPORT.md`. Each task has a row: the tries it needed, how the last stage ended, and the numbers the stages reported (tokens, cost, the gate's regressions). The code the model wrote is in `~/runs/py-01/code/control/run-01/`. See [read the results](read-the-results.md).

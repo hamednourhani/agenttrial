@@ -43,9 +43,16 @@ programs/        the two small programs the stages run (they use the standard li
 There is a tiny suite for it in `examples/starter` (two tasks, two arms: `stub` finishes, `wrong` stalls on purpose):
 
 ```
-agenttrial build --suite examples/starter --blueprint blueprints/starter \
-    --runs-root <runs folder> --experiment try-01
-agenttrial run   --runs-root <runs folder> --experiment try-01 --arm stub --yes
+agenttrial build \
+  --suite examples/starter \
+  --blueprint blueprints/starter \
+  --runs-root <runs folder> \
+  --experiment try-01
+agenttrial run \
+  --runs-root <runs folder> \
+  --experiment try-01 \
+  --arm stub \
+  --yes
 ```
 
 `build` checks the suite against the blueprint, freezes a snapshot of both and checks your machine; it is done once per experiment. `run` then runs an arm; the first run of an arm freezes its folder (here the suite ships both arms).

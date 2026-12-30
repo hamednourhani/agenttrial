@@ -141,8 +141,10 @@ The exact rules for each blueprint are in its README.
 ## 7. Check it
 
 ```bash
-agenttrial validate my-suite --blueprint agenttrial-blueprints/blueprints/longitudinal/python-dev-one-gate
-agenttrial inspect my-suite --blueprint agenttrial-blueprints/blueprints/longitudinal/python-dev-one-gate
+agenttrial validate my-suite \
+  --blueprint agenttrial-blueprints/blueprints/longitudinal/python-dev-one-gate
+agenttrial inspect my-suite \
+  --blueprint agenttrial-blueprints/blueprints/longitudinal/python-dev-one-gate
 ```
 
 `validate` prints `valid`, or lists every problem with a code ([all codes](../reference/observability.md#5-check-codes)). In the `inspect` plan, check that the agent stage cannot read `checks`.
@@ -161,11 +163,18 @@ Before you pay for a model, prove two things: the checks **can pass**, and they 
    ```
 
    ```bash
-   agenttrial build --suite my-suite \
+   agenttrial build \
+     --suite my-suite \
      --blueprint agenttrial-blueprints/blueprints/longitudinal/python-dev-one-gate \
-     --runs-root /tmp/proof --experiment proof
-   agenttrial run --runs-root /tmp/proof --experiment proof \
-     --arm reference --treatment arms/reference --max-tries 1 --yes
+     --runs-root /tmp/proof \
+     --experiment proof
+   agenttrial run \
+     --runs-root /tmp/proof \
+     --experiment proof \
+     --arm reference \
+     --treatment arms/reference \
+     --max-tries 1 \
+     --yes
    ```
 
    Every task must pass on the first try.

@@ -15,9 +15,13 @@ run variant:run-01                         task_04 -> task_05 -> ...
 You ran the arm `control` (see [run an experiment](run-an-experiment.md)). Now you want to know if a guide helps once the program is bigger. Make a new arm folder `arms/variant` (as in [compare two setups](compare-setups.md)) and fork:
 
 ```bash
-agenttrial run --runs-root ~/runs --experiment py-01 \
-  --arm variant --treatment arms/variant \
-  --fork-from control:run-01@task_03 --yes
+agenttrial run \
+  --runs-root ~/runs \
+  --experiment py-01 \
+  --arm variant \
+  --treatment arms/variant \
+  --fork-from control:run-01@task_03 \
+  --yes
 ```
 
 The new run starts with the code of `control:run-01` as it was after `task_03`, and runs `task_04` and the tasks after it with the `variant` arm.
@@ -54,8 +58,13 @@ Examples:
 On the free starter experiment from the [quick start](../start/quickstart.md):
 
 ```bash
-agenttrial run --runs-root ~/runs --experiment try-01 \
-  --arm stub --run-id run-02 --fork-from stub:run-01@task_01 --yes
+agenttrial run \
+  --runs-root ~/runs \
+  --experiment try-01 \
+  --arm stub \
+  --run-id run-02 \
+  --fork-from stub:run-01@task_01 \
+  --yes
 ```
 
 It runs only `task_02`, starting from the answers `stub:run-01` had after `task_01`.

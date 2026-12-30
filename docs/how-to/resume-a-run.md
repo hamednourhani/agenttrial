@@ -7,7 +7,11 @@ A run can stop before the end: a task used all its tries, Docker went away, you 
 The free `wrong` arm of the starter never gets task 1 right, so it stops on purpose:
 
 ```bash
-agenttrial run --runs-root ~/runs --experiment try-01 --arm wrong --yes
+agenttrial run \
+  --runs-root ~/runs \
+  --experiment try-01 \
+  --arm wrong \
+  --yes
 ```
 
 ```
@@ -18,7 +22,12 @@ E_STALLED: the task stalled (max_tries); the run can be resumed
 The exit code is 6. To give it more tries, run the same command again, here with a higher limit:
 
 ```bash
-agenttrial run --runs-root ~/runs --experiment try-01 --arm wrong --max-tries 5 --yes
+agenttrial run \
+  --runs-root ~/runs \
+  --experiment try-01 \
+  --arm wrong \
+  --max-tries 5 \
+  --yes
 ```
 
 ## What to do, by exit code
@@ -39,7 +48,9 @@ When you resume, the stalled task starts again from the beginning, with all its 
 To see why a task stalled, look at its last results:
 
 ```bash
-agenttrial status --runs-root ~/runs --experiment try-01
+agenttrial status \
+  --runs-root ~/runs \
+  --experiment try-01
 grep '"event": "stage"' ~/runs/try-01/runs/wrong/run-01/results/record.jsonl | tail -n 2
 ```
 
@@ -50,8 +61,19 @@ grep '"event": "stage"' ~/runs/try-01/runs/wrong/run-01/results/record.jsonl | t
 `--tasks` runs a range of tasks. Use it to spend a little first, then go on:
 
 ```bash
-agenttrial run --runs-root ~/runs --experiment try-01 --arm stub --run-id run-03 --tasks task_01..task_01 --yes
-agenttrial run --runs-root ~/runs --experiment try-01 --arm stub --run-id run-03 --yes
+agenttrial run \
+  --runs-root ~/runs \
+  --experiment try-01 \
+  --arm stub \
+  --run-id run-03 \
+  --tasks task_01..task_01 \
+  --yes
+agenttrial run \
+  --runs-root ~/runs \
+  --experiment try-01 \
+  --arm stub \
+  --run-id run-03 \
+  --yes
 ```
 
 The first command runs task 1 (the run is now `partial`). The second runs what is left. Asking again for a range that already finished is refused, so nothing is paid for twice.

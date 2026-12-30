@@ -19,7 +19,11 @@ Output rules: results and `--json` go to stdout; progress, warnings, and errors 
 `build` takes the suite and the **root folder of the blueprint** the suite names (yours, or one from the blueprints catalog). It reads both, checks them together (a bad suite creates nothing), freezes a snapshot of both, builds the images of every stage and checks this machine. It prints each step, what passed and what failed, and the next command. Repeating it on the same inputs changes nothing; a different suite or blueprint is refused (exit `5`).
 
 ```bash
-agenttrial build --runs-root <runs-root> --experiment <id> --suite <suite> --blueprint <blueprint-folder>
+agenttrial build \
+  --runs-root <runs-root> \
+  --experiment <id> \
+  --suite <suite> \
+  --blueprint <blueprint-folder>
 ```
 
 ## 3. Run an arm (the first run freezes it)
@@ -27,8 +31,18 @@ agenttrial build --runs-root <runs-root> --experiment <id> --suite <suite> --blu
 An arm is a **folder** with a `treatment.yaml` (what differs in this run) plus the files it brings. The runner has no flag for a model, an endpoint, a key, prices or context: they are values in that folder or names a stage file declares. The arm folder is written by the suite-design skill (or copied from the blueprint's `treatment-templates/`); `name` in it equals the arm name. An arm can turn stages off and change their settings and files; it cannot add a stage. Keys are host variables a stage file lists under `pass_env`; export them in the shell first (never put a value on a command line); `run` checks them for the arm it runs.
 
 ```bash
-agenttrial run --runs-root <runs-root> --experiment <id> --arm <control> --treatment <control-folder> --yes
-agenttrial run --runs-root <runs-root> --experiment <id> --arm <treatment> --treatment <treatment-folder> --yes
+agenttrial run \
+  --runs-root <runs-root> \
+  --experiment <id> \
+  --arm <control> \
+  --treatment <control-folder> \
+  --yes
+agenttrial run \
+  --runs-root <runs-root> \
+  --experiment <id> \
+  --arm <treatment> \
+  --treatment <treatment-folder> \
+  --yes
 ```
 
 Optional flags on `run`, ask before adding: `--tasks task_01..task_03` (run a slice), `--max-tries`. `--max-iters` is an alias of `--max-tries`. If the suite ships the arm in its `treatments/<arm>/` folder (the examples ship `stub`), omit `--treatment`. A bad arm folder (exit `2` or `3`), a failed fork or machine check, or a declined plan makes no arm, so a corrected folder can be given.
@@ -38,8 +52,18 @@ Use the same model, endpoint, prices and limits as the control (copy the control
 Offline dry run with the scripted stub arm (no model, no cost, no key; the arm drops the key the stage would take):
 
 ```bash
-agenttrial build --runs-root <scratch-dir> --experiment <proof-id> --suite <suite> --blueprint <blueprint-folder>
-agenttrial run --runs-root <scratch-dir> --experiment <proof-id> --arm reference --treatment <stub-arm-folder> --max-tries 1 --yes
+agenttrial build \
+  --runs-root <scratch-dir> \
+  --experiment <proof-id> \
+  --suite <suite> \
+  --blueprint <blueprint-folder>
+agenttrial run \
+  --runs-root <scratch-dir> \
+  --experiment <proof-id> \
+  --arm reference \
+  --treatment <stub-arm-folder> \
+  --max-tries 1 \
+  --yes
 ```
 
 ## 4. More runs of an arm (replicates)
@@ -47,7 +71,12 @@ agenttrial run --runs-root <scratch-dir> --experiment <proof-id> --arm reference
 A new run id of an existing arm. The arm is frozen by its first run; `run` needs nothing else.
 
 ```bash
-agenttrial run --runs-root <runs-root> --experiment <id> --arm <arm> --run-id run-02 --yes
+agenttrial run \
+  --runs-root <runs-root> \
+  --experiment <id> \
+  --arm <arm> \
+  --run-id run-02 \
+  --yes
 ```
 
 ## 5. Resume
@@ -59,7 +88,14 @@ Run the same command again. A finished task is never repeated; a stalled task re
 Start a new run from another run's code after a finished task (the new arm is frozen by this run):
 
 ```bash
-agenttrial run --runs-root <runs-root> --experiment <id> --arm <new-arm> --treatment <folder> --run-id run-02 --fork-from <source-arm>:run-01@task_05 --yes
+agenttrial run \
+  --runs-root <runs-root> \
+  --experiment <id> \
+  --arm <new-arm> \
+  --treatment <folder> \
+  --run-id run-02 \
+  --fork-from <source-arm>:run-01@task_05 \
+  --yes
 ```
 
 The source may be in another experiment built from the same suite and blueprint: `--fork-from <other-exp>/<arm>:<run>@<task>`.

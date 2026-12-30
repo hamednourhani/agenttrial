@@ -27,7 +27,9 @@ In a clone, activate the environment first (see [install](../start/install.md)),
 Results and `--json` go to standard output. Progress, warnings and errors go to standard error, so `--json` output can be piped safely.
 
 ```bash
-agenttrial --json status --runs-root ~/runs --experiment try-01
+agenttrial --json status \
+  --runs-root ~/runs \
+  --experiment try-01
 ```
 
 ## validate
@@ -45,7 +47,8 @@ Reads the suite folder and the blueprint folder and checks them together. Change
 | `--arm` | also check an arm the suite ships in `treatments/<arm>/` |
 
 ```bash
-agenttrial validate examples/starter --blueprint blueprints/starter
+agenttrial validate examples/starter \
+  --blueprint blueprints/starter
 ```
 
 ```
@@ -69,7 +72,8 @@ agenttrial inspect <suite> --blueprint <folder> [--arm <arm>]
 Prints the plan without running anything. The same flags as `validate`.
 
 ```bash
-agenttrial inspect examples/starter --blueprint blueprints/starter
+agenttrial inspect examples/starter \
+  --blueprint blueprints/starter
 ```
 
 ```
@@ -95,7 +99,11 @@ warnings:
 ## build
 
 ```
-agenttrial build --suite <suite> --blueprint <folder> --runs-root <folder> --experiment <name>
+agenttrial build \
+  --suite <suite> \
+  --blueprint <folder> \
+  --runs-root <folder> \
+  --experiment <name>
 ```
 
 Gets an experiment ready to run. You build an experiment **once**; every arm then runs from it.
@@ -118,8 +126,11 @@ It runs five steps, in order, and prints one line per step:
 | `machine` | checks this machine: container engine, images, git (keys are checked later, by `run`) |
 
 ```bash
-agenttrial build --suite examples/starter --blueprint blueprints/starter \
-  --runs-root ~/runs --experiment try-01
+agenttrial build \
+  --suite examples/starter \
+  --blueprint blueprints/starter \
+  --runs-root ~/runs \
+  --experiment try-01
 ```
 
 ```
@@ -141,7 +152,10 @@ Next: agenttrial run --runs-root ~/runs --experiment try-01 --arm stub
 ## run
 
 ```
-agenttrial run --runs-root <folder> --experiment <name> --arm <arm>
+agenttrial run \
+  --runs-root <folder> \
+  --experiment <name> \
+  --arm <arm>
                [--treatment <folder>] [--run-id <id>] [--tasks <a>..<b>]
                [--fork-from <source>] [--max-tries <n>] [--yes]
 ```
@@ -162,7 +176,11 @@ Runs one arm of a built experiment, or continues it. It reads only the frozen ex
 **First run of an arm:**
 
 ```bash
-agenttrial run --runs-root ~/runs --experiment py-01 --arm control --treatment arms/control
+agenttrial run \
+  --runs-root ~/runs \
+  --experiment py-01 \
+  --arm control \
+  --treatment arms/control
 ```
 
 It checks the arm folder, the fork source (if any) and the machine (keys, images), shows the plan, and asks you to confirm. Then the arm folder is copied into the experiment and frozen. If anything fails before that, no arm is made, so you can fix the problem and try again.
@@ -170,9 +188,23 @@ It checks the arm folder, the fork source (if any) and the machine (keys, images
 **Every later run of the arm** needs no `--treatment`:
 
 ```bash
-agenttrial run --runs-root ~/runs --experiment py-01 --arm control --yes                 # continue run-01
-agenttrial run --runs-root ~/runs --experiment py-01 --arm control --run-id run-02 --yes # a second run
-agenttrial run --runs-root ~/runs --experiment py-01 --arm control --tasks task_01..task_02 --yes
+agenttrial run \
+  --runs-root ~/runs \
+  --experiment py-01 \
+  --arm control \
+  --yes                 # continue run-01
+agenttrial run \
+  --runs-root ~/runs \
+  --experiment py-01 \
+  --arm control \
+  --run-id run-02 \
+  --yes # a second run
+agenttrial run \
+  --runs-root ~/runs \
+  --experiment py-01 \
+  --arm control \
+  --tasks task_01..task_02 \
+  --yes
 ```
 
 Rules:
@@ -189,11 +221,15 @@ The last line says how it ended: `done: 2 task(s) finished`, or the reason it st
 ## status
 
 ```
-agenttrial status --runs-root <folder> --experiment <name>
+agenttrial status \
+  --runs-root <folder> \
+  --experiment <name>
 ```
 
 ```bash
-agenttrial status --runs-root ~/runs --experiment try-01
+agenttrial status \
+  --runs-root ~/runs \
+  --experiment try-01
 ```
 
 ```
@@ -215,13 +251,17 @@ With `--json`: `{"experiment": ..., "runs": [{"arm", "run_id", "state", "tasks_d
 ## report
 
 ```
-agenttrial report --runs-root <folder> --experiment <name>
+agenttrial report \
+  --runs-root <folder> \
+  --experiment <name>
 ```
 
 Writes `runs/<arm>/<run>/REPORT.md` for every run and prints their paths.
 
 ```bash
-agenttrial report --runs-root ~/runs --experiment try-01
+agenttrial report \
+  --runs-root ~/runs \
+  --experiment try-01
 ```
 
 ```

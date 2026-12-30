@@ -162,8 +162,10 @@ A container sees only the folders its stage lists, has no network unless the sta
 Try it with the starter suite (it supplies `prompts` and `checks`):
 
 ```bash
-agenttrial validate examples/starter --blueprint my-blueprint
-agenttrial inspect examples/starter --blueprint my-blueprint
+agenttrial validate examples/starter \
+  --blueprint my-blueprint
+agenttrial inspect examples/starter \
+  --blueprint my-blueprint
 ```
 
 `validate` fails with `BLUEPRINT_MISMATCH` because the suite names `starter`; for a quick try, set `blueprint: my-blueprint` in a copy of the suite. In the `inspect` plan, check that the stage that does the work cannot read the hidden checks. Then `build` and `run` the free stub arm, as in the [quick start](../start/quickstart.md).

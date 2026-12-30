@@ -5,7 +5,9 @@ This page shows where the results of an experiment are, what the report says, an
 ## 1. Is it finished?
 
 ```bash
-agenttrial status --runs-root ~/runs --experiment try-01
+agenttrial status \
+  --runs-root ~/runs \
+  --experiment try-01
 ```
 
 ```
@@ -29,7 +31,9 @@ Anything but `finished` and `running` can be continued: see [resume a run](resum
 ## 2. The report
 
 ```bash
-agenttrial report --runs-root ~/runs --experiment try-01
+agenttrial report \
+  --runs-root ~/runs \
+  --experiment try-01
 ```
 
 It writes `runs/<arm>/<run>/REPORT.md` for every run. The one for `stub:run-01`:

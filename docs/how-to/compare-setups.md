@@ -52,14 +52,20 @@ spec:
 ## 2. Run it
 
 ```bash
-agenttrial run --runs-root ~/runs --experiment py-01 \
-  --arm with-guide --treatment arms/with-guide --yes
+agenttrial run \
+  --runs-root ~/runs \
+  --experiment py-01 \
+  --arm with-guide \
+  --treatment arms/with-guide \
+  --yes
 ```
 
 ## 3. Compare
 
 ```bash
-agenttrial report --runs-root ~/runs --experiment py-01
+agenttrial report \
+  --runs-root ~/runs \
+  --experiment py-01
 ```
 
 This writes a `REPORT.md` for every run. Put `runs/control/run-01/REPORT.md` and `runs/with-guide/run-01/REPORT.md` side by side: tries per task, tokens, cost, regressions.
@@ -69,8 +75,18 @@ This writes a `REPORT.md` for every run. Put `runs/control/run-01/REPORT.md` and
 One run is one sample. Models are not fully predictable, so run each arm a few times with a new run id:
 
 ```bash
-agenttrial run --runs-root ~/runs --experiment py-01 --arm control --run-id run-02 --yes
-agenttrial run --runs-root ~/runs --experiment py-01 --arm with-guide --run-id run-02 --yes
+agenttrial run \
+  --runs-root ~/runs \
+  --experiment py-01 \
+  --arm control \
+  --run-id run-02 \
+  --yes
+agenttrial run \
+  --runs-root ~/runs \
+  --experiment py-01 \
+  --arm with-guide \
+  --run-id run-02 \
+  --yes
 ```
 
 The arm is already frozen, so no `--treatment` is needed. Reports list every run on its own and never average them.
