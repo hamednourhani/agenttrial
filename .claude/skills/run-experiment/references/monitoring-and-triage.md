@@ -19,7 +19,7 @@ Read at steps 3 and 4. The authoritative lists are in [docs/reference/cli.md](..
 | `running` | A live process holds the run lock | Progress; nothing to do | Wait |
 | `partial` | Some tasks done, stopped between tasks (for example a `--tasks` slice) | How many remain | Ask whether to continue |
 | `interrupted` | Stopped inside a task (the process died or was killed) | The last task restarts from its start | Resume |
-| `stalled` | A task used all its tries without a pass, or a stage error stopped its loop | Which task | See exit `6` |
+| `stalled` | A task used all its tries without a pass | Which task | See exit `6` |
 | `finished` | Every task and phase is done | Done ("done" is not "good") | Report |
 
 ## 3. Exit codes

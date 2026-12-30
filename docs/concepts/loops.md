@@ -12,7 +12,7 @@ Words: a **task** is one task of the suite (`task_01`, `task_02`, ...). A **try*
 4. A loop has its own `max_tries`; a loop that leaves it out gets the default, 10. If a loop uses up its tries:
    - when it is inside another loop, it **fails that loop**, which starts its next try (the inner loop starts again from try 1);
    - when it is the outermost loop, the **task stalls** and the run stops (exit 6).
-5. A stage that ends in `error` (the machinery broke, not the work) stalls the task at once.
+5. A stage that ends in `error` (the machinery broke, not the work) stops the run at once (exit 7, an infrastructure error, resumable).
 6. A stage an arm has turned off is `skipped` and counts as passed.
 7. The runner reads only the status of each stage. It does not read what is inside a result, and it knows no stage by name.
 

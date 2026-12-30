@@ -30,7 +30,7 @@ Results and `--json` go to standard output; progress and warnings go to standard
 | `3` | Invalid suite, blueprint or arm | `agenttrial validate <suite> --blueprint <folder>` and fix every listed problem |
 | `4` | Not found, or `run` before `build` | check `--runs-root` and `--experiment`; run `agenttrial build` |
 | `5` | Conflict: exists, locked, suite or arm changed, finished range, or a run from the 0.x line | read the message; new arm for a changed treatment |
-| `6` | A task stalled (no pass in `max_tries`, or a stage error in the loop) | read the last result; resume, maybe with a higher `--max-tries` (and say so) |
+| `6` | A task stalled (no pass in `max_tries`). A stage error is exit `7`, not `6` | read the last result; resume, maybe with a higher `--max-tries` (and say so) |
 | `7` | Infrastructure (a stage crashed or timed out, or Docker, git or an image is missing) | fix the machine, resume |
 
 ## 4. Safety and cost rules
@@ -41,4 +41,4 @@ Results and `--json` go to standard output; progress and warnings go to standard
 - **Never pass a secret value:** keys are host variables that a stage file lists under `pass_env`; export them in the shell, never on a command line or in a file.
 - **Never re-run finished tasks by hand;** resume skips them.
 - **Watch progress** on standard error, or with `agenttrial status`.
-- Pricing: the stage reports its own cost when its treatment gives the prices; otherwise the report says `n/a`.
+- Pricing: the stage reports its own cost when its treatment gives the prices; otherwise the report has no `cost` column (a task that reported none shows `-`).

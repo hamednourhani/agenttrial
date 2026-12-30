@@ -34,8 +34,8 @@ agenttrial run \
 
 | Exit | What happened | What to do |
 | --- | --- | --- |
-| `6` stalled | a task used all its tries without a pass, or a stage reported an error | read the last result of the task (see below), then run the same command again. You may raise `--max-tries`. |
-| `7` infrastructure | a stage crashed or timed out, or Docker, git, an image or a key is missing | fix the machine (start Docker, export the key), then run the same command again |
+| `6` stalled | a task used all its tries without a pass | read the last result of the task (see below), then run the same command again. You may raise `--max-tries` (it replaces the limit of every loop, see below). |
+| `7` infrastructure | a stage ended in `error` (it crashed, timed out or wrote no valid result), or Docker, git, an image or a key is missing | fix the machine (start Docker, export the key), then run the same command again |
 | `5` conflict | another process is running this run, an arm's folder changed, or the `--tasks` range is already finished | read the message. For a changed arm, use a new arm name. For a finished range, give the next range. |
 | `0` with `--tasks` | you asked for part of the tasks, and they finished | give the next range, or drop `--tasks` |
 
@@ -80,7 +80,7 @@ The first command runs task 1 (the run is now `partial`). The second runs what i
 
 ## What you can change when you resume
 
-- **Yes:** `--max-tries`, `--tasks`. They are limits on this invocation, not part of the arm.
+- **Yes:** `--max-tries`, `--tasks`. They are limits on this invocation, not part of the arm. `--max-tries` replaces the limit of **every** loop, inner ones too. With the ready-made blueprints (an inner loop of 4 and an outer loop of 10), `--max-tries 3` allows at most 3 x 3 = 9 agent turns per task, and `--max-tries 12` allows up to 12 x 12 = 144.
 - **No:** the arm. A frozen arm never changes; to test something else, use a new `--arm`.
 - **No:** the suite or the blueprint. `run` uses the frozen copy and never builds again.
 

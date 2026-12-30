@@ -129,14 +129,17 @@ How the gate uses them:
 
 - **Every task so far.** After task 3, the gate runs the scenarios of tasks 1, 2 and 3. A scenario of an earlier task that fails again is a **regression**.
 - **Changing a rule on purpose.** A later scenario can list `"supersedes": ["task_01:old_name"]`; the old scenario is then no longer run.
-- **Exact comparison.** Types must match (`true` is not `1`), objects need the exact keys, lists the exact length.
+- **Exact comparison.** Types must match (`true` is not `1`), objects need the exact keys, lists the exact length. The number `1` is also not `1.0`. A program written in JavaScript, TypeScript, Go or Java must print whole numbers without a decimal point; mark a field in `expect_strict_int_fields` when the difference matters, and check how your language writes numbers as JSON.
 - **Fresh object.** Each scenario starts with a new `create_system()`.
-- **Step fields:** `request`, `expect_ok`, and optionally `expect_data`, `expect_error_code`, `expect_strict_int_fields`, `repeat: n` (`{i}` in the request counts from 0), `max_duration_ms`.
+- **Step fields:** `request`, `expect_ok`, and optionally `expect_data`, `expect_error_code`, `expect_strict_int_fields`, `repeat: n` (`{i}` in the request counts from 0).
+- **Scenario fields:** `name`, `steps`, and optionally `max_duration_ms` (a time limit for the whole scenario; put on a step it is silently ignored).
 - **Deterministic.** No clocks, random ids or network.
-- **Extra checks (optional).** A `hooks.py` function can check more after a scenario passes: name it in `INVARIANT_HOOK` in `settings/system.json` and set `"run_hook": true` on the scenario.
+- **Extra checks (optional).** A `hooks.py` function can check more after a scenario passes: name it in `INVARIANT_HOOK` in `settings/system.json` and set `"run_hook": true` on the scenario. **Python blueprint only:** the Go, Java and TypeScript gates ignore `INVARIANT_HOOK` and `run_hook` without a message.
 - **Isolated.** Each check runs in a fresh child process with a time limit, so a crash, a hang or a stray `print` cannot change the verdict.
 
 The exact rules for each blueprint are in its README.
+
+`agenttrial validate` checks that the folders each stage `needs` exist; it does not read the scenario files or `settings/system.json`. Check those with the conformance test or a run of the reference solution.
 
 ## 7. Check it
 

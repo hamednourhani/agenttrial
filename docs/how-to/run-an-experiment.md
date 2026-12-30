@@ -127,7 +127,7 @@ Open `~/runs/py-01/runs/control/run-01/REPORT.md`. Each task has a row: the trie
 - Always run the free `stub` arm first (step 3).
 - Start with `--tasks task_01..task_01`.
 - The agent stage stops spending at `MAX_TASK_TOKENS` per task (20 million by default). An arm can lower it under `stages.agent.run.env`.
-- `--max-tries 3` lowers the number of tries per task (each try is a new round of model calls).
+- `--max-tries 3` lowers the number of tries per task (each try is a new round of model calls). `--max-tries` replaces the limit of **every** loop, inner ones too. With the ready-made blueprints (an inner loop of 4 and an outer loop of 10), `--max-tries 3` allows at most 3 x 3 = 9 agent turns per task, and `--max-tries 12` allows up to 12 x 12 = 144.
 
 ## Next
 

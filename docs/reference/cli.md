@@ -43,7 +43,7 @@ Reads the suite folder and the blueprint folder and checks them together. Change
 | Flag | Meaning |
 | --- | --- |
 | `<suite>` | the suite folder (the one with `suite.yaml`) |
-| `--blueprint` | the blueprint folder (the one with `blueprint.yaml`). It must be the blueprint the suite names. |
+| `--blueprint` | the blueprint folder (the one with `blueprint.yaml`). It must be the blueprint the suite names. Without it the command stops with `BLUEPRINT_MISSING` (exit 3). |
 | `--arm` | also check an arm the suite ships in `treatments/<arm>/` |
 
 ```bash
@@ -168,9 +168,9 @@ Runs one arm of a built experiment, or continues it. It reads only the frozen ex
 | `--arm` | the arm's name | (required) |
 | `--treatment` | the arm's folder (with a `treatment.yaml` whose `name` equals `--arm`). Only needed the first time the arm runs. | the suite's `treatments/<arm>/` |
 | `--run-id` | which run of the arm | `run-01` |
-| `--tasks` | run only a range of tasks, for example `task_01..task_03` | all tasks |
+| `--tasks` | run only a range of tasks: `task_01..task_03`, or one task, `task_02` (same as `task_02..task_02`). The range must start at the next unfinished task or earlier (otherwise exit 2), must not be backwards (exit 2) and must name known tasks (exit 4); a range that is already finished is refused (exit 5). | all tasks |
 | `--fork-from` | start from another run's code: `[<experiment>/]<arm>[:<run_id>][@<task_id>]` ([fork a run](../how-to/fork-a-run.md)) | no fork |
-| `--max-tries` | tries for every loop in the flow, for this invocation (`--max-iters` is an old name for it) | each loop's own `max_tries`, or 10 |
+| `--max-tries` | tries for every loop in the flow, for this invocation (`--max-iters` is an old name for it) | each loop's own `max_tries`, or 10. It replaces the limit of every loop, nested ones too: with an inner loop of 4 and an outer loop of 10, `--max-tries 12` allows up to 12 x 12 = 144 agent turns per task |
 | `--yes` | do not ask to confirm the plan | ask |
 
 **First run of an arm:**
@@ -281,7 +281,7 @@ What the columns mean: [read the results](../how-to/read-the-results.md#2-the-re
 | `3` | invalid suite, blueprint or arm; every problem is listed | fix each listed problem ([codes](observability.md#5-check-codes)) |
 | `4` | not found, or `run` before `build` | check `--runs-root` and `--experiment`; run `build` |
 | `5` | conflict: it exists, it is locked by another process, it changed, the range is finished, or the run is from the 0.x line | read the message; use a new arm for a changed one |
-| `6` | a task stalled: no pass within its tries, or a stage error | read the last result; run the same command again ([resume](../how-to/resume-a-run.md)) |
+| `6` | a task stalled: no pass within its tries (a stage `error` is exit `7`) | read the last result; run the same command again ([resume](../how-to/resume-a-run.md)) |
 | `7` | infrastructure: a stage crashed or timed out, or Docker, git, an image or a key is missing | fix the machine; run the same command again |
 
 ## Where things go on disk
