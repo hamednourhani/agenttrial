@@ -1,0 +1,27 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: urn:agenttrial:schema:stage-result:v1
+title: Stage result (v1)
+description: >-
+  What a stage writes to /out/result.json. The runner records it verbatim after
+  scrubbing. A missing or invalid file is recorded as status `error`.
+type: object
+additionalProperties: false
+required: [status, summary]
+properties:
+  status:
+    enum: [pass, fail, error, skipped]
+  summary:
+    description: One line, in the stage's own words.
+    type: string
+    maxLength: 2000
+  details:
+    description: >-
+      Free-form and stage-owned. The runner stores it in the result file and
+      never reads inside it.
+    type: object
+  usage:
+    description: >-
+      Optional, free-form and self-reported: whatever the stage wants counted. The
+      runner never reads inside it. The report sums the numeric values by key name.
+      A stage that omits it is recorded as `usage: not reported`.
+    type: object

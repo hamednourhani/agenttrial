@@ -1,0 +1,10 @@
+kind: Treatment
+version: v6
+name: wrong
+spec:
+  description: "The stub never gets task_01 right: the loop runs out its tries and stalls."
+  stages:
+    agent:
+      read_add: [stub]
+  files:
+    - {from: stub, to: stub}

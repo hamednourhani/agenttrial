@@ -1,0 +1,10 @@
+kind: Treatment
+version: v6
+name: stub
+spec:
+  description: "The stub answers right: a free run that finishes."
+  stages:
+    agent:
+      read_add: [stub]
+  files:
+    - {from: stub, to: stub}

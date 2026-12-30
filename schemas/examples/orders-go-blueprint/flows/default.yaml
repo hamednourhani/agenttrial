@@ -1,0 +1,19 @@
+kind: Flow
+version: v1
+name: default
+spec:
+  task:
+    - stage: agent
+      read:  [task.md, prompts]
+      write: [src]
+    - stage: build-check
+      read:  [src]
+      write: [build]
+    - stage: acceptance
+      read:  [src, scenarios, scripts]
+      write: [out]
+    - stage: report
+      read:  [src, scripts]
+      write: [report]
+      results: [build-check, acceptance]
+  limits: {task_timeout_seconds: 600}

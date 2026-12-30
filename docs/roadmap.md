@@ -1,66 +1,24 @@
 # Roadmap
 
-This page shows what `agenttrial` includes in Phase 1 and what is deferred to later phases. Read it to check whether a capability belongs in the current release or a later one. It is for contributors and users deciding what to expect.
+What 1.0 includes and what is open. Informative, not normative. The rule stays: keep the core small, and make things easy through blueprints and docs, not through core options.
 
-The product direction is to optimize for reproducible experiments and clean extensibility first, and to defer hosted platforms, SaaS dashboards, and public leaderboards. This page is informative, not normative.
+## In 1.0
 
----
+- The flow runner: flows, stages, environments and treatments as YAML; a blind runner; loops, also inside each other, that go back on a fail; stalls that resume; a time limit per task (a token budget belongs to the stage that spends, such as the agent stage); retries; git snapshots; fork.
+- Container and host environments; the access matrix shown and confirmed before a run.
+- Experiments on disk with a frozen suite and frozen arms; resume by repeating the command.
+- Blueprints in their own repository (`agenttrial-blueprints`), a dummy starter in the tool, suites that only name a blueprint, and `build` before `run`. A helper to carry a 0.x suite over is planned.
+- A runner that is blind to stages: arms are treatment folders, no stage flags ([ADR-0023](adr/0023-the-runner-is-blind-to-stages.md)).
+- Blueprints for TypeScript, Go and Java (Gradle) with minimal example suites, each proven in real containers with the stub and with a real model.
+- Skills for users: `suite-design`, `blueprint-design` and `run-experiment`.
 
-## Core Guardrail: Generalize the Seams, Not Speculative Features
+## Open
 
-In practice this means: ship a small, fully understood core paired with real experiments and concrete evidence. Build Phase 2+ adapters only when a real experiment requires them.
+- **Line churn in the report** (computable from the git snapshots).
+- **Windows paths** in the scrubber (a known limit: it targets Unix paths).
+- **Other agents** (a command-line coding agent as a stage) and **other environments** (a remote runner), each a stage or an environment, never a core change.
+- **A comparison view** over several runs. Reports stay per run, unjudged.
 
-```mermaid
-flowchart LR
-    P1["Phase 1<br/>Pure Core, Contracts<br/>& Python Suite Validation"] --> P2["Phase 2<br/>External CLI Agents,<br/>Languages & Skill"]
-    P2 --> P3["Phase 3<br/>Pre-Rollout CI Gates<br/>& External Plugins"]
-    P3 --> P4["Phase 4 (If Needed)<br/>Multi-Service Sandboxes<br/>& Comparison Viewer"]
-```
+## Non-goals
 
----
-
-## Phase 1 - Core Runner, Contract Tests & Full Metrics *(Current Target)*
-
-Phase 1 includes:
-- Pure core engine, 5 JSON Schemas (`suite`, `scenario`, `provenance`, `treatment`, `run-log`), SchemaRegistry + in-memory upcaster.
-- 5 `Protocol` contracts + explicit in-process `AdapterRegistry`.
-- 6 concrete adapters (`local_git`, `direct_api`, `python_callable`, `python_subprocess`, `baseline_git`, `python_ast`) + built-in `stub` agent.
-- Snapshot-first execution, N arms x K runs, resume with changed limits, `--fork-from`, `--tasks`, repeatable `--context`, `PathScrubber`, `flock` locking.
-- 8 CLI commands (`validate`, `inspect`, `adapters`, `schemas`, `guide`, `run`, `status`, `report`) with deterministic `--json`, exit codes `0-7`, terminal report summary, and atomic `REPORT.md`.
-- Two vendor-agnostic skills: `suite-design` (`.claude/skills/suite-design/`) to design an experiment and write and validate a Suite Pack, and `run-experiment` (`.claude/skills/run-experiment/`) to run, monitor, resume, report, and analyse it.
-- User guides and PyPI installable release (`pip install agenttrial`, `pipx`, `uv tool`).
-
----
-
-## Phase 2 - External Agents, New Languages, Bundles & Agent Skill *(Deferred)*
-
-Do not build any of the following during Phase 1:
-- **External CLI agent adapters:** `claude_code` CLI, `codex` CLI, `opencode` CLI (accepting `--model` via CLI and native agent tools/telemetry).
-- **Cohesive Agent Bundles / Profiles:** Group an `Agent` adapter with its native telemetry parser and optional richer metric collector(s) (e.g., `claude`, `codex` bundles) while keeping universal core telemetry and per-component overrides.
-- **Additional language & gate adapters:** `http_blackbox` gates for servers and GUIs, `ts_ast` / `go_ast` metrics. (The language-neutral `command` smoke check and gate for programs that read and write JSON lines already shipped, see [ADR-0012](adr/0012-language-neutral-command-adapters.md).)
-- **Remote git `SuiteResolver`:** Optional `git+https://...@sha#subdir=...` resolver caching fetched suites locally.
-- **Vendor-specific skill packaging and richer skills:** The vendor-agnostic `suite-design` and `run-experiment` playbooks ship in Phase 1. Phase 2 may add vendor wrappers and an installer command if real usage shows demand.
-
----
-
-## Phase 3 - Pre-Rollout CI Gates & External Plugin Discovery *(Deferred)*
-
-- Run `baseline` vs `candidate` (`AGENTS.md`, skill, or model change) in CI against a pinned suite and fail/warn on regressions or cost spikes.
-- Additive `importlib.metadata` entry-point discovery in `AdapterRegistry` if third-party adapter packages emerge.
-
----
-
-## Phase 4 - Multi-Service Sandboxes & Comparison Viewer *(Deferred, Only If Justified)*
-
-- Containerized (Docker) `Workspace` adapter + `http_blackbox` `Gate` for multi-service rollout experiments.
-- Optional lightweight static viewer consuming `run-log.jsonl`.
-
----
-
-## Explicit Non-Goals
-
-These are things `agenttrial` does not aim to become:
-- Hosted SaaS runner, multi-tenant database, or authentication layer.
-- Public benchmark leaderboard / community submission portal.
-- General-purpose coding agent or IDE plugin.
-- Bundling real domain suites inside `agenttrial`.
+A hosted service, a database, a public leaderboard, judging results inside the recorder.

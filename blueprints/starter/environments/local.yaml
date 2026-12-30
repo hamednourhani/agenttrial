@@ -1,0 +1,6 @@
+kind: Environment
+version: v1
+name: local
+title: "This machine (no isolation, nothing is enforced; for trusted stub programs only)"
+spec:
+  type: host

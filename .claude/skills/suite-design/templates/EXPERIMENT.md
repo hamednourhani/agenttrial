@@ -8,9 +8,11 @@ Every decision the assistant made without asking, each with its reason and how t
 
 ## 1. Preflight
 - How the tool is run (installed command or checkout):
-- Runner version:
-- Supported schema versions:
-- Available adapters:
+- Runner version (`agenttrial --version`):
+- Docker running (for container blueprints), and the blueprint folder used (the images are built by `agenttrial build`):
+- Blueprint used (name and full path), and where it came from (catalog as it is, a copy of which blueprint, or new):
+- What was changed from the catalog one, and why (or "nothing"):
+- The flow in one picture, what the suite must supply (`needs`), and what the report shows:
 
 ## 2. Question
 - Question (one sentence):
@@ -24,7 +26,7 @@ Every decision the assistant made without asking, each with its reason and how t
 - Operations (name, request fields and types, response data, error codes):
 - Invariants (and whether an invariant hook is used):
 - Scenario kinds that matter most:
-- Brief file: `standing_brief.md`
+- Brief file: `prompts/standing_brief.md`
 
 ## 4. Task sequence
 | id | title | contract (one line) | pilot slice | kind (additive, cross-entity, reversal, cross-cutting, scale) |
@@ -48,8 +50,7 @@ Every decision the assistant made without asking, each with its reason and how t
 - Temperature (or omitted) and max response tokens:
 - Prices, USD per 1M tokens (uncached input / cached input / output) and date read, or `n/a` accepted:
 - Budget ceiling (money, time):
-- Limits for all paths (max iters / max task tokens / auto smoke retries / step cap):
-- Metrics beyond the suite default:
+- Limits for all paths (max tries / max task tokens):
 - Identical across paths (list):
 
 ## 7. Locations
@@ -72,8 +73,8 @@ Every decision the assistant made without asking, each with its reason and how t
 ## 10. Run plan (run-experiment)
 - Run mode (default: one type of run at a time; or all at once, or in parallel):
 - Who runs the commands (assistant or user):
-- Pilot result (iterations per task, cost per iteration, date):
-- Estimate (paths x replicates x tasks x iterations x cost per iteration) and approval:
+- Pilot result (tries per task, cost per try, date):
+- Estimate (paths x replicates x tasks x tries x cost per try) and approval:
 - Approved commands (one per path and replicate, in order):
 
 ## 11. Run log (run-experiment)

@@ -1,0 +1,14 @@
+kind: Stage
+version: v1
+name: agent
+title: Coding agent
+spec:
+  environment: agent-image
+  run:
+    command: [agent-run]
+    env:                             # fixed values; a wrapper in the image reads them
+      MODEL: model-a
+      MAX_STEPS: "40"
+      PROMPT_FILE: /workspace/prompts/write.md
+    pass_env: [MODEL_API_KEY]        # name only; the value stays on the host
+    network: bridge

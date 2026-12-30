@@ -41,7 +41,7 @@ Instead, the seams are designed once across all planned capabilities, while keep
 
 ## 3. Target Pipeline
 
-The four pillars extend the current pipeline ([architecture.md section 3](../architecture.md#3-fixed-longitudinal-pipeline--bounded-inner-loop)) without breaking existing seams:
+The four pillars extend the current pipeline (architecture.md section 3) without breaking existing seams:
 
 ```mermaid
 flowchart LR

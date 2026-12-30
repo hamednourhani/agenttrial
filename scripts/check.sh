@@ -12,11 +12,8 @@ uv run pyright
 echo "==> import-linter"
 uv run lint-imports
 
-echo "==> validate minimal-v1"
-uv run agenttrial validate examples/minimal-v1
-uv run agenttrial validate examples/minimal-go
-uv run agenttrial validate examples/minimal-java
-uv run agenttrial validate examples/minimal-typescript
+echo "==> validate the example suite"
+uv run agenttrial validate examples/starter --blueprint blueprints/starter
 
 echo "==> pytest"
 uv run pytest

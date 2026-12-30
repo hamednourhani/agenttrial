@@ -1,110 +1,121 @@
-# Reference: Operator Observability & No Silent Degradation
+# What a run records
 
-This page explains where `agenttrial` reports information while it runs (console, log files, run state) and which problems must never be hidden. It is for operators watching a run and for anyone implementing logging, console progress, `.logs/`, `.state.json`, or `status`.
+What you see while a run happens, what is written to disk, how secrets are kept out, and every check code. Read it when you watch a run, dig into a result folder, or meet a code you do not know. For a guided tour, see [read the results](../how-to/read-the-results.md).
 
-Authoritative for: operator observability and the no-silent-degradation rules (normative). See [ADR-0006](../adr/0006-operator-observability-and-no-silent-degradation.md) and, for persisted field definitions, [schemas.md](schemas.md).
+## 1. The rule
 
----
+**Every problem has a name, and nothing is hidden.** Each problem the tool can find has a check code (section 5). A stage result that is missing, broken, too slow or from a crashed program is an **infrastructure error**, never a task fail. The runner records what each stage wrote, word for word (after hiding secrets), and does not judge it. Stalls and errors stay in the record and the report.
 
-## 1. Four Channels & Decision Rule
+The design reasons are in [ADR-0006](../adr/0006-operator-observability-and-no-silent-degradation.md), [ADR-0016](../adr/0016-recording-rules.md) and [ADR-0019](../adr/0019-runner-state-retries-and-brakes.md).
 
-Output goes to four separate channels, each with a different audience. The decision rule below the table says which channel a given piece of information belongs in.
+## 2. What you see while it runs
 
-| Channel | Audience | Contents | Stability |
-| --- | --- | --- | --- |
-| `run-log.jsonl` | Analysts, `report`, agents | Typed facts affecting result interpretation | Contract (`run-log/v1, v2`) |
-| **Console (`stderr`)** | Operator watching now | Live progress, warnings, errors (`-v` adds DEBUG + 30s heartbeat) | Human text |
-| **Operator log (`.logs/<arm>/<run_id>.log`)** | Debugging later | Always-DEBUG diagnostics including 30s heartbeat (gitignored, deletable) | Diagnostic only |
-| **Run state (`.locks/<arm>/<run_id>.state.json`)** | `agenttrial status` | Current stage/PID/heartbeat (no paths) | Internal |
+- **The plan, before anything starts:** which stage may read and write which folder, where each stage runs, which have a network, which variables they take from your shell, and warnings (for example a stage on the host, where nothing is enforced). Without `--yes`, you confirm it first. `agenttrial inspect` prints the same plan without running.
+- **Progress lines** on standard error, one per finished task.
+- **A last line:** `done: N task(s) finished`, or why it stopped (for example `E_STALLED: the task stalled (max_tries); the run can be resumed`). The [exit code](cli.md#exit-codes) says the same.
+- **`agenttrial status`**, at any time, from another terminal.
 
-**Decision rule:** *If it changes how a result should be read, it goes in `run-log.jsonl` (and also on the console). If an operator needs it now or only to debug the runner, it goes to the console and operator log. Nothing may exist only in the operator log if it affects interpretation.*
+## 3. What lands on disk
 
----
-
-## 2. Console Contract (`stderr`)
-
-The console is what an operator sees live. Its rules:
-
-- **`stdout` is for results and `--json` only.** All logs, progress lines, and warnings go to `stderr`.
-- Flags: `-v/--verbose` (DEBUG on console), `-q/--quiet` (warnings/errors only), `--log-level`. Honor `NO_COLOR`; auto-disable color on non-TTY.
-- Context prefix on every line: `HH:MM:SS <LEVEL> <experiment_id> <arm>/<run_id> <task_id> a<attempt> i<iter> ...` (populated via `contextvars`, so adapters need no extra args).
-- **30s heartbeat** during long agent turns: logs `agent turn <N>s elapsed` at **`DEBUG`** level (captured in `.logs/<arm>/<run_id>.log` and shown on console with `-v/--verbose`, inheriting the full `<experiment_id> <arm>/<run_id> <task_id> a<attempt> i<iter>` context prefix via `contextvars.copy_context()`).
-
-Example normal run console output (default `INFO` level):
-
-```text
-agenttrial run: experiment_id=my-trial arm=guided run_id=run-01 runs_root=./runs
-21:14:50 INFO  my-trial guided/run-01 start: 3 tasks, 0 passed, next task_01
-21:16:28 INFO  my-trial guided/run-01 task_01 a1 i1 gate PASS 13/13 (1 iter, $0.0239, 97.6s)
-21:18:06 INFO  my-trial guided/run-01 task_02 a1 i1 gate PASS 17/17 (1 iter, $0.0232, 97.6s)
-21:19:25 INFO  my-trial guided/run-01 task_03 a1 i1 gate PASS 20/20 (1 iter, $0.0191, 78.5s)
-agenttrial done: exit_code=0 next='agenttrial report my-trial --runs-root ./runs'
-my-trial guided/run-01: passed (tasks_passed=3)
+```
+<runs-root>/<experiment>/
+  provenance.yaml          file hashes of the snapshot and the tool version; written last
+  snapshot/                the frozen suite, and the blueprint in snapshot/blueprint/ (never edited)
+  arms/<arm>/              the frozen arm folder of each arm
+  runs/<arm>/<run>/
+    plan.txt, confirmed    the plan that was shown, and its confirmation
+    frozen.json            the hash of the flow and the arm; a resume must match it
+    state.yaml             where the run is: task, tries, tasks done, stalled or not
+    git/                   snapshots of the written folders after every step
+    results/
+      record.jsonl         one line per event, in order (see below)
+      tasks/<task>/<stage>/[try-N/]attempt-N/
+        result/result.json what the stage wrote
+        log.txt            what it printed
+        outcome.json       how the program ended, as the runner saw it (exited, timed out, crashed; exit code)
+      stalled/             results of earlier attempts of a task that was started again
+    REPORT.md              written by `agenttrial report`
+  workspaces/<arm>/<run>/  the folder the stages work in
+  code/<arm>/<run>/        a clean copy of the code the stages wrote
+  .locks/                  one lock per running run
 ```
 
-With `-v/--verbose` (or in `.logs/<arm>/<run_id>.log`), the 30s heartbeat appears with the full run context:
+**`record.jsonl`** has one JSON object per line. The `event` field says what it is:
 
-```text
-21:15:20 DEBUG my-trial guided/run-01 task_01 a1 i1 agent turn 30s elapsed
-21:15:50 DEBUG my-trial guided/run-01 task_01 a1 i1 agent turn 60s elapsed
-```
+| `event` | Meaning |
+| --- | --- |
+| `stage` | one stage run: `unit`, `stage`, `loop`, `try`, `attempt`, `status`, `summary`, `seconds`, `exit_code`, `usage`, `check`, `cause`, `findings` |
+| `try` | a loop started a try |
+| `decided` | a loop passed |
+| `exhausted` | a loop used all its tries |
+| `stop` | the run stopped: `reason` and `check` (for example `RT_LOOP_STALLED`) |
+| `limits` | the limits of this invocation (`max_tries`, task range) |
+| `redaction` | the last secret-hiding pass: how many files changed, how many findings |
 
-Example console output with retries, a smoke failure, a gate pass, and finally an infrastructure error:
+In a `stage` line, `status` and `summary` are the stage's own words. `check` is empty unless the runner had to add something itself (for example `RT_TIMEOUT`, `RT_SKIPPED`). `usage` is what the stage reported, or `"not reported"`.
 
-```text
-12:00:00 INFO  my-trial guided/run-01 start: 37 tasks, 11 passed, resuming task_12 a2 (limits_changed: max_task_tokens 8000000 -> 16000000)
-12:03:10 WARN  my-trial guided/run-01 task_12 a2 i1 provider retry 1/3: HTTP 429 (backoff 1.2s)
-12:03:25 WARN  my-trial guided/run-01 task_12 a2 i1 smoke FAIL (boot_syntax) -> retrying 1/3
-12:03:40 INFO  my-trial guided/run-01 task_12 a2 i1 gate FAIL 41/44, class=regression, failed: task_03:credit_shared (+2 more) -> retrying iter 2/5
-12:04:18 INFO  my-trial guided/run-01 task_12 a2 i2 gate PASS 44/44 (2 iters, $0.0181, 33.1s)
-12:09:55 ERROR my-trial guided/run-01 task_12 a2 i3 provider error HTTP 503 after 3 retries -> infra_error (exit 7). Resume: agenttrial run --experiment-id my-trial --arm guided
-```
+## 4. How secrets and local paths are kept out
 
----
+Everything the runner saves passes through a scrubber.
 
-## 3. Operator Log File (`.logs/<arm>/<run_id>.log`)
+- **Local paths** (your home folder, the runs folder) are replaced as each stage ends.
+- **Secrets** are hidden in one last pass when an invocation ends. The scrubber looks for the shape of common keys and tokens, and for the long values of variables in your shell. A shell variable whose **name** contains `key`, `token`, `secret` or `passw` is hidden from 6 characters on. This is best effort: a secret with no known shape, in a variable with a plain name, can get through.
+- **Findings** say only what was found and where (for example "a secret in a log"), never the value. A file that cannot be scanned (a link, a very large or binary file) is recorded as a `not_scanned` finding, so nothing hides behind it.
+- **Keys reach a stage by name.** A container gets `-e AGENT_API_KEY`, never the value on a command line.
 
-The operator log is a debugging aid for later, not part of the results. Its rules:
+## 5. Check codes
 
-- Auto-ignored by `<experiment>/.gitignore`. Written with stdlib `logging` only at DEBUG level.
-- Records: scrubbed runner tracebacks, HTTP statuses and `x-request-id`, rate-limit headers, subprocess output tails, lock waits, scrubber hit counts.
-- **Never logs** API keys, `Authorization` headers, prompts, or completions by default. Opt-in `--log-http` writes redacted JSONL exchanges (one JSON object per HTTP call, scrubbed by `PathScrubber`, no `Authorization` headers or API keys) to `.logs/<arm>/<run_id>.http.jsonl`.
-- Installs `PathScrubber` as a logging filter on **every** handler.
-- `agenttrial report` never reads `.logs/`.
+A code never changes; its wording may get clearer. The same list is in the source (`src/agenttrial/flow/compile.py`, `preflight.py`, `attempt.py`); a test checks that every code is raised in the source and covered by a test.
 
----
+**When checking a suite** (`validate`, `inspect`, `build`; exit 3):
 
-## 4. Live Run State (`.locks/<arm>/<run_id>.state.json`)
+| Code | The problem |
+| --- | --- |
+| `SHAPE` | a file does not match its kind (a missing or unknown field, a duplicate task id) |
+| `NAME_MISMATCH` | a file's `name` is not the name it is stored under |
+| `BLUEPRINT_MISSING` | no valid blueprint was given |
+| `BLUEPRINT_MISMATCH` | the blueprint given is not the one the suite names |
+| `NEEDS_MISSING` | the suite does not supply a workspace name the blueprint needs |
+| `FLOW_UNKNOWN` | the blueprint's flow does not exist |
+| `STAGE_UNKNOWN` | the flow lists a stage that has no stage file |
+| `STAGE_TWICE` | a stage appears twice in the flow |
+| `ENV_UNKNOWN` | a stage names an environment that does not exist |
+| `FILE_MISSING` | a file the suite or arm brings does not exist |
+| `DATA_OVERLAP` | two suite folders land on the same workspace path |
+| `READ_UNPROVIDED` | a stage reads a path that nothing provides (no suite data, no earlier stage) |
+| `WRITE_OVERLAPS_SUITE` | a stage writes into suite data |
+| `RESULTS_NOT_EARLIER` | a stage asks for the results of a stage that is not earlier |
+| `ARM_UNKNOWN` | the arm does not exist |
+| `ARM_STAGE_UNKNOWN` | an arm changes a stage that is not in the flow |
 
-A small state file lets `agenttrial status` tell whether a run is alive. It is atomically rewritten at each stage transition:
-`{"pid": 12345, "started_at": "...", "task_id": "task_12", "attempt": 2, "iteration": 1, "stage": "agent_turn", "updated_at": "..."}` (zero paths).
+**Before the first stage** (`build`, `run`; exit 7, or 3 for `RUN_INVALID` and `UNENFORCED`):
 
-`agenttrial status` combines the `flock` state (the file lock held by a live run) and `.state.json` to report one of these states:
-- **`running`**: lock held, recent `updated_at`.
-- **`stale`**: state file says running, lock is free (process died).
-- **`partial`**: at least one task passed and some tasks remain pending.
-- **`pending`**: no tasks have passed yet and tasks remain pending.
-- Otherwise: last task `stop_reason` (`passed`, `stalled`, `infra_error`).
+| Code | The problem |
+| --- | --- |
+| `ENV_TYPE_MISSING` | no component knows this environment type |
+| `UNENFORCED` | a stage runs where its folder lists cannot be enforced, and its file does not say so in `unenforced` |
+| `REQUIREMENT` | something a stage needs is missing: a container engine, an image, a variable it takes from your shell |
+| `RUN_INVALID` | a stage's `run` block is not accepted by its environment |
+| `GIT_MISSING` | git is not installed (the runner keeps its snapshots in it) |
 
----
+**During a run** (in `record.jsonl`):
 
-## 5. No Silent Degradation Table
+| Code | What happened |
+| --- | --- |
+| `RT_INPUT_MISSING` | a folder the stage needs does not exist, so it did not run (error) |
+| `RT_RESULT_MISSING` | the stage wrote no `result.json` (infrastructure error) |
+| `RT_RESULT_INVALID` | its `result.json` is not a valid result (infrastructure error) |
+| `RT_TIMEOUT` | it ran longer than `timeout_seconds` (infrastructure error) |
+| `RT_CRASH` | it crashed or could not start (infrastructure error) |
+| `RT_SCRUB` | the scrubber hid something; findings are recorded without values |
+| `RT_SKIPPED` | the stage was turned off by the arm, or not reached |
+| `RT_BRAKE_TASK_TIMEOUT` | the task used its `task_timeout_seconds` and stopped (not a fail) |
+| `RT_LOOP_STALLED` | the outer loop used all its tries without a pass (exit 6, resumable) |
+| `RT_LOOP_STAGE_ERROR` | a stage inside a loop said `error` (exit 6, resumable) |
+| `RT_ATTEMPTS_EXHAUSTED` | an attempt was interrupted too often; interrupted attempts count, so nothing repeats forever |
+| `RT_FROZEN_MISMATCH` | a resume with a different flow or arm than the frozen one is refused |
+| `RT_NOT_CONFIRMED` | the plan was not confirmed, so nothing ran |
 
-Each row below is a way a run can degrade (a retry, a skipped file, an unknown price, and so on). The table shows where each one must be surfaced, so nothing happens silently. Every row maps to a fault-injection test in Step 3b:
+## 6. Resume and what survives
 
-| Degradation | Console | Operator log | Run log / Treatment |
-| --- | --- | --- | --- |
-| Provider 429/5xx retried | WARN per retry | status, request id, backoff | `provider_retries`, `backoff_ms` |
-| Provider failure after retries | ERROR + resume cmd | scrubbed body (capped) | `error`, `stop_reason="infra_error"` |
-| Context-length HTTP 400 | ERROR (exit 6) | message | `error`, `stop_reason="context_overflow"` |
-| `served_model != --model` | WARN once | both names | `served_model` |
-| Pricing unknown for `(host, model)` | WARN at start (`n/a`) | - | `pricing: null` |
-| Metrics collector unavailable | WARN per task | exception | `metrics.<name>.error` |
-| Gate feedback truncated | INFO line | counts | `feedback_truncated` |
-| Model response truncated (`finish_reason=length`) | WARN per response | warning line | `extensions.direct_api.truncated_responses` |
-| Gate or smoke timeout/crash | ERROR per iter | output tail (scrubbed) | `failures` / `smoke_kind` |
-| `--context` entries skipped | WARN at start | list | `treatment.context_skipped` |
-| Source suite dirty | WARN at create | - | `git_dirty: true` |
-| Limits/runner changed, fork, resume | INFO | - | `experiment_note` |
-| Lock held by another run | ERROR naming holder | - | - |
-| Runner internal exception (exit 1) | ERROR + log path | full scrubbed traceback | `experiment_note(note_kind="runner_error")` |
+A stall, a stage error or a crash stops the run and keeps everything. Running the same command again continues it: a finished task is never repeated, and a stalled task starts again from the snapshot taken at its start, with the old attempt's results moved to `results/stalled/`. See [resume a run](../how-to/resume-a-run.md).

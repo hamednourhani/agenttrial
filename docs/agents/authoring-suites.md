@@ -1,53 +1,28 @@
 # Playbook: Authoring Suites (For Suite Authors & Their AI Assistants)
 
-This playbook is a short procedure for writing, migrating, or validating a Suite Pack for `agenttrial`. It is for suite authors and their AI assistants, and it is also printed by `agenttrial guide suites`.
+How to write a suite that runs. The long version, with examples, is [design a suite](../how-to/design-a-suite.md); this is the short loop.
 
----
+## 1. Start from a blueprint
 
-## 1. Follow the Authoring Loop
+Do not design a flow from scratch. A suite holds only content (tasks, hidden scenarios, brief, arms) and names a blueprint, which holds how it runs. Pick a blueprint from the `agenttrial-blueprints` catalog, copy its example suite, and change the tasks, the hidden scenarios and the brief (what its `blueprint.yaml` `needs` lists). The dummy [starter blueprint](../../blueprints/starter/README.md) ships with the tool for trying it out.
 
-Work through these steps in order:
+## 2. The loop
 
-1. **Author** `suite.json`, optional `standing_brief.md`, paired `tasks/task_NN.md` + `scenarios/task_NN.json`, and optional `hooks.py`.
-2. **Validate:** `agenttrial validate <suite_path>` (fix any schema, pairing, `supersedes`, containment, or syntax errors).
-3. **Inspect:** `agenttrial inspect <suite_path> --json` (confirm natural task order and adapter names).
-4. **Dry run offline:** Run with `--agent stub --stub-script <path>` to confirm the gate passes on a reference script and fails on broken code.
-5. **Mutation-test** the reference implementation so every important behavior fails when broken before running any real LLM.
+1. Write `prompts/standing_brief.md` (public contract only), `tasks/task_NN.md` (observable behavior only), and `files/checks/scenarios/task_NN.json` (hidden checks). List the tasks in `suite.yaml`.
+2. `agenttrial validate <suite> --blueprint <folder>` until it says `valid`. Fix every listed problem by its code (see [observability](../reference/observability.md#5-check-codes)).
+3. `agenttrial inspect <suite> --blueprint <folder>` and read the access matrix: the stage that writes the code must not be able to read the checks.
+4. **Prove it for free:** write a reference stub script (the correct files per task), put it in an arm folder (copy the `treatments/stub/` arm of the blueprint's example suite), and run that arm. Every task must pass.
+5. **Mutation test:** break one rule on purpose per important check and confirm the gate fails at that scenario. A check that cannot fail proves nothing.
 
----
+## 3. The `handle()` protocol (Python blueprint)
 
-## 2. Understand the `handle()` Contract
+The agent builds a package exposing a factory (`create_system()`); the object it returns has `handle(request: dict) -> {"ok": bool, "data": ..., "error": {"code": str, "message": str}}`. `ok` must be a strict bool. A fresh instance is made per scenario. Scenarios compare with exact types and exact key sets; `supersedes` retires an earlier scenario when a rule changes on purpose.
 
-The system under test is driven through a single `handle()` method. These points apply to `python_callable` + `python_subprocess`; for other languages the `command` gate sends the same requests as JSON lines instead ([../adapters/command.md](../adapters/command.md)):
-- `target()` (`module:callable`) returns a fresh system object per scenario (shared across steps inside that scenario).
-- Object must expose `handle(request: dict) -> {"ok": bool, "data": Any, "error": {"code": str, "message": str}}`.
-- `ok` is a strict `bool`; failing calls (`ok: false`) include `error` with `code`.
-- Scalars compare with exact Python types (`True != 1`, `1.0 != 1`); dicts compare with exact key sets; lists compare elementwise with exact length.
-- `repeat` uses **0-based** `{i}` (`0..repeat-1`).
-- Invariant hooks are **opt-in**: set `"run_hook": true` (and optional `"hook_args": {}`) on each scenario that should run `hooks.py:audit_invariants(system, ctx)`.
-- Gate writes verdicts to a temp result file, so stray `print()` calls do not crash grading.
+## 4. Rules that keep it fair
 
----
-
-## 3. Fix Common `validate` Errors
-
-If `validate` fails, look for one of these causes:
-
-- **Unpaired task/scenario file:** Ensure every `tasks/<stem>.md` has a matching `scenarios/<stem>.json`.
-- **Invalid `supersedes` target:** Target must exist in a strictly **earlier** task; scenario `name` must not contain `:`.
-- **Path escapes `suite_root`:** Replace `../` or external symlinks with suite-local files.
-- **Treatment field in `suite.json`:** Move `model`, `context`, `guides`, or token caps out of `suite.json` to CLI run flags.
-- **Unknown key in `scenario/v1`:** Move hook flags under `hook_args`; only allowed top-level keys are `schema_version`, `task_id`, optional `title`, and `scenarios`.
-
----
-
-## 4. Keep Suites Clean
-
-- Copy `examples/minimal-v1/` as a starting template (it includes a tiny `AGENTS.md`).
-- Never put real domain suites inside the `agenttrial` runner repo; keep them in a separate suites repo (e.g., `agenttrial-suites`).
-
----
-
-## Related pages
-
-Full rules: [../guides/suite-authoring.md](../guides/suite-authoring.md), [../reference/schemas.md](../reference/schemas.md), and [../adapters/python-subprocess-gate.md](../adapters/python-subprocess-gate.md).
+- No treatment in the suite's data: no model, guide or token budget. Guides go in an arm folder, given with `--treatment`.
+- Run every stage that executes a model or generated code in a `container` environment. The `host` environment enforces nothing (it only warns, with `unenforced`); keep it for trusted, harmless stages, and propose a container instead.
+- Deterministic scenarios: no clocks, random ids or network.
+- Never hint at the hidden checks or at later tasks in a task or the brief.
+- If gate feedback would reveal expected values, run with `--max-tries 1`.
+- Other languages or flows: pick or copy another blueprint ([make a blueprint](../how-to/make-a-blueprint.md)); the suite never holds stages or a flow.

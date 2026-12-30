@@ -1,6 +1,6 @@
 # Task Splitting: turning a domain into blind, incremental tasks
 
-Read at step 3. Everything here is a **starting heuristic**; adjust with the user. The hard rules (blind delivery, one-to-one task and scenario files, natural sort order, no future leakage) are in [docs/guides/suite-authoring.md](../../../../docs/guides/suite-authoring.md).
+Read at step 3. Everything here is a **starting heuristic**; adjust with the user. The hard rules (blind delivery, one-to-one task and scenario files, natural sort order, no future leakage) are in [design a suite](../../../../docs/how-to/design-a-suite.md).
 
 ## 1. What a task is
 
@@ -37,7 +37,7 @@ The late cross-cutting tasks are where structural differences between arms tend 
 
 - Write the **reference implementation task by task** (step 6). If one task needs a very large change to the reference, it is too big: split it.
 - If the reference passes a task trivially and the scenarios barely exercise anything, it is too small or the scenarios are weak.
-- Aim for tasks a competent agent can finish within the default `--max-iters`; otherwise stalls will measure the limit, not the setup.
+- Aim for tasks a competent agent can finish within the default `--max-tries` (10 in the blueprint); otherwise stalls will measure the limit, not the setup.
 - Avoid tasks whose solution depends on information not stated in the brief or the task.
 
 ## 5. Scenario density

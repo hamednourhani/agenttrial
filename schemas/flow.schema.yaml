@@ -1,0 +1,102 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: urn:agenttrial:schema:flow:v1
+title: Flow (v1)
+description: >-
+  Stage names in three phases. For every stage the flow lists the workspace
+  folders it may read and write, and whose results it receives. This is the ONLY
+  place where access is granted. The runner knows no roles: it does not know what
+  a stage is, only the lists. Stages run in order. A `loop` group repeats its stages
+  and may hold other loops. A stage in a loop that does not pass sends the loop back to
+  its start; a loop that uses up `max_tries` fails the loop around it, or stalls the task
+  (ADR-0022).
+type: object
+additionalProperties: false
+required: [kind, version, name, spec]
+properties:
+  kind: {const: Flow}
+  version: {const: v1}
+  name: {$ref: "#/$defs/slug"}
+  title: {type: string}
+  spec:
+    type: object
+    additionalProperties: false
+    required: [task]
+    properties:
+      setup:
+        description: Run once, before the first task.
+        type: array
+        items: {$ref: "#/$defs/entry"}
+      task:
+        description: >-
+          Run for every task, in order. An item is a stage entry or a `loop` group
+          (phase 2, ADR-0022). Loops are allowed only here.
+        type: array
+        minItems: 1
+        items:
+          oneOf:
+            - {$ref: "#/$defs/entry"}
+            - {$ref: "#/$defs/loop"}
+      finish:
+        description: Run once, after the last task.
+        type: array
+        items: {$ref: "#/$defs/entry"}
+      limits:
+        description: >-
+          Blind brakes. The runner counts and watches a clock; it never reads
+          results. A tripped brake ends the task with the reason recorded.
+        type: object
+        additionalProperties: false
+        properties:
+          task_timeout_seconds:
+            description: Active time per task. Time while a run was stopped does not count.
+            type: integer
+            minimum: 1
+$defs:
+  loop:
+    type: object
+    additionalProperties: false
+    required: [loop]
+    properties:
+      loop:
+        type: object
+        additionalProperties: false
+        required: [stages]
+        properties:
+          max_tries:
+            description: How many tries this loop gets; 10 when left out.
+            type: integer
+            minimum: 1
+            default: 10
+          stages:
+            description: Stage entries and nested loops, in order.
+            type: array
+            minItems: 1
+            items:
+              oneOf:
+                - {$ref: "#/$defs/entry"}
+                - {$ref: "#/$defs/loop"}
+  slug: {type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,62}$"}
+  path: {type: string, pattern: "^[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)*/?$"}
+  entry:
+    type: object
+    additionalProperties: false
+    required: [stage, read, write]
+    properties:
+      stage: {$ref: "#/$defs/slug"}
+      read:
+        description: Workspace folders (or files) the stage may read. Required, may be empty.
+        type: array
+        items: {$ref: "#/$defs/path"}
+        uniqueItems: true
+      write:
+        description: >-
+          Workspace folders the stage may write (also readable). Required, may be
+          empty. These are the folders the runner snapshots.
+        type: array
+        items: {$ref: "#/$defs/path"}
+        uniqueItems: true
+      results:
+        description: Earlier stages whose latest result this stage receives, read only.
+        type: array
+        items: {$ref: "#/$defs/slug"}
+        uniqueItems: true

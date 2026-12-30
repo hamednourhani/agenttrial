@@ -1,0 +1,11 @@
+kind: Blueprint
+version: v1
+name: orders-go-blueprint
+spec:
+  description: "A flow for a Go program: build check, hidden acceptance scenarios, a report."
+  flow: default
+  task_file: task.md                 # the runner places the current task's text here
+  needs:                             # what a suite must supply with `files`
+    prompts: the public brief the agent reads
+    scenarios: the hidden scenarios, read only by the acceptance stage
+    scripts: the programs the check stages run

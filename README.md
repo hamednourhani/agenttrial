@@ -5,216 +5,110 @@
 [![Python](https://img.shields.io/pypi/pyversions/agenttrial)](https://pypi.org/project/agenttrial/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Find out, with evidence, whether a change to your AI coding setup actually helps.**
+**Find out, with evidence, whether a change to your AI workflow actually helps.**
 
-`agenttrial` is a controlled A/B experiment runner for AI coding agents. It runs an ordered sequence of tasks on a codebase that grows over time, so you can see how a guide, context file, skill, or model holds up as complexity accumulates:
+`agenttrial` is an experiment runner for AI workflows. It sends the same series of tasks through a workflow (an agent, a chain of steps, a pipeline) under different setups (a model, a prompt, a guide, a setting). It checks every result with hidden checks the workflow cannot see, and it records everything that happened. You compare setups on facts, not on impressions.
 
-- **Fair comparisons:** Every setup (**arm**) gets the exact same frozen snapshot of tasks and hidden black-box checks.
-- **Blind, isolated execution:** Each task runs in its own git workspace; future tasks and test files are never visible to the agent.
-- **Honest accounting:** Every pass, regression, stall, retry, token count, and dollar cost is appended to `run-log.jsonl` and summarized in a deterministic `REPORT.md` - the tool reports facts and leaves the verdict to you.
-- **Built for real runs:** Resume stalled or interrupted runs with adjusted limits, fork an arm from any passed task, and keep local paths and secrets out of saved outputs.
+The tool does not care what the workflow does: the steps, the checks and the numbers to collect are yours to define. Ready-made examples build software with a coding agent.
 
-> **Background & motivation:** `agenttrial` grew out of a codebase-decay experiment described in [The game didn't change, new players joined](https://hamednourhani.de/daily/2026/12/20-the-game-didnt-change-new-players-joined/) (the thesis) and [Building the testbed for codebase decay](https://hamednourhani.de/daily/2026/12/23-building-the-testbed-for-codebase-decay/) (the original harness design). Those posts explain the reasoning behind blind sequential tasks, isolated runs, and black-box gating - while `agenttrial` generalizes that design beyond codebase decay so you can test any AI coding question or domain with your own suites.
+**[Install](docs/start/install.md)** | **[Quick start: a free run in 5 minutes](docs/start/quickstart.md)** | **[All docs](docs/README.md)**
+
+## The question it answers
+
+*Does adding a coding guide help a model grow a project while keeping good code structure and quality?*
+
+Two setups, called **arms**, work on the same tasks with the same hidden checks. The only difference is what you chose to change. You read the two reports side by side and decide.
 
 ```mermaid
 flowchart LR
-    S["Suite Snapshot<br/>(frozen once)"] --> W["Isolated Workspace<br/>(local_git)"]
-    W --> A["Agent Turn<br/>(direct_api / stub)"]
-    A --> K["Auto Smoke Check<br/>(bounded retries)"]
-    K --> G["Black-Box Gate<br/>(python_subprocess / command)"]
-    G --> M["Optional Metrics<br/>(baseline_git, python_ast)"]
-    M --> L["run-log.jsonl & REPORT.md"]
+    S["Suite<br/>tasks that build on each other,<br/>hidden checks after every task"] --> B["Build once<br/>check and freeze"]
+    B --> A1["Arm: control<br/>model only"]
+    B --> A2["Arm: with a guide<br/>model + guide"]
+    A1 --> R1["Report"]
+    A2 --> R2["Report"]
 ```
 
-## Install
+## How it works
 
-You need Python 3.11 or newer. Install `agenttrial` from PyPI:
-
-```bash
-# With pip (inside a virtualenv)
-pip install agenttrial
-
-# Or with pipx (isolated CLI)
-pipx install agenttrial
-
-# Or with uv (isolated CLI, or zero-install one-off with uvx)
-uv tool install agenttrial
-uvx agenttrial --help
+```mermaid
+flowchart TB
+    subgraph write["You provide"]
+        SU["Suite: the content<br/>tasks, brief, hidden checks"]
+        BL["Blueprint: the machinery<br/>stages, flow, where they run"]
+        AR["Arms: what differs<br/>model, guide, settings"]
+    end
+    SU --> BU["agenttrial build<br/>check the pair, freeze a copy"]
+    BL --> BU
+    BU --> RU["agenttrial run, one arm at a time<br/>every task goes through the flow"]
+    AR --> RU
+    RU --> RE["agenttrial report<br/>facts per run, no verdict"]
 ```
 
-Once installed, run `agenttrial` from any directory by passing `--suite` and `--runs-root`.
+1. **Pick or write a suite and a blueprint.** The suite is what to solve; the blueprint is how the experiment runs.
+2. **Build once.** The pair is checked and frozen, so nothing can change under a running experiment.
+3. **Run each arm.** An arm is frozen when it first runs and never changes.
+4. **Read the report.** Tries, stalls, tokens and cost, as they happened.
 
-## Try It Offline Without an LLM (Stub Agent)
+## What happens to each task
 
-Want to see the full pipeline work before spending a cent? The bundled `stub` agent replays scripted file edits so you can test validation, snapshotting, black-box gating, metrics, and reporting locally with **no API key and zero cost**.
+The steps of a task and their order are a flow. A step that does not pass sends its loop back for another try, and the agent gets the feedback. A loop that runs out of tries stops the run, which keeps everything and continues later.
 
-Clone the repository once to use the bundled toy suite (`examples/minimal-v1`):
-
-```bash
-git clone https://github.com/hamednourhani/agenttrial.git
-cd agenttrial
-
-# 1. Check that the example suite is valid
-agenttrial validate examples/minimal-v1
-
-# 2. Run it offline with the scripted stub agent
-agenttrial run \
-  --suite examples/minimal-v1 \
-  --arm baseline \
-  --agent stub \
-  --stub-script examples/minimal-v1/stub_script.json \
-  --experiment-id quickstart-demo
-
-# 3. Inspect status, then print and write REPORT.md
-agenttrial status quickstart-demo
-agenttrial report quickstart-demo
+```mermaid
+flowchart LR
+    T["Task text"] --> AG["Agent<br/>writes the code"]
+    AG --> CK["Build check"]
+    CK -->|"fails"| AG
+    CK -->|"passes"| GA["Gate<br/>hidden checks of every task so far"]
+    GA -->|"fails: feedback"| AG
+    GA -->|"passes"| ME["Metrics"]
+    ME --> NX["Next task"]
 ```
 
-Results are written to `./agenttrial_runs/quickstart-demo/`.
+The names in this picture belong to one ready-made blueprint. The tool knows none of them: every step, and the loops around them, are plain files you can change.
 
-## Run a Real Experiment
+## What you get
 
-> **Supported adapters today:** `agenttrial` currently ships with the **`direct_api`** agent adapter for **OpenAI-compatible APIs** (so you need a provider **`--base-url`**, **`--model`**, and an API key in an env var named by **`--api-key-env`**), plus the offline **`stub`** adapter above. Suites use Python black-box gates (`python_subprocess`) and smoke checks (`python_callable`), or the language-neutral `command` gate and smoke check for any language with a command-line toolchain (Go, Java and TypeScript examples ship with the repo). Additional agent adapters (such as CLI coding agents) and container isolation are planned for upcoming releases - see the [roadmap](docs/roadmap.md).
+- **Fair comparisons.** Every arm runs on the same frozen tasks and checks, and an arm never changes once it has run. [Compare two setups](docs/how-to/compare-setups.md)
+- **Hidden checks stay hidden.** Each step runs in its own container and sees only the folders it is allowed to see. [Access and isolation](docs/architecture.md#8-access-and-isolation)
+- **Any flow you can describe.** An agent, a build check, a gate, a reviewer, loops inside loops: all are files, and the tool does not change. [Make a blueprint](docs/how-to/make-a-blueprint.md)
+- **Any model.** Anything behind an OpenAI-compatible endpoint. The key stays in your shell.
+- **Honest numbers.** Tries, stalls, errors, tokens and cost are recorded as they happened, and the report leaves the verdict to you. [Read the results](docs/how-to/read-the-results.md)
+- **Safe stops.** A stalled or crashed run continues with the same command, and no finished task runs twice. A new run can start from any finished task. [Resume](docs/how-to/resume-a-run.md) | [Fork](docs/how-to/fork-a-run.md)
+- **Nothing private in the results.** Local paths and secrets are hidden in everything saved, so results can be shared.
+- **An AI assistant can do the work.** Three skills design a suite, pick a blueprint and run the experiment. [Use an AI assistant](docs/how-to/use-an-ai-assistant.md)
 
-Quick checklist before running:
-1. Install `agenttrial` (see [Install](#install)).
-2. Clone [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites) (or author your own with the [suite authoring guide](docs/guides/suite-authoring.md)).
-3. Export your provider's API key in your shell (for example `export DEEPSEEK_API_KEY=...`). `agenttrial` reads only the env var *name* you pass via `--api-key-env` so the wrong key is never sent to a third-party host.
-4. Run the control arm, add a treatment arm on the same `--experiment-id`, and generate the report.
+## Ready-made blueprints
 
-**1. Control arm (minimum required flags - creates the experiment and freezes the suite snapshot):**
+Blueprints for Python, Go, Java and TypeScript are in [agenttrial-blueprints](https://github.com/hamednourhani/agenttrial-blueprints), each with an example suite and a free arm that needs no model. Real suites are in [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites). This repository ships only a dummy blueprint, `starter`, to try the tool.
 
-```bash
-agenttrial run \
-  --suite agenttrial-suites/codebase-decay-b2b-retail-py/suite \
-  --experiment-id b2b-retail-demo \
-  --arm unguided \
-  --agent direct_api \
-  --base-url https://api.deepseek.com/v1 \
-  --api-key-env DEEPSEEK_API_KEY \
-  --model deepseek-flash
-```
+## The parts
 
-**2. Treatment arm (omits `--suite` to reuse the frozen snapshot; adds `--context`):**
+| Part | What it is | Who makes it |
+| --- | --- | --- |
+| **Suite** | the content: tasks in order, a public brief, the hidden checks | you, or [an assistant](docs/how-to/use-an-ai-assistant.md) ([design a suite](docs/how-to/design-a-suite.md)) |
+| **Blueprint** | the machinery: the flow, its stages, where they run, their programs | pick a ready-made one, or [make one](docs/how-to/make-a-blueprint.md) |
+| **Arm** | one setup to test: a folder saying what is different | you ([compare two setups](docs/how-to/compare-setups.md)) |
+| **Experiment** | one suite and one blueprint, built once, with all its arms and runs | `agenttrial build`, then `agenttrial run` per arm |
 
-```bash
-agenttrial run \
-  --experiment-id b2b-retail-demo \
-  --arm guided \
-  --agent direct_api \
-  --base-url https://api.deepseek.com/v1 \
-  --api-key-env DEEPSEEK_API_KEY \
-  --model deepseek-flash \
-  --context agenttrial-suites/codebase-decay-b2b-retail-py/treatments/path_a_guide.md
-```
+How the parts connect, and why the runner stays small: [architecture](docs/architecture.md). All the words: [glossary](docs/GLOSSARY.md).
 
-**3. Generate the report (prints summary and writes `REPORT.md`):**
+## Start here
 
-```bash
-agenttrial report b2b-retail-demo
-```
+| | |
+| --- | --- |
+| **Get started** | [Install](docs/start/install.md), [Quick start](docs/start/quickstart.md) |
+| **How-to guides** | [Run an experiment](docs/how-to/run-an-experiment.md), [Compare two setups](docs/how-to/compare-setups.md), [Resume a run](docs/how-to/resume-a-run.md), [Fork a run](docs/how-to/fork-a-run.md), [Read the results](docs/how-to/read-the-results.md), [Design a suite](docs/how-to/design-a-suite.md), [Make a blueprint](docs/how-to/make-a-blueprint.md), [Use an AI assistant](docs/how-to/use-an-ai-assistant.md) |
+| **Reference** | [Commands](docs/reference/cli.md), [Files](docs/reference/files.md), [What a run records](docs/reference/observability.md), [Glossary](docs/GLOSSARY.md) |
+| **Concepts and design** | [Architecture](docs/architecture.md), [How loops work](docs/concepts/loops.md), [Design decisions](docs/adr/README.md), [Proof runs](docs/proof-runs.md), [Roadmap](docs/roadmap.md) |
+| **Related repositories** | [agenttrial-blueprints](https://github.com/hamednourhani/agenttrial-blueprints) (blueprints and example suites), [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites) (real suites), [agenttrial-runs](https://github.com/hamednourhani/agenttrial-runs) (published runs) |
 
-Example `REPORT.md` output (arms compared side by side with no hidden averages or pre-judged verdicts):
+## Upgrading from 0.x
 
-| Arm / Run | Agent | Model | Passed | Inherited | Tokens (in/cached/out) | Cost | Wall (ms) | Notes |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `unguided/run-01` | `direct_api` | `example-model` | 10/10 | 0 | 1,152,397/1,014,656/65,445 | $0.0945 | 327754 | - |
-| `guided/run-01` | `direct_api` | `example-model` | 10/10 | 0 | 1,984,120/1,790,464/82,310 | $0.1412 | 412890 | - |
-
-See published real-world runs and reports in [agenttrial-runs](https://github.com/hamednourhani/agenttrial-runs).
-
-Results are stored under `--runs-root`, then `$AGENTTRIAL_RUNS_ROOT`, and by default in `./agenttrial_runs/<experiment_id>/`.
-
-### Useful Optional Flags
-
-Add these only when you need them (safe defaults are already configured for multi-file runs):
-
-```bash
-# 1. Run a small slice into a custom results folder first
-agenttrial run \
-  --suite agenttrial-suites/codebase-decay-b2b-retail-py/suite \
-  --experiment-id b2b-retail-demo \
-  --arm unguided \
-  --agent direct_api \
-  --base-url https://api.deepseek.com/v1 \
-  --api-key-env DEEPSEEK_API_KEY \
-  --model deepseek-flash \
-  --tasks task_01..task_03 \
-  --runs-root ./runs
-
-# 2. Label an arm and supply USD-per-1M-token pricing if not in pricing.json
-#    (each arm can also target its own OpenAI-compatible --base-url and --api-key-env)
-agenttrial run \
-  --experiment-id b2b-retail-demo \
-  --arm guided \
-  --arm-description "Guided arm with custom pricing" \
-  --agent direct_api \
-  --base-url https://api.deepseek.com/v1 \
-  --api-key-env DEEPSEEK_API_KEY \
-  --model deepseek-flash \
-  --context agenttrial-suites/codebase-decay-b2b-retail-py/treatments/path_a_guide.md \
-  --price-input-uncached 0.28 \
-  --price-input-cached 0.028 \
-  --price-output 0.42
-
-# 3. Tighten or raise operational safety caps on resume (no treatment flags)
-agenttrial run \
-  --experiment-id b2b-retail-demo \
-  --arm guided \
-  --max-iters 5 \
-  --max-task-tokens 5000000 \
-  --max-response-tokens 16384
-```
-
-For every flag, default, limit, and exit code, see the [CLI reference](docs/reference/cli.md) and the [running experiments guide](docs/guides/experiments.md) (resuming stalls, replicates, and `--fork-from`).
-
-## Let an AI Assistant Guide You
-
-Prefer to describe your experiment in plain English and let an assistant handle the files and commands? `agenttrial` includes two vendor-agnostic Markdown skills (they work with any assistant that can read them):
-
-- [`suite-design`](.claude/skills/suite-design/SKILL.md) turns an idea (and any reference docs) into a validated, tested Suite Pack.
-- [`run-experiment`](.claude/skills/run-experiment/SKILL.md) checks readiness, asks once before spending money, runs the arms, monitors progress, and writes an honest summary with caveats.
-
-To start, copy both folders from `.claude/skills/` into your workspace (or open this repo in your assistant) and say: *"Use the suite-design skill. I want to find out whether ..."*
-
-## Commands
-
-Logs go to `stderr`. Results and deterministic `--json` output go to `stdout`. Exit codes are `0` to `7`.
-
-- `validate <suite_path>`: check `suite.json`, scenarios, containment, and `hooks.py` syntax.
-- `inspect <suite_path>`: print the resolved suite, its ordered tasks, and the adapters it needs.
-- `adapters`: list the registered adapters per contract.
-- `schemas` and `schemas show <kind>`: list or print the bundled JSON Schemas.
-- `guide {using,suites,analysis}`: print the built-in playbooks.
-- `run`: create an experiment (`--suite`), resume or extend it (`--experiment-id`), or fork an arm (`--fork-from`).
-- `status <experiment_id>`: show provenance, live or stale state, progress, and stalls or infrastructure errors.
-- `report <experiment_id>`: print the per-arm, per-task summary (or `--json`) and write `REPORT.md`.
-
-## Learn More
-
-Start at the top for everyday usage and work downward for suite authoring and internals. Browse the full [documentation index](docs/README.md).
-
-**Getting started**
-- [Running Experiments Guide](docs/guides/experiments.md): Step-by-step walkthrough for creating experiments, comparing providers, resuming stalls, running replicates, and branching arms.
-- [CLI Reference](docs/reference/cli.md): Complete command reference with defaults, output formats, and exit codes.
-- [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites) · [agenttrial-runs](https://github.com/hamednourhani/agenttrial-runs): Real benchmark suites and published experiment outputs you can inspect and run.
-- [Glossary](docs/GLOSSARY.md): Shared vocabulary for arms, runs, snapshots, iterations, attempts, and regressions.
-
-**Authoring suites & monitoring runs**
-- [Suite Authoring Guide](docs/guides/suite-authoring.md): How to design, structure, and validate your own black-box Suite Pack.
-- [Using agenttrial](docs/agents/using-agenttrial.md) · [Authoring Suites](docs/agents/authoring-suites.md) · [Analyzing Runs](docs/agents/analyzing-runs.md): Concise operational playbooks written for AI assistants.
-- [Observability Reference](docs/reference/observability.md): Live console output, operator logs, and run-state tracking.
-
-**Internals & extensibility**
-- [Schemas & Path Privacy Reference](docs/reference/schemas.md): Versioned file formats, backward-compatible upcasting, and path-privacy rules.
-- [Contracts & Adapter Registry](docs/reference/contracts.md): Typed boundaries and plugin interfaces between the core engine and adapters.
-- [OpenAI-Compatible Agent](docs/adapters/direct-api.md) · [Local Git Workspace](docs/adapters/local-git.md) · [Python Smoke Check](docs/adapters/python-callable-smoke.md) · [Python Subprocess Gate](docs/adapters/python-subprocess-gate.md) · [Command Smoke Check and Gate](docs/adapters/command.md) · [Metrics Collectors](docs/adapters/metrics-collectors.md): Built-in adapter specifications.
-- [Architecture](docs/architecture.md): Execution pipeline, lifecycle rules, threat model, and repository layout.
-- [Architecture Decision Records](docs/adr/README.md) · [Roadmap](docs/roadmap.md): Permanent design rationale and planned future milestones.
+Version 1 does not read runs made by 0.x: it names them and refuses. Open them with 0.7.x. A 0.x suite must be written again for a blueprint (a migration helper is planned). See the [changelog](CHANGELOG.md).
 
 ## Contributing
 
-Working on `agenttrial` itself? Start with [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). They cover local setup, architecture rules, tests, and the check suite (`scripts/check.sh`). See [CHANGELOG.md](CHANGELOG.md) for notable changes.
+Start with [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md): setup, the rules every change follows, tests and `scripts/check.sh`. Notable changes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

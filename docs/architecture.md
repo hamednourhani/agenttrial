@@ -1,277 +1,290 @@
 # Architecture
 
-This page explains how an `agenttrial` run works: the pipeline each task goes through, how an experiment is created and frozen, how resume and fork behave, how locking works, what the threat model covers, and how the repository is laid out. It is written for curious users and new contributors, and it can be read top to bottom. For definitions of terms such as arm, run, iteration and attempt, see [GLOSSARY.md](GLOSSARY.md).
+The high-level design of `agenttrial`: what the parts are, who owns what, and how they connect. It does not repeat the how-to pages. For commands see the [reference](reference/cli.md); for the words see the [glossary](GLOSSARY.md); for why each choice was made see the [ADRs](adr/README.md) (0001-0024) and the design record [RFC-0004](design/0004-flow-runner-and-stage-model.md).
 
-> **Note:** This page is normative and is the source of truth for the repo layout tree (section 6), the experiment directory layout (section 5), and the orchestration lifecycle (sections 3 and 5). Core principles live in [AGENTS.md](../AGENTS.md).
+## 1. The idea in one picture
 
-## Contents
+`agenttrial` is a small **runner**. For every task of a suite it executes a **flow** (a list of steps called **stages**, with loops that repeat steps), and it records exactly what happened. The runner is **blind**: it does not know what any stage does. Everything that gives an experiment its meaning (what a stage does, which language, which model, what counts as a pass) lives **outside** the runner, in files and programs you can swap.
 
-1. [Product Positioning](#1-product-positioning) - what the tool is and is not
-2. [The Five Core Architectural Seams](#2-the-five-core-architectural-seams) - the main extension points
-3. [Fixed Longitudinal Pipeline & Bounded Inner Loop](#3-fixed-longitudinal-pipeline--bounded-inner-loop) - what happens for each task
-4. [Isolation, Blind Delivery, Feedback Channel & Threat Model](#4-isolation-blind-delivery-feedback-channel--threat-model) - what the agent can and cannot see
-5. [Snapshot-First Lifecycle, Resume, Fork & Locking](#5-snapshot-first-lifecycle-resume-fork--locking) - experiment layout, resume, fork, locks
-6. [Repository Layout & Dependency Direction](#6-repository-layout--dependency-direction) - where code lives
+```mermaid
+flowchart TB
+    subgraph content["Content: what to solve and what to compare"]
+        SU["Suite<br/>tasks, public brief, hidden checks"]
+        AR["Arm<br/>one setup to test: model, guide, settings"]
+    end
+    subgraph bp["Blueprint: how this kind of experiment runs"]
+        FL["Flow<br/>the stages, their order, the loops,<br/>and which folders each stage may see"]
+        ST["Stage files<br/>what to run, where, time limit"]
+        EN["Environment files<br/>this machine, or a container image"]
+        PR["Programs and images<br/>the code each stage runs"]
+    end
+    subgraph tool["agenttrial: the tool"]
+        CO["Compiler<br/>checks the pieces fit and<br/>produces one frozen flow"]
+        RU["Runner<br/>runs the flow, records, resumes"]
+        EC["Environment components<br/>start a stage on this machine<br/>or in a container"]
+        RE["Record<br/>what every stage said, as it said it"]
+    end
+    SU -->|"checked together"| CO
+    AR -->|"checked together"| CO
+    FL -->|"checked together"| CO
+    ST -->|"checked together"| CO
+    EN -->|"checked together"| CO
+    CO -->|"one frozen flow"| RU
+    RU -->|"call one stage"| EC
+    EC -->|"starts"| PR
+    RU -->|"writes"| RE
+```
 
----
+Three rules shape the whole design:
 
-## 1. Product Positioning
+1. **The flow is data.** A flow is a YAML file: the stages in order, the loops around them, and the folders each stage may read and write. Adding a judge, a linter or a report is a new stage file and a line in the flow, not a code change.
+2. **The runner is blind.** It reads a short, reviewed list of fields (for example a result's `status`, a stage's time limit, a loop's `max_tries`) and nothing else. It does not know which stage writes code, which one judges, or whether a model exists. A test fails if its source names a stage purpose ([ADR-0023](adr/0023-the-runner-is-blind-to-stages.md)).
+3. **Frozen before it runs.** The suite, the blueprint and each arm are copied and hashed before the first stage starts. A run reads only the frozen copy, so what ran can always be explained.
 
-**`agenttrial`** is a controlled, reproducible, longitudinal A/B experiment runner for AI coding setups. It executes an ordered sequence of blind requirements (`T01 -> T0N`) against an agent's own accumulating codebase, measuring external black-box pass/fail, extension cost, and regression risk across arbitrary treatment arms.
+## 2. Separation of concerns
 
-In short, it runs a fixed list of tasks against an agent and checks the results from the outside. What `agenttrial` is not:
-- Not a general-purpose coding agent or IDE plugin.
-- Not a hosted SaaS platform, database, or public leaderboard.
-- Not a repository of real benchmark suites (suites live in separate repositories such as `agenttrial-suites`).
+Each question has exactly one owner. This is what keeps the runner small and everything else flexible. The last column says whether the runner looks at the answer or only passes it along.
 
----
-
-## 2. The Five Core Architectural Seams
-
-A "seam" is a boundary where one part of the system can change without touching the others. The table below lists the five seams, what each one separates, and where its full specification lives.
-
-| Seam | What It Decouples | Canonical Spec |
+| Question | Owner | What the runner does with it |
 | --- | --- | --- |
-| **1. Versioned Schema & Registry** | Suite/output formats and evolution from the core engine. | [reference/schemas.md](reference/schemas.md) · [ADR-0002](adr/0002-versioned-schemas-and-in-memory-upcaster.md) |
-| **2. Pluggable Contracts** | Orchestration loop from concrete `Workspace`, `Agent`, `SmokeCheck`, `Gate`, and `Metrics` adapters. | [reference/contracts.md](reference/contracts.md) · [ADR-0004](adr/0004-pluggable-contracts-and-event-stream-telemetry.md) |
-| **3. Local Resolution & Snapshot-First** | Live external suites from active experiments; supports N arms x K runs and resume/fork by ID. | §5 below · [ADR-0003](adr/0003-snapshot-first-experiments-and-treatment-neutral-suites.md) |
-| **4. Provenance & Event-Stream Telemetry** | Suite vs runner identity; minimal deterministic reports vs deep analysis; `--context` snapshots; path scrubbing. | [reference/schemas.md](reference/schemas.md) · [ADR-0004](adr/0004-pluggable-contracts-and-event-stream-telemetry.md) |
-| **5. CLI, `--json` & Observability** | Running from any directory with machine-readable outputs and live operator visibility. | [reference/cli.md](reference/cli.md) · [reference/observability.md](reference/observability.md) |
+| What are the tasks, and what are the hidden checks? | the **suite** | nothing: it only copies the suite's files into the workspace |
+| Which stages run, in what order, inside which loops? | the **flow** (part of a blueprint) | follows it: it knows stage names and their order |
+| Who may read or write which folder? | the **flow** lists it, the **environment** enforces it | passes the lists to the environment |
+| What does a stage do, and in which language? | the stage's **program** | nothing: it never looks inside |
+| Where does a stage run (this machine, a container, which image)? | the **environment** file and its component | picks the component by the environment's type name |
+| Which model, endpoint, price or extra files does this setup use? | the **arm** | overlays the arm's settings on the stage's `run` block without reading them |
+| Did the stage pass? | the stage itself, by writing `status` | reads `status` (`pass`, `fail`, `error`, `skipped`) and `summary`, nothing else of the result |
+| How many tries, how long may a task take? | the flow (`max_tries`, `task_timeout_seconds`) | counts tries and watches a clock |
+| How much may a model spend? | the stage that spends | nothing: it has no token or cost rule |
+| What happened? | the **record** | writes it as the stage said it, and never judges it |
 
----
+The result: a new language, a new kind of check, a new model provider, or an experiment with no model at all needs **no change to the runner**.
 
-## 3. Fixed Longitudinal Pipeline & Bounded Inner Loop
+## 3. The kinds of file and how they connect
 
-Every task goes through the same stages, shown left to right in the diagram below. Look for the loops: the agent turn repeats after a failed smoke check or a failed gate, and an `infra_error` skips straight to logging.
+Every file is a *kind* with the same four fields (`kind`, `version`, `name`, `spec`). Field by field: [files reference](reference/files.md).
 
 ```mermaid
 flowchart LR
-    S["1. Resolve & Snapshot<br/>(once on create)"] --> W["2. Prepare Workspace<br/>(Workspace)"]
-    W --> T["3. Agent Turn<br/>(Agent)"]
-    T -->|"infra_error"| L
-    T -->|"completed / cap"| K["4. Auto Smoke Check<br/>(0 or up to auto_smoke_retries)"]
-    K -->|"fail & retries left"| T
-    K -->|"pass or retries exhausted"| G["5. Black-Box Gate<br/>(Gate)"]
-    G -->|"fail & budget left"| T
-    G -->|"pass or stop"| M["6. Collect Metrics<br/>(Metrics, optional)"]
-    M --> L["7. Log & Export<br/>(EventLogger + code/)"]
-    L --> R["8. Report<br/>(CLI + REPORT.md)"]
+    Suite -->|"names the blueprint it runs on"| Blueprint
+    Blueprint -->|"names its default flow"| Flow
+    Flow -->|"lists, in order"| Stage
+    Stage -->|"runs in"| Environment
+    Treatment["Treatment<br/>(the file of an arm)"] -.->|"turns a stage off<br/>or overrides its settings"| Stage
+    Stage -->|"writes when it ends"| Result["stage-result<br/>(result.json)"]
+    Runner -->|"writes while it runs"| State["FlowState, record, Provenance"]
 ```
 
-### Turn-Result State Table (Per Iteration `1..max_iters`)
+A solid arrow means "refers to". The dotted arrow is the arm: it never adds a stage or changes the order, it only changes a stage the flow already has.
 
-The table below says what happens after each possible outcome of an agent turn. Each iteration starts with an agent turn (`kind="task"` on iteration 1, `kind="gate_feedback"` on iteration 2+). `step_cap` counts **one model response plus its tool calls**.
+| Kind | Lives in | Role |
+| --- | --- | --- |
+| `Suite` | the suite folder | the content; names one blueprint |
+| `Blueprint` | the blueprint folder | the default flow, where the task text goes, and what a suite must supply (`needs`) |
+| `Flow` | the blueprint | the stages in three phases (`setup` once, `task` for every task, `finish` once), the loops, and per stage the folders it may `read` and `write` |
+| `Stage` | the blueprint | one step: its environment, its command, its time limit, its retry rule |
+| `Environment` | the blueprint | where a stage runs: this machine or a container |
+| `Treatment` | an arm folder (`treatment.yaml`) | what differs in this setup. The arm is the named setup; the treatment is its file |
+| `stage-result`, `FlowState`, `Provenance` | written during a run | what a stage said; where the run is; the hashes of what was frozen |
 
-| Agent Turn Outcome | Smoke Check Stage | Gate Stage | Next Action |
-| --- | --- | --- | --- |
-| `infra_error` | Skipped | Skipped | Emit partial `iteration_finished` (`gate_passed: null`, `failure_class: null`); stop task with `stop_reason = "infra_error"` |
-| `step_cap`, `token_cap`, or `context_overflow` | Runs if `auto_smoke_retries > 0` (no retries) | Always runs on partial work | If gate passes -> `passed`; else stop task with agent's `stop_reason` |
-| `completed` | Skipped if `auto_smoke_retries == 0`; else checks up to `auto_smoke_retries` fix turns in same iteration | Always runs (even if smoke still fails) | If gate passes -> `passed`; else if `task_tokens >= max_task_tokens` -> `token_cap`; else format feedback and continue |
-| Loop exhausts `max_iters` | - | - | Stop task with `stop_reason = "max_iters"` |
+## 4. How a suite and a blueprint fit
 
-Each row, and the invariants below about smoke retries, iterations and token budgets, is pinned by `tests/acceptance/test_turn_result_state_matrix.py`, which runs the real engine against fakes and asserts only on the run log and the requests the agent receives.
+A suite and a blueprint are written by different people at different times. They meet in one place: the **workspace**, one shared folder tree for a run. Both sides agree on folder names, and that agreement is the whole interface between them.
 
-Key invariants (rules that always hold):
-- `auto_smoke_retries` defaults to `3`. Setting `0` skips the smoke check stage entirely.
-- Smoke retries run inside the **same iteration** (do not consume `max_iters`); their tokens count toward both iteration and task totals.
-- `SmokeCheck` runs solely as this post-turn harness stage (no agent-visible `smoke_check` tool in Phase 1).
-- **Crashed-attempt accounting:** `report` sums token and cost totals across **`iteration_finished` events**, not only `task_finished`, so a process killed mid-attempt never drops completed iterations' cost. (A kill between an agent turn and its `iteration_finished` write loses only that in-flight iteration.)
-
----
-
-## 4. Isolation, Blind Delivery, Feedback Channel & Threat Model
-
-The points below describe what the agent can see, how feedback reaches it, and how agent-written code is contained. The threat model that follows states the limits of that containment.
-
-1. **Blind delivery:** The agent receives only the current task prompt, optional neutral `standing_brief.md`, and the arm's ordered `--context` blocks. Future tasks, `scenarios/`, `hooks.py`, `reference/`, and `tests/` are never mounted or visible in `.workspaces/`.
-2. **Gate feedback channel (explicit, symmetric):** After a failed gate, the core-owned **`FeedbackFormatter`** sends a deterministic, size-capped, path-scrubbed summary (max 15 failures) back to the agent. The agent never sees scenario files on disk.
-3. **Subprocess isolation & env scrubbing:** Both `python_callable` (smoke) and `python_subprocess` (gate) execute agent-written code in a **fresh child Python process** with a hard wall-clock timeout (default `30s`) and an **allow-listed environment** (`PATH`, `PYTHONDONTWRITEBYTECODE=1`, `PYTHONPATH=<workspace>`) - never passing `os.environ` or provider API keys.
-4. **Hook loading inside child process:** Optional `hooks.py` is loaded via synthetic module isolation **inside the gate child process**, never inside the runner process.
-5. **Path containment:** Every path referenced in `suite.json` resolves strictly inside `suite_root`; symlinks or `../` escaping `suite_root` fail fast before snapshotting.
-6. **Path privacy:** See [reference/schemas.md §8](reference/schemas.md#8-path-privacy--pathscrubber-invariant) for `PathScrubber` and pinned git identity rules.
-
-### Threat Model & Known Limits (Phase 1)
-Blind delivery is enforced against the **agent's tool surface** (path-jailed file tools), **not** against arbitrary Python code executed inside smoke/gate subprocesses. In Phase 1, the child process's environment variables are scrubbed, but its **filesystem and network access are not OS-sandboxed** (container isolation is Phase 4). Scenario payloads are passed via a file outside `cwd` for cheap hardening, but untrusted agents should be run under a disposable OS user or machine.
-
----
-
-## 5. Snapshot-First Lifecycle, Resume, Fork & Locking
-
-This section follows an experiment from creation to resume and fork. The key idea: the suite is copied once into the experiment directory, and every arm runs only from that copy.
-
-### Experiment Directory Layout
-
-The tree below shows what one experiment directory contains; look at `snapshot/` (frozen input), `treatments/` (per-arm settings), and the local-only folders (`.locks/`, `.logs/`, `.workspaces/`). This is the single canonical home for the experiment output layout:
-
-```text
-<runs_root>/<experiment_id>/        # Default <runs_root> = ./agenttrial_runs
-├── .gitignore                      # Auto-created on create: ignores .workspaces/, .locks/, and .logs/
-├── snapshot/                       # Frozen suite copy (atomic rename; provenance.json written last)
-│   ├── suite.json
-│   ├── standing_brief.md           # Present if declared by suite.json
-│   ├── tasks/
-│   ├── scenarios/
-│   ├── hooks.py                    # Present only if declared by suite.json
-│   └── provenance.json             # Decoupled suite + runner identity
-├── treatments/                     # One directory per arm (collision-free even with '.' in IDs)
-│   ├── unguided/
-│   │   └── treatment.json
-│   └── guided/
-│       ├── treatment.json
-│       └── context/                # Ordered copies from repeatable --context (preserves relative subpaths)
-├── .locks/                         # Local (.gitignored) per-(arm, run_id) flock + live state file
-│   └── <arm>/
-│       ├── <run_id>.lock
-│       └── <run_id>.state.json     # Atomic stage/PID/heartbeat metadata (no paths)
-├── .logs/                          # Local (.gitignored) always-DEBUG operator logs (never read by report)
-│   └── <arm>/<run_id>.log
-├── .workspaces/                    # Local (.gitignored) isolated git repos per <arm>/<run_id>
-├── code/                           # Clean exported final code (no .git/bytecode)
-│   ├── unguided/run-01/
-│   └── guided/run-01/
-├── run-log.jsonl                   # Append-only schema-validated event stream
-└── REPORT.md                       # Generated deterministic summary (leaves human README.md untouched)
+```mermaid
+flowchart LR
+    subgraph suite["Suite: supplies folders"]
+        S1["prompts/<br/>the public brief"]
+        S2["files/checks/<br/>the hidden checks"]
+        S3["tasks/<br/>one text per task"]
+    end
+    subgraph ws["Workspace of one run"]
+        W["task.md<br/>prompts/<br/>checks/<br/>code/<br/>feedback/"]
+    end
+    subgraph bpn["Blueprint: declares needs and access"]
+        N["needs: prompts, checks"]
+        F1["stage agent<br/>reads task.md, prompts, feedback<br/>writes code"]
+        F2["stage gate<br/>reads code, checks<br/>writes feedback"]
+    end
+    S1 -->|"copied in as prompts"| W
+    S2 -->|"copied in as checks"| W
+    S3 -->|"only the current task, as task.md"| W
+    N -.->|"these folders must exist"| W
+    W -->|"only the listed folders"| F1
+    W -->|"only the listed folders"| F2
 ```
 
-### Snapshot-First & Atomic Creation
-Creating an experiment copies the suite once; later commands only verify that copy.
-- On create, write `snapshot/` into a temporary sibling directory, atomically rename it into place, and write `snapshot/provenance.json` **last**. A directory missing `provenance.json` is treated as incomplete (exit `4`).
-- On every resume, extend, or fork, re-verify `snapshot/` against `provenance.json` (`sha256`) and exit `5` on mismatch.
-- Dirty source suite trees are allowed by default and recorded honestly with `git_dirty: true` (`--require-clean` enforces a clean tree).
+- The blueprint **declares** the folder names it needs (`needs`). The suite **supplies** them (`files` in `suite.yaml` says which suite folder becomes which workspace folder).
+- The compiler checks the pair before anything is created: every needed folder is supplied, every folder a stage reads is provided by the suite or by an earlier stage, no stage writes into suite data, no stage is listed twice. A bad pair is exit 3, with every problem listed ([check codes](reference/observability.md#5-check-codes)).
+- The runner puts only the **current** task's text in the workspace, so a stage never sees a later task.
+- A suite never holds a flow, a stage or an environment. Changing how an experiment runs never touches its tasks and checks, and one blueprint serves any number of suites that supply what it needs.
 
-### Treatment Identity vs Operational Limits
-Settings fall into two groups: those that define an arm (fixed for its life) and those that only bound effort (adjustable on resume). See [ADR-0005](adr/0005-session-limits-resume-and-fork-semantics.md) and [reference/schemas.md §6](reference/schemas.md#6-treatmentv1-treatmentsarmtreatmentjson) for the canonical treatment-identity field list.
-- **Treatment identity** is frozen in `treatments/<arm>/treatment.json` and cannot change on resume.
-- **Operational limits** (`max_iters`, `max_task_tokens`, `auto_smoke_retries`, `step_cap`, `request_timeout`, `provider_retries`) are logged on every `run-log/v2` `task_started.limits` and may change on resume; `--max-response-tokens` may also be overridden on resume. Any change emits `experiment_note(note_kind="limits_changed")`.
+Blueprints make this easy for the suite author: a blueprint is a ready-made, tested set of stages, programs and images for one kind of experiment, so a suite author writes only content. The tool itself ships one dummy blueprint; the real ones live in their own repository.
 
-### Resume & Attempt State Machine
-The steps below describe how a run proceeds and how it picks up after an interruption or a stall.
+## 5. What happens, from files to results
 
-1. `agenttrial run` executes selected tasks (`--tasks` range or all remaining) in natural sort order and **stops the arm on the first non-passed task** (engine returns typed outcome; CLI maps stalls to exit `6` and `infra_error` to exit `7`).
-2. Every task-scoped event carries a 1-based `attempt` integer.
-3. On resume of an existing `(arm, run_id)`:
-   - **Load frozen treatment identity directly from `treatments/<arm>/treatment.json`.** Never re-read live `--context` files. Supplying any treatment flag on resume is rejected outright with exit `2` (`E_TREATMENT_FROZEN`).
-   - Completed tasks = tasks with a passing `task_finished` event **OR** listed in `forked_from.inherited_task_ids`.
-   - Select the first remaining non-completed task.
-   - Reset the workspace to `base_commit` recorded on that task's last `task_started` (discarding broken partial edits).
-   - Emit `experiment_note(note_kind="task_resumed")` (plus `limits_changed` if limits changed, and `runner_changed` if `runner_version` / `runner_git_commit` changed).
-   - Increment `attempt += 1` with fresh iteration and token counters.
-4. **Reporting rule:** A task's pass/fail status is its **latest** `task_finished` event; total tokens and cost sum **all `iteration_finished` events**.
-
-`tests/acceptance/test_resume_and_recovery.py` pins the workspace reset, the attempt increment, the `task_resumed` note, and the crashed-attempt cost accounting after a simulated kill.
-
-### Forking an Arm (`--fork-from`, Phase 1)
-A fork starts a new arm from the state of an existing arm, either in the same experiment or across experiments. It is a simple model for mid-stream treatment swaps and reusing paid prefixes without mixing unrelated studies into a baseline experiment:
-- `--fork-from [<source_exp>/]<arm>[:<run_id>][@<task_id>]` requires the source `(arm, run_id)` lock to be free and the source `.workspaces/<arm>/<run_id>/.git` directory to exist.
-- For cross-experiment forks (`source_exp != experiment_id`), verifies matching `suite_sha256` and clones the verified source `snapshot/` automatically when creating a brand-new target experiment without `--suite`.
-- Clones the source workspace at the target passed-task commit **preserving full git history** (`git clone --no-hardlinks` equivalent).
-- Writes `forked_from` (`experiment_id`, `arm`, `run_id`, `task_id`, `commit`, `inherited_task_ids`) into `treatments/<new_arm>/treatment.json` and emits `experiment_note(note_kind="arm_forked")`.
-- Runs strictly from the next task onward using the new arm's treatment and limits. `report` notes `Forked from <source_exp>/<arm> at <task>` (or `Forked from <arm> at <task>` for same-experiment forks) and reports the new arm's own tasks honestly; target experiments remain readable standalone after the source experiment is moved or deleted.
-
-`tests/acceptance/test_snapshot_integrity_and_forks.py` pins the snapshot checks (tampered, incomplete, and before a fork) and that a failed cross-experiment fork (unknown source, different suite, locked source, task not passed) leaves no experiment behind.
-
-### Concurrency & Locking
-These rules keep concurrent processes from corrupting an experiment.
-
-- **Experiment create:** exclusive `mkdir` on `<runs_root>/<experiment_id>`; two concurrent creates of the same ID fail with exit `5`.
-- **Per-run lock:** `fcntl.flock` on `.locks/<arm>/<run_id>.lock` prevents running the same `(arm, run_id)` twice simultaneously.
-- **Append-only log:** every event is written as a single `write()` of one JSON line under `flock`.
-- **Report generation:** `REPORT.md` is written to a temp file and atomically renamed into place.
-
----
-
-## 6. Repository Layout & Dependency Direction
-
-The tree below is the single canonical home for the `agenttrial` repository layout. The dependency diagram after it shows which packages may import which.
-
-```text
-agenttrial/
-├── AGENTS.md                   # Contributor invariants & DoD (CLAUDE.md -> AGENTS.md)
-├── README.md                   # Pitch, offline quickstart, navigation table
-├── CHANGELOG.md                # Release history
-├── CONTRIBUTING.md             # Contribution guide and development rules
-├── llms.txt                    # Index for web-reading AI agents
-├── LICENSE                     # MIT
-├── pyproject.toml              # uv / ruff / import-linter / hatch build / [project.scripts] -> agenttrial
-├── pricing.json                # Versioned optional pricing table keyed by (host, model)
-├── scripts/
-│   ├── check.sh                # Single DoD gate (tests, lint, types, arch & doc checks)
-│   └── hooks/
-│       └── require_gatekeep.py # Claude Code PreToolUse hook: no `gh pr create` before a gatekeeper pass
-├── schemas/                    # Formal versioned JSON Schemas (5 kinds; released versions never edited)
-│   ├── suite/v1.schema.json
-│   ├── scenario/v1.schema.json
-│   ├── provenance/v1.schema.json
-│   ├── treatment/v1..v5.schema.json
-│   └── run-log/v1..v2.schema.json
-├── examples/
-│   └── minimal-v1/             # Toy suite + stub_script.json + AGENTS.md template
-├── src/agenttrial/
-│   ├── cli.py                  # Composition root: flags, ID validation, adapter wiring, --json, exit codes
-│   ├── core/                   # Orchestration (stdlib + contracts only); AGENTS.md + CLAUDE.md folder rules
-│   │   ├── engine.py           # ExperimentEngine: pipeline, inner loop, resume, fork
-│   │   ├── turn_support.py     # per-turn helpers: token tally, heartbeat, iteration event
-│   │   ├── models.py           # Canonical internal models
-│   │   ├── schemas.py          # SchemaRegistry + in-memory upcasters
-│   │   ├── registry.py         # AdapterRegistry (type discriminator -> factory, config schema)
-│   │   ├── validator.py        # Offline suite validation (`agenttrial validate`)
-│   │   ├── snapshot.py         # SuiteResolver + Snapshotter (atomic create, sha verification)
-│   │   ├── treatment.py        # Treatment build, freeze, and load
-│   │   ├── event_log.py        # EventLogger (schema-validated, scrubbed run-log.jsonl)
-│   │   ├── feedback.py         # FeedbackFormatter (core-owned gate feedback)
-│   │   ├── scrubber.py         # PathScrubber
-│   │   ├── locks.py            # flock run locks + live state file
-│   │   └── logging_setup.py    # Operator logging and --log-http wire logs
-│   ├── contracts/              # 5 Protocol interfaces, frozen dataclasses, defaults.py (stdlib only); folder rules
-│   ├── adapters/               # Adapters (independent of each other) + prompt/tool schema assets; folder rules
-│   └── report/                 # Deterministic CLI + REPORT.md generator
-├── tests/                      # Folder rules in AGENTS.md + CLAUDE.md
-│   ├── contracts/              # Parametrized contract tests, contract_surface.json, hygiene & denylist
-│   ├── core/                   # Unit tests for core plumbing (snapshot, scrubber, locks, registry, logging)
-│   ├── schemas/                # Schema hashes & upcasts, registry, docs links/anchors/examples/CLI parse
-│   ├── integration/            # 100%-stub engine, resume, fork, fault & CLI tests
-│   ├── architecture/           # Fitness checks: invariant/ADR-to-check mapping, term and size ratchets (baseline.json), doc facts
-│   ├── acceptance/             # Engine requirements through the 5 protocols only (blind delivery, state table, recovery, tamper, forks, isolation, privacy), using fakekit
-│   ├── fakekit/                # Contract-verified fakes for Workspace, Agent, SmokeCheck, Gate, Metrics + engine harness
-│   ├── wiring/                 # Real executable and loopback direct_api end-to-end (exit codes, --json purity, locks, HTTP)
-│   ├── compat/                 # Frozen runs from every release (v0.1.0 on): status, report, and fork must still read them
-│   ├── canary/                 # Out-of-tree Agent, Gate, SmokeCheck and Metrics for a made-up language, public contracts only
-│   ├── scripts/                # Contributor tooling tests (gatekeeper hook)
-│   ├── skills/                 # Bundled skill invariants
-│   └── allowed_deps.txt        # Runtime dependency allow-list
-├── .claude/                    # Also reachable as .agents/ (symlink)
-│   ├── settings.json           # Shared Claude Code hooks (pre-PR gatekeeper check)
-│   ├── agents/gatekeeper.md    # Reviewer agent that runs the gatekeep skill
-│   └── skills/                 # Vendor-agnostic skills: suite-design, run-experiment (users); gatekeep (contributors)
-└── docs/
-    ├── README.md               # Docs map
-    ├── GLOSSARY.md
-    ├── architecture.md         # This file
-    ├── roadmap.md              # Deferred items and non-goals
-    ├── agents/                 # User/agent playbooks (using, authoring-suites, analyzing-runs)
-    ├── reference/              # contracts.md, schemas.md, cli.md, observability.md
-    ├── guides/                 # suite-authoring.md, experiments.md
-    ├── adapters/               # One focused spec page per adapter
-    ├── adr/                    # Append-only Architecture Decision Records (0001-0012)
-    └── design/                 # Draft RFCs: proposals, not binding until they become an ADR plus a check
+```mermaid
+sequenceDiagram
+    actor U as You
+    participant C as Compiler
+    participant E as Experiment folder (on disk)
+    participant R as Runner
+    participant V as Environment component
+    participant P as Stage program
+    U->>C: build (a suite and its blueprint)
+    C->>C: check that they fit
+    C->>E: copy and freeze both, prepare images, save hashes
+    U->>R: run an arm
+    R->>E: read the frozen copy only
+    R->>R: apply the arm, compile, show the access plan
+    U-->>R: confirm the plan
+    R->>E: freeze the arm, save the flow's hash
+    loop every task, every stage
+        R->>V: call one stage (command, folders, variables, time limit)
+        V->>P: start it
+        P->>V: write result.json (status, summary, details, usage)
+        V->>R: report how it ended (exited, timed out or crashed)
+        R->>E: hide secrets and paths, then record as written
+    end
+    R->>E: save run state, git snapshots and results
+    U->>R: report
+    R->>E: write REPORT.md from the record
 ```
 
-### Dependency Direction
+- **`build`** turns two folders into one frozen experiment, once. It checks the pair, copies the suite and the whole blueprint into `snapshot/`, prepares every environment (a container builds its image) and checks the machine.
+- **`run`** makes the arm the first time (its folder is checked, and frozen when you confirm the plan), then runs it. Running the same command again resumes. It never reads the original suite or blueprint folders.
+- **`report`** reads only the record, so it can run at any time, also on a stopped run.
 
-Arrows point from importer to imported (enforced by `import-linter` in `pyproject.toml`).
+## 6. The runner
+
+### One stage, then the next
 
 ```mermaid
 flowchart TD
-    CLI["cli.py"] --> CORE["core/"]
-    CLI --> REPORT["report/"]
-    CLI --> ADAPTERS["adapters/"]
-    CORE --> CONTRACTS["contracts/<br/>(stdlib only)"]
-    REPORT --> CONTRACTS
-    ADAPTERS -. "implements" .-> CONTRACTS
+    A["Take the next stage of the flow"] --> B{"Did the arm turn<br/>this stage off?"}
+    B -->|"yes"| S["Record it as skipped<br/>(it counts as passed)"]
+    B -->|"no"| C["Call the environment<br/>and wait for the result"]
+    C --> D["Read the result:<br/>only status and summary"]
+    D --> E["Hide secrets and paths,<br/>record the result as written"]
+    E --> F{"status?"}
+    F -->|"pass"| G["Continue with the next stage"]
+    F -->|"error: the stage itself broke"| X["Stop the task now<br/>(a stall: everything is kept)"]
+    F -->|"fail: the work is not good yet"| H{"Tries left in<br/>this loop?"}
+    H -->|"yes"| R1["Start this loop again, from its first stage<br/>(the next try)"]
+    H -->|"no"| R2["This loop has failed:<br/>the loop around it starts its next try.<br/>If there is none, stop the task (a stall)"]
+    S --> G
+    G --> I{"More stages in<br/>this task?"}
+    I -->|"yes"| A
+    I -->|"no"| J["Save the task: a git snapshot of the<br/>folders stages may write"]
 ```
 
-- `core/` resolves adapters strictly via `AdapterRegistry` using `type` discriminators; concrete adapters are wired only in `cli.py`.
-- `adapters/` stay independent of one another (`import-linter` `independence` contract) and never read raw suite dicts.
-- `contracts/` imports only the standard library (`test_contracts_imports_are_stdlib_or_internal`).
-- `src/agenttrial/` contains zero domain-specific identifiers (`test_src_has_no_forbidden_terms`).
-- These rules are invariants `INV-02` and `INV-03` in [AGENTS.md](../AGENTS.md) ([ADR-0010](adr/0010-invariant-governance-and-gatekeeper.md)).
+A **loop** repeats its stages until all of them pass; a loop can hold loops. A stage outside any loop only has its result recorded: a `fail` there repeats nothing. A **stall** stops the run and keeps everything, and the same command resumes it. The cases are drawn in [how loops work](concepts/loops.md).
+
+### What the runner owns
+
+- **Order and loops:** the stages in order, and `loop` groups, each with its own `max_tries` (10 when left out).
+- **Two limits that need no result:** a try limit per loop and a time limit per task. The runner only counts and watches a clock. A limit stops a task and says why; it is not a fail.
+- **Retries:** a stage can be started again after an error or a timeout, as its stage file says, from a clean copy of its folders. A `fail` is never retried this way; that is what the loop's next try is for.
+- **State and snapshots:** a small `FlowState` file, separate from the logs, says where the run is. After each task, the folders that stages may write are saved in a git folder kept outside the workspace. A stalled task restarts from the snapshot taken when it began.
+- **Recording:** one line per stage run in `record.jsonl`, with the stage's own words. A mandatory last step hides secrets in the whole run folder.
+- **Locks:** only one process may work on a given run at a time.
+
+### What the runner never does
+
+It never opens a stage's `run` block, never reads a result's `details` or `usage`, counts no tokens, prices nothing, names no stage, and has no command-line flag that changes a stage. Whatever stages report under `usage` is stored as it came, and the report adds the numbers up by name.
+
+## 7. The stage contract
+
+Between the runner and any stage sits one narrow, language-neutral interface, so a stage can be written in any language and run anywhere an environment component exists.
+
+```mermaid
+flowchart LR
+    R["Runner"] -->|"Call: the command, the folders to expose,<br/>the variables, the time limit"| V["Environment component"]
+    V -->|"starts the program with only those folders"| P["Stage program"]
+    P -->|"writes result.json"| V
+    V -->|"Outcome: it exited with a code,<br/>timed out, or crashed"| R
+```
+
+| Direction | What crosses |
+| --- | --- |
+| runner to stage | the current task (`AGENTTRIAL_UNIT`), the try and attempt numbers, the workspace and result folders, the results of earlier stages that the flow lists, and the variables of the stage's own `run` block |
+| stage to runner | one `result.json`: `status`, a one-line `summary`, and optional free-form `details` and `usage` |
+| environment to runner | an outcome: it exited (with its exit code), timed out, or crashed |
+
+An environment component offers six small operations: check that a `run` block is valid, list what it needs from the machine, prepare (for a container: build the images), describe itself for the access plan, say which access limits it can enforce, and run one call. Two components ship with the tool, `host` (this machine) and `container`. A third kind, such as a remote machine, is one more component registered by its type name. The runner does not change.
+
+A missing, broken or too-slow result is an **infrastructure error**, never a task fail, so a broken machine cannot look like a bad model.
+
+## 8. Access and isolation
+
+All stages of a run share **one workspace**. The flow lists, per stage, the folders it may `read` and `write`, and the earlier stages whose results it receives. The plan prints this as a table before anything runs, and you confirm it.
+
+- **Hidden checks stay hidden by listing, not by trust.** The stage that writes the code does not list `checks`, so in a container that folder is not mounted at all.
+- **The container environment enforces** the read and write lists (only listed folders are mounted), a read-only root file system, no extra capabilities, and no network unless the stage's `run` block asks for it. Secrets reach a stage by **name** (`-e NAME`); no part of the tool holds or prints a value.
+- **The host environment enforces nothing.** A stage there can reach anything the user can. The flow must say so (`unenforced`), and the plan warns. Use it only for trusted, harmless stages.
+- **Scrubbing** replaces local paths as each stage ends. One last mandatory step hides secret-looking values everywhere in the run folder, best effort. A **canary** is a fake secret the runner plants in a folder: if it shows up in anything saved, it is recorded as a finding, which proves the check works.
+
+The threat model in short: a stage is trusted to try, not to behave. Isolation and scrubbing limit the damage; they are not a guarantee against a determined stage on the host.
+
+## 9. Experiments, arms and runs on disk
+
+```mermaid
+flowchart TB
+    EXP["Experiment: one folder under your runs root,<br/>built once from one suite and one blueprint"]
+    EXP --> SNAP["snapshot/<br/>the frozen suite and blueprint, never edited"]
+    EXP --> ARMS["arms/ARM/<br/>the frozen folder of each arm"]
+    EXP --> RUNS["runs/ARM/RUN/<br/>state, record, results, git snapshots, REPORT.md"]
+    EXP --> WS["workspaces/ and code/<br/>the work in progress, and a clean copy of the code"]
+    ARMS -->|"an arm has one or more runs"| RUNS
+```
+
+- An **arm** is the flow plus one treatment, frozen when it first runs. It can change settings in a stage's `run` block, turn a stage off, and add files and folder access. It cannot add a stage or reorder the flow, which is why two arms of one experiment differ in exactly what their folders say.
+- A **run** is one replicate of an arm (`run-01`, `run-02`, ...).
+- A **fork** is a new run that starts from another run's workspace after a chosen task, in the same experiment or another one.
+- Frozen things never change. A different suite or blueprint for an existing experiment, or a different folder for an existing arm, is refused (exit 5). To test something else, make a new arm.
+- Every file kind has a versioned schema. Released schemas are frozen by a hash snapshot, and a change needs a new version and an ADR.
+
+## 10. Where to change what
+
+| You want to ... | You change | Does the runner change? |
+| --- | --- | --- |
+| support another language | a blueprint: its stage programs and images | no |
+| add a stage (a judge, a linter, a report) | a stage file, and a line in the flow | no |
+| try a different model, a guide, a setting | an arm folder | no |
+| change how many tries a task gets | `max_tries` in the flow, or `--max-tries` for one run | no |
+| make a different flow shape | the flow file (nest loops, drop a stage) | no |
+| add a kind of environment (a remote machine) | a new environment component, registered by type name | no, only the list of components in the composition root |
+| let the runner read one more field | `contract.py` and its test list, in a reviewed change with an ADR | yes, and deliberately hard |
+
+## 11. Code layout and dependency direction
+
+```
+src/agenttrial/
+  flow/        the runner core: standard library only, no file-format or engine assumptions
+  flowio/      YAML loading, experiments on disk, the container component, locks, report, the CLI
+blueprints/    the starter blueprint (a dummy: host environment, stdlib programs); real ones are in agenttrial-blueprints
+schemas/       # 9 YAML schemas, frozen by a hash snapshot, with examples
+examples/      the starter suite, which runs for free
+docs/          start, how-to, reference, concepts, ADRs, design record
+tests/         flow/, flowio/, architecture/ (governance), docs/, schemas/, repo/
+.claude/       skills for users (suite-design, blueprint-design, run-experiment) and contributors (gatekeep)
+```
+
+```mermaid
+flowchart LR
+    CLI["flowio: the command line<br/>(the composition root)"] -->|"imports"| IO["flowio: loading files, experiments,<br/>report, container component"]
+    IO -->|"imports"| CORE["flow: compile, runner, loops,<br/>scrubbing, host component"]
+    PROG["Blueprint programs"] -.->|"import nothing from agenttrial:<br/>they run inside images"| CORE
+```
+
+The **composition root** is the one place that wires the pieces together: it decides which environment components exist (`flowio/registry.py`). Nothing else chooses them.
+
+| Module (in `flow/`) | Job |
+| --- | --- |
+| `compile`, `model`, `arm`, `kinds`, `paths` | check the pieces, apply an arm, produce one frozen, hashed flow |
+| `runner`, `loops`, `stagerun`, `attempt` | run the stages in order, the loops, one attempt of one stage |
+| `environment`, `host`, `process` | the environment contract and the host component |
+| `recording`, `state`, `snapshot`, `scrub`, `redact` | the record, the run state, git snapshots, scrubbing |
+| `plan`, `preflight`, `contract` | the access plan, machine checks, the reviewed list of fields the runner reads |
+
+The direction is enforced by tests: `flow/` never imports `flowio/` (checked with import-linter), the runner uses only fields on the reviewed list, and blueprint programs import nothing from `agenttrial`.

@@ -1,0 +1,10 @@
+kind: Treatment
+version: v6
+name: with-rubric
+spec:
+  description: Plain, plus a rubric file that the acceptance stage may also read.
+  files:
+    - {from: rubric-files, to: rubric}           # the arm brings a rubric file
+  stages:
+    acceptance:
+      read_add: [rubric]                        # widen what this stage may read

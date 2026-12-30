@@ -1,14 +1,12 @@
-"""Doc-facts checks: facts stated in docs must match what is on disk or registered."""
+"""Doc-facts checks: facts stated in docs must match what is on disk."""
 
 from __future__ import annotations
 
-import json
 import re
 
-import pytest
 from arch_helpers import REPO_ROOT, backticked
 
-from agenttrial.cli import main
+from agenttrial.flowio.cli import build_parser
 
 _ADR_DIR = REPO_ROOT / "docs" / "adr"
 _ADR_FILE_RE = re.compile(r"^(\d{4})-.+\.md$")
@@ -38,10 +36,10 @@ def test_adr_ranges_in_llms_txt_and_architecture_match_the_files() -> None:
 
 
 def test_schema_kind_count_in_architecture_matches_schemas_folder() -> None:
-    kinds = [p for p in (REPO_ROOT / "schemas").iterdir() if p.is_dir()]
+    kinds = list((REPO_ROOT / "schemas").glob("*.schema.yaml"))
     arch = (REPO_ROOT / "docs" / "architecture.md").read_text(encoding="utf-8")
-    match = re.search(r"schemas/\s+# Formal versioned JSON Schemas \((\d+) kinds", arch)
-    assert match, "architecture.md no longer states the schema kind count"
+    match = re.search(r"schemas/\s+# (\d+) YAML schemas", arch)
+    assert match, "architecture.md no longer states the schema count"
     assert int(match.group(1)) == len(kinds)
 
 
@@ -51,13 +49,16 @@ def _agents_list(label: str) -> set[str]:
     return set(backticked(segment))
 
 
-def test_agents_md_adapter_list_matches_registry(capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["adapters", "--json"]) == 0
-    listing = json.loads(capsys.readouterr().out)
-    registered = {name for names in listing.values() for name in names}
-    assert _agents_list("adapters") == registered
-
-
 def test_agents_md_skill_list_matches_skill_folders() -> None:
     folders = {p.name for p in (REPO_ROOT / ".claude" / "skills").iterdir() if p.is_dir()}
     assert _agents_list("skills") == folders
+
+
+def test_the_cli_reference_documents_every_command() -> None:
+    parser = build_parser()
+    sub = next(a for a in parser._actions if a.dest == "command")
+    choices = sub.choices
+    assert choices is not None
+    text = (REPO_ROOT / "docs" / "reference" / "cli.md").read_text(encoding="utf-8")
+    missing = [name for name in choices if f"`{name} " not in text and f"`{name}`" not in text]
+    assert not missing, f"docs/reference/cli.md does not document: {missing}"

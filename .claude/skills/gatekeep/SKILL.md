@@ -34,15 +34,16 @@ Answer each question that applies. Cite the invariant ID for every finding.
 
 | Changed path | Questions |
 | --- | --- |
-| `src/agenttrial/contracts/`, `schemas/`, `tests/contracts/contract_surface.json`, `tests/schemas/schema_hashes.json` | Is there an accepted ADR, and is it cited in the PR description (INV-04, INV-05)? Was a released schema edited instead of adding a new version plus an upcaster? Are old run logs and treatments still readable? |
-| `src/agenttrial/core/` | Does the diff add adapter names, provider or transport fields, or language-specific parsing (INV-03)? Could the change live in an adapter, its config, or `extensions` instead? Does a long function get longer without need? Are blind delivery (INV-07) and scrubbing (INV-08) intact? |
-| `src/agenttrial/adapters/` | Any import of another adapter or of `core` (INV-02)? Are new telemetry keys namespaced under the adapter's `extensions` key? Is `docs/adapters/<name>.md` updated? Do the shared contract tests cover the change? |
-| `src/agenttrial/cli.py` | Are new flags documented in `docs/reference/cli.md` and `README.md`, reflected in `--json` output, and used correctly in `.claude/skills/` commands (INV-13)? Does any new adapter wiring stay in the composition root? |
-| `src/agenttrial/report/` | Still deterministic and unjudged: no averaging, labels, or hidden nulls (INV-09)? |
+| `schemas/`, `tests/schemas/schema_hashes.json` | Is there an accepted ADR, and is it cited in the PR description (INV-05)? Was a released schema edited instead of adding a new version file? Is the snapshot updated in the same PR? |
+| `src/agenttrial/flow/` | Does the diff add stage, adapter, vendor, container-engine or language names (INV-03)? Does it import anything but the standard library (INV-02)? Is the runner still blind (INV-04)? Is every new problem a declared check code with a test (INV-10)? Does a long function get longer without need? |
+| `src/agenttrial/flowio/` | Does anything outside `yamlio.py` import PyYAML (INV-02)? Are engine names kept out of `flow/`? Is a partial write possible (use staging and an atomic rename)? Are access lists (INV-07), scrubbing (INV-08) and frozen arms (INV-06) intact? |
+| `src/agenttrial/flowio/cli.py` | Are new commands or flags documented in `docs/reference/cli.md` and `README.md`, and used correctly in `.claude/skills/` commands (INV-13)? Does the exit-code table still match? |
+| `blueprints/` (the dummy starter) | Do the stage programs stay independent of `agenttrial` (they run in images that have only their own libraries)? Are the library pins updated? Is the README (what you can change) still true? Was an end-to-end stub run done with rebuilt images? |
+| `report` code (`flowio/report.py`) | Still unjudged: no averaging, labels, or hidden nulls (INV-09)? |
 | `tests/` | Does every behavior change have a test? Were any checks, snapshots, or baselines edited, or `skip`, `xfail`, `noqa`, `type: ignore` added? Each needs an explicit justification in the PR. |
 | `docs/`, `README.md`, `.claude/skills/` | Do the docs match the code after this change (versions, flags, layout, ADR index)? Are drafts kept in `docs/design/` and not presented as rules? |
 | Any user-visible change | Is there an entry under `## [Unreleased]` in `CHANGELOG.md` (INV-13)? |
-| Any runtime change | Was an offline end-to-end run done in addition to unit tests (fake endpoint or stub agent), and is it described in the PR? |
+| Any runtime change | Was an offline end-to-end run done in addition to unit tests (`agenttrial build` then `run` with the starter, and a container blueprint from the catalog when containers are touched), and is it described in the PR? |
 | Every file | Anything private: personal info, employer, private project or repo names, local paths, secrets (INV-11)? The hygiene test covers known patterns; still read the diff. |
 
 For a **release**, also check: the version in `pyproject.toml` and `uv.lock` is bumped, `[Unreleased]` entries are moved under the new version, and the tag to be pushed matches the package version.

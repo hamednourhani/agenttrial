@@ -1,0 +1,14 @@
+kind: Suite
+version: v2
+name: orders-go
+spec:
+  description: Two small tasks. The agent writes a Go program; hidden scenarios check it.
+  blueprint: orders-go-blueprint     # how it runs: flow, stages and environments live there
+  tasks:
+    - {id: task_01, file: tasks/task_01.md}
+    - {id: task_02, file: tasks/task_02.md}
+  files:                             # placed in the workspace before the first task
+    - {from: prompts,                to: prompts}
+    - {from: files/scenarios,   to: scenarios}
+    - {from: files/run-all.sh,  to: scripts/run-all.sh}
+    - {from: files/make_report.py, to: scripts/make_report.py}

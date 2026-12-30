@@ -32,8 +32,18 @@ def _git(repo: Path, *args: str) -> str:
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     _git(tmp_path, "init", "-q")
-    _git(tmp_path, "-c", "user.name=t", "-c", "user.email=t@example.com",
-         "commit", "-q", "--allow-empty", "-m", "init")
+    _git(
+        tmp_path,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.com",
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-m",
+        "init",
+    )
     monkeypatch.chdir(tmp_path)
     return tmp_path
 
@@ -60,8 +70,18 @@ def test_pr_create_blocked_without_pass_then_allowed_for_head_only(repo: Path) -
     (git_dir / "gatekeep-pass").write_text(_git(repo, "rev-parse", "HEAD") + "\n")
     assert hook.check(_payload("gh pr create --fill")) == (0, "")
 
-    _git(repo, "-c", "user.name=t", "-c", "user.email=t@example.com",
-         "commit", "-q", "--allow-empty", "-m", "next")
+    _git(
+        repo,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.com",
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-m",
+        "next",
+    )
     assert hook.check(_payload("gh pr create --fill"))[0] == hook.BLOCK
 
 
@@ -76,7 +96,10 @@ def test_hook_script_exit_codes_via_stdin(repo: Path) -> None:
     assert run.returncode == 2
     assert "gatekeeper" in run.stderr
     ok = subprocess.run(
-        [sys.executable, str(HOOK_PATH)], input="not json", capture_output=True, text=True,
+        [sys.executable, str(HOOK_PATH)],
+        input="not json",
+        capture_output=True,
+        text=True,
         check=False,
     )
     assert ok.returncode == 0

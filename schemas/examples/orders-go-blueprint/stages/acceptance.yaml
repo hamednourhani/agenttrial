@@ -1,0 +1,9 @@
+kind: Stage
+version: v1
+name: acceptance
+title: Hidden scenarios
+spec:
+  environment: go-image
+  run:
+    command: [sh, /workspace/scripts/run-all.sh]
+  retry: {max_attempts: 2, when: [error, timeout]}   # applied by the runner; the stage never sees it

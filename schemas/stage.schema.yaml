@@ -1,0 +1,70 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: urn:agenttrial:schema:stage:v1
+title: Stage (v1)
+description: >-
+  What to run and where. A stage file grants NO access (the flow does) and
+  knows no role. What a stage runs is its `run` block, which the runner never
+  looks inside.
+type: object
+additionalProperties: false
+required: [kind, version, name, spec]
+properties:
+  kind: {const: Stage}
+  version: {const: v1}
+  name:
+    description: Unique slug. Also the file name and the name used in the flow.
+    type: string
+    pattern: "^[a-z0-9][a-z0-9_-]{0,62}$"
+  title:
+    description: Optional human label, for display only. May repeat.
+    type: string
+  spec:
+    type: object
+    additionalProperties: false
+    required: [run]
+    properties:
+      description: {type: string}
+      environment:
+        description: >-
+          A name (an Environment file) or an inline environment spec. Omitted
+          means the host. The runner reads only this: it picks the component
+          that runs the stage.
+        oneOf:
+          - type: string
+          - type: object
+      run:
+        description: >-
+          How to run the stage. OPAQUE to the runner: it is handed to the stage's
+          environment, which checks it against its own rules (a process
+          environment takes `command`, `env`, `pass_env`; the container one adds
+          `network` and `limits`). A treatment changes it by a deep merge.
+        type: object
+      timeout_seconds:
+        description: >-
+          The runner's own clock for one attempt. An attempt over it is recorded
+          as a timeout (an infrastructure error, never a task failure).
+        type: integer
+        minimum: 1
+      retry:
+        description: >-
+          Applied by the RUNNER, never seen by the stage. Re-runs the stage when it
+          could not run properly. A fail result is never retried. Default: no retry.
+        type: object
+        additionalProperties: false
+        required: [max_attempts]
+        properties:
+          max_attempts: {type: integer, minimum: 1}
+          when:
+            description: >-
+              Which outcomes are retried. Not named 'on' because YAML 1.1 reads a
+              bare on as true.
+            type: array
+            items: {enum: [error, timeout]}
+            uniqueItems: true
+      unenforced:
+        description: >-
+          Explicit, recorded opt-out for scopes the environment cannot enforce.
+          Printed in the plan and written to the run log and the report.
+        type: array
+        items: {enum: [read, write]}
+        uniqueItems: true

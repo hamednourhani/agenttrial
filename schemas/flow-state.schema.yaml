@@ -1,0 +1,70 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: urn:agenttrial:schema:flow-state:v1
+title: Flow state (v1)
+description: >-
+  What the runner needs to continue a run. Authoritative and separate from the
+  logs: logs can be off, changed or deleted and the run still resumes. Written
+  atomically (temp file, then rename), before a stage starts and after it ends.
+type: object
+additionalProperties: false
+required: [kind, version, name, spec]
+properties:
+  kind: {const: FlowState}
+  version: {const: v1}
+  name:
+    description: The run name.
+    type: string
+    pattern: "^[a-z0-9][a-z0-9_-]{0,62}$"
+  spec:
+    type: object
+    additionalProperties: false
+    required: [frozen_hash, task, tasks_done, task_elapsed_seconds, stages]
+    properties:
+      frozen_hash:
+        description: Hash of the compiled, frozen flow and arm. A resume with another hash is refused.
+        type: string
+        pattern: "^[0-9a-f]{8,128}$"
+      task: {type: string, description: The task in progress.}
+      tasks_done:
+        type: array
+        items: {type: string}
+      position:
+        description: The stage in progress or next, or null when the task is complete.
+        type: [string, "null"]
+      task_elapsed_seconds:
+        description: Active time spent on the current task (not wall-clock since the start).
+        type: number
+        minimum: 0
+      stop_reason:
+        description: Set when a blind brake ended the task.
+        enum: [task_timeout, max_tries, stage_error]
+      stalled:
+        description: A loop gave up or a brake ended it inside a loop. The run stopped (resumable).
+        type: boolean
+      tries:
+        description: Tries started so far in the current task, by loop id (loop-1, loop-2, ...).
+        type: object
+        additionalProperties: {type: integer, minimum: 0}
+      base_commit:
+        description: Commit at the start of the task; a stalled task restarts from it.
+        type: string
+      last_commit:
+        description: Git commit of the last snapshot (git lives in the runner's folder, not the workspace).
+        type: string
+      stages:
+        description: Per-stage progress for the current task, keyed by stage name.
+        type: object
+        additionalProperties:
+          type: object
+          additionalProperties: false
+          required: [attempts, status]
+          properties:
+            attempts:
+              description: Counted when an attempt STARTS, so a crash during it still counts.
+              type: integer
+              minimum: 0
+            status: {enum: [pending, running, pass, fail, error, skipped]}
+            runs:
+              description: Times the stage started in this task; it is the stage's try number.
+              type: integer
+              minimum: 0

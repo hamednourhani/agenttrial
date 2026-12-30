@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (merged 2026-12-28)
 - **Date:** 2026-12-28
-- **Enforced by:** `tests/compat/test_published_runs_stay_readable.py`, `tests/schemas/test_schema_forward_backward.py`, `tests/architecture/test_core_ratchets.py`, `test_a_new_language_runs_a_whole_experiment_through_public_contracts`. The PR that implements this ADR adds three more tests, named under Decision item 11.
+- **Enforced by:** review-only. This ADR described the 0.x adapters and `treatment/v5`; both were removed in 1.0 ([ADR-0021](0021-release-1-0-0-and-deprecation.md)), and the tests named here went with them.
 
 ## Context
 `TreatmentSpec` (`contracts/types.py`) carries settings that belong to one agent adapter: `provider`, `base_url`, `base_url_label`, `base_url_sha256`, `api_key_env`, `temperature`, `reasoning_effort`, `prompt_template_version`, `prompt_sha256`, `tool_set_version`, `tool_schema_sha256`, `stub_script_sha256` and `pricing` (`PricingSnapshot`). The treatment schema went `v2 -> v3 -> v4` in one day, once for an agent setting (`reasoning_effort`, ADR-0008). The Wave 1 roadmap ([RFC-0002](../design/0002-capability-roadmap.md) Pillar B) adds prompt caching, cache-write pricing and tool profiles, which would bump the core schema again. This breaks INV-03 ([RFC-0003](../design/0003-agent-context-and-governance.md) leak 1).

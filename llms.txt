@@ -1,26 +1,41 @@
 # agenttrial
 
-> Controlled, reproducible, longitudinal A/B experiment runner for AI coding setups.
+> Runs a flow of stages over many tasks, records exactly what happened, and compares setups (arms). The flow is data (YAML). A suite names a blueprint (how it runs); ready-made blueprints are in the agenttrial-blueprints repository; `agenttrial build` comes before `run`.
 
-## For Users & Their AI Agents
-- [README.md](README.md) - Overview, offline quickstart, real API example, navigation table
-- [docs/agents/using-agenttrial.md](docs/agents/using-agenttrial.md) - Operator playbook (`agenttrial guide using`): create, resume, fork, exit codes, troubleshooting
-- [docs/agents/authoring-suites.md](docs/agents/authoring-suites.md) - Suite authoring loop, `handle()` protocol, mutation testing
-- [docs/agents/analyzing-runs.md](docs/agents/analyzing-runs.md) - Reading `run-log.jsonl` and interpreting results honestly
-- [.claude/skills/suite-design/SKILL.md](.claude/skills/suite-design/SKILL.md) - Interactive skill: design an experiment and write a validated Suite Pack
-- [.claude/skills/run-experiment/SKILL.md](.claude/skills/run-experiment/SKILL.md) - Interactive skill: run, monitor, resume, report, and analyse
-- [docs/guides/experiments.md](docs/guides/experiments.md) - Step-by-step experiment recipes
-- [docs/guides/suite-authoring.md](docs/guides/suite-authoring.md) - Treatment-neutral Suite Pack rules
+## Get started
+- [README.md](README.md) - What the tool does, what it looks like, links to everything
+- [docs/start/install.md](docs/start/install.md) - Install with pip, uv or from a clone; get the blueprints
+- [docs/start/quickstart.md](docs/start/quickstart.md) - A free first run in five minutes (no model, no Docker)
+
+## How-to guides
+- [docs/how-to/run-an-experiment.md](docs/how-to/run-an-experiment.md) - A real run with a model on a ready-made blueprint
+- [docs/how-to/compare-setups.md](docs/how-to/compare-setups.md) - Arms: one change against a control, replicates
+- [docs/how-to/resume-a-run.md](docs/how-to/resume-a-run.md) - Continue after a stall or crash; exit codes; task ranges
+- [docs/how-to/fork-a-run.md](docs/how-to/fork-a-run.md) - Start a new run from another run's code
+- [docs/how-to/read-the-results.md](docs/how-to/read-the-results.md) - Status, the report, record.jsonl queries, honest reading
+- [docs/how-to/design-a-suite.md](docs/how-to/design-a-suite.md) - Tasks, brief, hidden checks, free proof
+- [docs/how-to/make-a-blueprint.md](docs/how-to/make-a-blueprint.md) - Flow, stages, programs, environments
+- [docs/how-to/use-an-ai-assistant.md](docs/how-to/use-an-ai-assistant.md) - The three skills and what to say
+
+## For AI assistants
+- [docs/agents/using-agenttrial.md](docs/agents/using-agenttrial.md) - Operator playbook: create, resume, fork, exit codes
+- [docs/agents/authoring-suites.md](docs/agents/authoring-suites.md) - Suite authoring loop and the handle() protocol
+- [docs/agents/analyzing-runs.md](docs/agents/analyzing-runs.md) - Reading results honestly
+- [.claude/skills/suite-design/SKILL.md](.claude/skills/suite-design/SKILL.md) - Interactive skill: design an experiment and write a validated suite (starts from the blueprint)
+- [.claude/skills/blueprint-design/SKILL.md](.claude/skills/blueprint-design/SKILL.md) - Interactive skill: pick, clone, adjust or create a blueprint (how an experiment runs)
+- [.claude/skills/run-experiment/SKILL.md](.claude/skills/run-experiment/SKILL.md) - Interactive skill: run, monitor, resume, report, analyse
 
 ## Reference
-- [docs/GLOSSARY.md](docs/GLOSSARY.md) - Exact definitions of all core terms
-- [docs/reference/cli.md](docs/reference/cli.md) - CLI commands, flags, `--json` shapes, exit codes
-- [docs/reference/schemas.md](docs/reference/schemas.md) - All 5 JSON Schemas, examples, `PathScrubber` rules
-- [docs/reference/observability.md](docs/reference/observability.md) - Console, `.logs/`, `.state.json`, no silent degradation
-- [docs/reference/contracts.md](docs/reference/contracts.md) - `Protocol` contracts, factories, scripted `stub` agent
+- [docs/reference/cli.md](docs/reference/cli.md) - Every command and flag with examples, exit codes, what lands on disk
+- [docs/reference/files.md](docs/reference/files.md) - Every file kind with an example and its fields
+- [docs/reference/observability.md](docs/reference/observability.md) - What a run records, scrubbing, every check code
+- [docs/GLOSSARY.md](docs/GLOSSARY.md) - What each term means
+- [schemas/README.md](schemas/README.md) - The YAML kinds and their schemas
+- [blueprints/starter/README.md](blueprints/starter/README.md) - The dummy blueprint that ships with the tool
 
-## Architecture & Contributors
-- [AGENTS.md](AGENTS.md) - Contributor rules, enforcement, doc routing table
-- [docs/architecture.md](docs/architecture.md) - Pipeline, lifecycle, threat model, repo layout
-- [docs/roadmap.md](docs/roadmap.md) - Deferred Phase 2+ items and non-goals
-- [docs/adr/README.md](docs/adr/README.md) - Architecture Decision Records (ADR-0001 to ADR-0012)
+## Concepts, Architecture & Contributors
+- [docs/concepts/loops.md](docs/concepts/loops.md) - How loops and nested loops repeat stages, good and bad cases
+- [AGENTS.md](AGENTS.md) - Contributor rules, invariants, doc routing table
+- [docs/architecture.md](docs/architecture.md) - The model, the runner, access, experiments, threat model, layout
+- [docs/roadmap.md](docs/roadmap.md) - What is open and what is not a goal
+- [docs/adr/README.md](docs/adr/README.md) - Architecture Decision Records (ADR-0001 to ADR-0024)
