@@ -5,15 +5,17 @@
 [![Python](https://img.shields.io/pypi/pyversions/agenttrial)](https://pypi.org/project/agenttrial/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Find out, with evidence, whether a change to your AI coding setup actually helps.**
+**Find out, with evidence, whether a change to your AI workflow actually helps.**
 
-`agenttrial` gives an AI coding agent the same tasks, one after another, under different setups (a model, a guide, a setting). It checks the work with tests the agent cannot see, and it records everything that happened. You compare setups on facts, not on impressions.
+`agenttrial` is an experiment runner for AI workflows. It sends the same series of tasks through a workflow (an agent, a chain of steps, a pipeline) under different setups (a model, a prompt, a guide, a setting). It checks every result with hidden checks the workflow cannot see, and it records everything that happened. You compare setups on facts, not on impressions.
+
+The tool does not care what the workflow does: the steps, the checks and the numbers to collect are yours to define. Ready-made examples build software with a coding agent.
 
 **[Install](docs/start/install.md)** | **[Quick start: a free run in 5 minutes](docs/start/quickstart.md)** | **[All docs](docs/README.md)**
 
 ## The question it answers
 
-*Does adding a coding guide help a model keep a growing project working?*
+*Does adding a coding guide help a model grow a project while keeping good code structure and quality?*
 
 Two setups, called **arms**, work on the same tasks with the same hidden checks. The only difference is what you chose to change. You read the two reports side by side and decide.
 
