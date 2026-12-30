@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-30
+
+Progress lines and a better `status`; no schema or flow change, runs of 1.0.0 stay readable.
+
 ### Changed
 
 - **`agenttrial status` says where a run is.** `stub:run-01 finished, 2 of 2 tasks done`, or `a:run-01 running task_03 (loop-1 try 2), 2 of 23 tasks done`. Before it printed only the state and a count (`partial 11 unit(s)`). `--json` gains `tasks_total`, `task` and `tries`.
