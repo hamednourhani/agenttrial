@@ -11,7 +11,7 @@
 
 The tool does not care what the workflow does: the steps, the checks and the numbers to collect are yours to define. Ready-made examples build software with a coding agent.
 
-**[Install](docs/start/install.md)** | **[Quick start: a free run in 5 minutes](docs/start/quickstart.md)** | **[All docs](docs/README.md)**
+**[Install](https://github.com/hamednourhani/agenttrial/blob/main/docs/start/install.md)** | **[Quick start: a free run in 5 minutes](https://github.com/hamednourhani/agenttrial/blob/main/docs/start/quickstart.md)** | **[All docs](https://github.com/hamednourhani/agenttrial/blob/main/docs/README.md)**
 
 ## The question it answers
 
@@ -68,14 +68,14 @@ The names in this picture belong to one ready-made blueprint. The tool knows non
 
 ## What you get
 
-- **Fair comparisons.** Every arm runs on the same frozen tasks and checks, and an arm never changes once it has run. [Compare two setups](docs/how-to/compare-setups.md)
-- **Hidden checks stay hidden.** Each step runs in its own container and sees only the folders it is allowed to see. [Access and isolation](docs/architecture.md#8-access-and-isolation)
-- **Any flow you can describe.** An agent, a build check, a gate, a reviewer, loops inside loops: all are files, and the tool does not change. [Make a blueprint](docs/how-to/make-a-blueprint.md)
+- **Fair comparisons.** Every arm runs on the same frozen tasks and checks, and an arm never changes once it has run. [Compare two setups](https://github.com/hamednourhani/agenttrial/blob/main/docs/how-to/compare-setups.md)
+- **Hidden checks stay hidden.** Each step runs in its own container and sees only the folders it is allowed to see. [Access and isolation](https://github.com/hamednourhani/agenttrial/blob/main/docs/architecture.md#8-access-and-isolation)
+- **Any flow you can describe.** An agent, a build check, a gate, a reviewer, loops inside loops: all are files, and the tool does not change. [Make a blueprint](https://github.com/hamednourhani/agenttrial/blob/main/docs/how-to/make-a-blueprint.md)
 - **Any model.** Anything behind an OpenAI-compatible endpoint. The key stays in your shell.
-- **Honest numbers.** Tries, stalls, errors, tokens and cost are recorded as they happened, and the report leaves the verdict to you. [Read the results](docs/how-to/read-the-results.md)
-- **Safe stops.** A stalled or crashed run continues with the same command, and no finished task runs twice. A new run can start from any finished task. [Resume](docs/how-to/resume-a-run.md) | [Fork](docs/how-to/fork-a-run.md)
+- **Honest numbers.** Tries, stalls, errors, tokens and cost are recorded as they happened, and the report leaves the verdict to you. [Read the results](https://github.com/hamednourhani/agenttrial/blob/main/docs/how-to/read-the-results.md)
+- **Safe stops.** A stalled or crashed run continues with the same command, and no finished task runs twice. A new run can start from any finished task. [Resume](https://github.com/hamednourhani/agenttrial/blob/main/docs/how-to/resume-a-run.md) | [Fork](https://github.com/hamednourhani/agenttrial/blob/main/docs/how-to/fork-a-run.md)
 - **Nothing private in the results.** Local paths and secrets are hidden in everything saved, so results can be shared.
-- **An AI assistant can do the work.** Three skills design a suite, pick a blueprint and run the experiment. [Use an AI assistant](docs/how-to/use-an-ai-assistant.md)
+- **An AI assistant can do the work.** Three skills design a suite, pick a blueprint and run the experiment. [Use an AI assistant](https://github.com/hamednourhani/agenttrial/blob/main/docs/how-to/use-an-ai-assistant.md)
 
 ## Ready-made blueprints
 
@@ -85,31 +85,31 @@ Blueprints for Python, Go, Java and TypeScript are in [agenttrial-blueprints](ht
 
 | Part | What it is | Who makes it |
 | --- | --- | --- |
-| **Suite** | the content: tasks in order, a public brief, the hidden checks | you, or [an assistant](docs/how-to/use-an-ai-assistant.md) ([design a suite](docs/how-to/design-a-suite.md)) |
-| **Blueprint** | the machinery: the flow, its stages, where they run, their programs | pick a ready-made one, or [make one](docs/how-to/make-a-blueprint.md) |
-| **Arm** | one setup to test: a folder saying what is different | you ([compare two setups](docs/how-to/compare-setups.md)) |
+| **Suite** | the content: tasks in order, a public brief, the hidden checks | you, or [an assistant](https://github.com/hamednourhani/agenttrial/blob/main/docs/how-to/use-an-ai-assistant.md) ([design a suite](https://github.com/hamednourhani/agenttrial/blob/main/docs/how-to/design-a-suite.md)) |
+| **Blueprint** | the machinery: the flow, its stages, where they run, their programs | pick a ready-made one, or [make one](https://github.com/hamednourhani/agenttrial/blob/main/docs/how-to/make-a-blueprint.md) |
+| **Arm** | one setup to test: a folder saying what is different | you ([compare two setups](https://github.com/hamednourhani/agenttrial/blob/main/docs/how-to/compare-setups.md)) |
 | **Experiment** | one suite and one blueprint, built once, with all its arms and runs | `agenttrial build`, then `agenttrial run` per arm |
 
-How the parts connect, and why the runner stays small: [architecture](docs/architecture.md). All the words: [glossary](docs/GLOSSARY.md).
+How the parts connect, and why the runner stays small: [architecture](https://github.com/hamednourhani/agenttrial/blob/main/docs/architecture.md). All the words: [glossary](https://github.com/hamednourhani/agenttrial/blob/main/docs/GLOSSARY.md).
 
 ## Start here
 
 | | |
 | --- | --- |
-| **Get started** | [Install](docs/start/install.md), [Quick start](docs/start/quickstart.md) |
-| **How-to guides** | [Run an experiment](docs/how-to/run-an-experiment.md), [Compare two setups](docs/how-to/compare-setups.md), [Resume a run](docs/how-to/resume-a-run.md), [Fork a run](docs/how-to/fork-a-run.md), [Read the results](docs/how-to/read-the-results.md), [Design a suite](docs/how-to/design-a-suite.md), [Make a blueprint](docs/how-to/make-a-blueprint.md), [Use an AI assistant](docs/how-to/use-an-ai-assistant.md) |
-| **Reference** | [Commands](docs/reference/cli.md), [Files](docs/reference/files.md), [What a run records](docs/reference/observability.md), [Glossary](docs/GLOSSARY.md) |
-| **Concepts and design** | [Architecture](docs/architecture.md), [How loops work](docs/concepts/loops.md), [Design decisions](docs/adr/README.md), [Proof runs](docs/proof-runs.md), [Roadmap](docs/roadmap.md) |
+| **Get started** | [Install](https://github.com/hamednourhani/agenttrial/blob/main/docs/start/install.md), [Quick start](https://github.com/hamednourhani/agenttrial/blob/main/docs/start/quickstart.md) |
+| **How-to guides** | [Run an experiment](https://github.com/hamednourhani/agenttrial/blob/main/docs/how-to/run-an-experiment.md), [Compare two setups](https://github.com/hamednourhani/agenttrial/blob/main/docs/how-to/compare-setups.md), [Resume a run](https://github.com/hamednourhani/agenttrial/blob/main/docs/how-to/resume-a-run.md), [Fork a run](https://github.com/hamednourhani/agenttrial/blob/main/docs/how-to/fork-a-run.md), [Read the results](https://github.com/hamednourhani/agenttrial/blob/main/docs/how-to/read-the-results.md), [Design a suite](https://github.com/hamednourhani/agenttrial/blob/main/docs/how-to/design-a-suite.md), [Make a blueprint](https://github.com/hamednourhani/agenttrial/blob/main/docs/how-to/make-a-blueprint.md), [Use an AI assistant](https://github.com/hamednourhani/agenttrial/blob/main/docs/how-to/use-an-ai-assistant.md) |
+| **Reference** | [Commands](https://github.com/hamednourhani/agenttrial/blob/main/docs/reference/cli.md), [Files](https://github.com/hamednourhani/agenttrial/blob/main/docs/reference/files.md), [What a run records](https://github.com/hamednourhani/agenttrial/blob/main/docs/reference/observability.md), [Glossary](https://github.com/hamednourhani/agenttrial/blob/main/docs/GLOSSARY.md) |
+| **Concepts and design** | [Architecture](https://github.com/hamednourhani/agenttrial/blob/main/docs/architecture.md), [How loops work](https://github.com/hamednourhani/agenttrial/blob/main/docs/concepts/loops.md), [Design decisions](https://github.com/hamednourhani/agenttrial/blob/main/docs/adr/README.md), [Proof runs](https://github.com/hamednourhani/agenttrial/blob/main/docs/proof-runs.md), [Roadmap](https://github.com/hamednourhani/agenttrial/blob/main/docs/roadmap.md) |
 | **Related repositories** | [agenttrial-blueprints](https://github.com/hamednourhani/agenttrial-blueprints) (blueprints and example suites), [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites) (real suites), [agenttrial-runs](https://github.com/hamednourhani/agenttrial-runs) (published runs) |
 
 ## Upgrading from 0.x
 
-Version 1 does not read runs made by 0.x: it names them and refuses. Open them with 0.7.x. A 0.x suite must be written again for a blueprint (a migration helper is planned). See the [changelog](CHANGELOG.md).
+Version 1 does not read runs made by 0.x: it names them and refuses. Open them with 0.7.x. A 0.x suite must be written again for a blueprint (a migration helper is planned). See the [changelog](https://github.com/hamednourhani/agenttrial/blob/main/CHANGELOG.md).
 
 ## Contributing
 
-Start with [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md): setup, the rules every change follows, tests and `scripts/check.sh`. Notable changes are in [CHANGELOG.md](CHANGELOG.md).
+Start with [CONTRIBUTING.md](https://github.com/hamednourhani/agenttrial/blob/main/CONTRIBUTING.md) and [AGENTS.md](https://github.com/hamednourhani/agenttrial/blob/main/AGENTS.md): setup, the rules every change follows, tests and `scripts/check.sh`. Notable changes are in [CHANGELOG.md](https://github.com/hamednourhani/agenttrial/blob/main/CHANGELOG.md).
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/hamednourhani/agenttrial/blob/main/LICENSE).

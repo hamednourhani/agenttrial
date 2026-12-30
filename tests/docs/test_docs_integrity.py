@@ -122,6 +122,32 @@ def test_all_relative_links_and_anchors_resolve() -> None:
     assert not broken, f"Broken relative links/anchors: {broken}"
 
 
+_REPO_BLOB = "https://github.com/hamednourhani/agenttrial/blob/main/"
+
+
+def test_readme_links_are_absolute_and_point_at_files_that_exist() -> None:
+    """PyPI shows the README as text and does not resolve relative links, so they would 404."""
+    relative: list[str] = []
+    missing: list[str] = []
+    anchor_cache: dict[Path, set[str]] = {}
+    for line in _strip_fenced_blocks((REPO_ROOT / "README.md").read_text(encoding="utf-8")):
+        for match in _MD_LINK_RE.finditer(line):
+            target = match.group(1)
+            if target.startswith(_REPO_BLOB):
+                path_part, _, fragment = target[len(_REPO_BLOB) :].partition("#")
+                dest = REPO_ROOT / unquote(path_part)
+                if not dest.exists():
+                    missing.append(target)
+                elif fragment and dest.suffix == ".md":
+                    anchors = anchor_cache.setdefault(dest, _heading_anchors(dest))
+                    if fragment not in anchors:
+                        missing.append(target)
+            elif not target.startswith(("http://", "https://", "mailto:", "#")):
+                relative.append(target)
+    assert not relative, f"README links that break on PyPI (make them absolute): {relative}"
+    assert not missing, f"README links to files or anchors that do not exist: {missing}"
+
+
 def test_documented_agenttrial_bash_commands_parse() -> None:
     parser = _build_reference_cli_parser()
     doc_files = [REPO_ROOT / "README.md", *sorted((REPO_ROOT / "docs").rglob("*.md"))]
