@@ -11,6 +11,7 @@ import importlib.metadata
 import json
 import logging
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -99,7 +100,31 @@ def _confirm(args: argparse.Namespace) -> Any:
     return ask
 
 
+def _show_progress() -> Callable[[], None]:
+    """Print the runner's progress lines on standard error; returns the function that stops it."""
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setFormatter(logging.Formatter("%(asctime)s %(message)s", "%H:%M:%S"))
+    log = logging.getLogger("agenttrial.flow")
+    previous = log.level
+    log.addHandler(handler)
+    log.setLevel(logging.INFO)
+
+    def stop() -> None:
+        log.removeHandler(handler)
+        log.setLevel(previous)
+
+    return stop
+
+
 def _run(args: argparse.Namespace) -> int:
+    stop = _show_progress()
+    try:
+        return _run_shown(args)
+    finally:
+        stop()
+
+
+def _run_shown(args: argparse.Namespace) -> int:
     req = RunRequest(
         runs_root=Path(args.runs_root),
         experiment_id=args.experiment,
@@ -129,6 +154,16 @@ def _run(args: argparse.Namespace) -> int:
     return out.exit_code
 
 
+def _status_line(r: dict[str, Any]) -> str:
+    """`stub:run-01 running task_03 (loop-1 try 2), 2 of 23 tasks done`."""
+    done = len([u for u in r["tasks_done"] if u not in ("setup", "finish")])
+    where = ""
+    if r["task"]:
+        tries = ", ".join(f"{loop} try {n}" for loop, n in r["tries"].items())
+        where = f" {r['task']}" + (f" ({tries})" if tries else "")
+    return f"{r['arm']}:{r['run_id']} {r['state']}{where}, {done} of {r['tasks_total']} tasks done"
+
+
 def _status(args: argparse.Namespace) -> int:
     try:
         exp, prov = open_experiment(Path(args.runs_root) / args.experiment)
@@ -140,9 +175,7 @@ def _status(args: argparse.Namespace) -> int:
         for arm in exp.arms()
         for run_id in exp.runs(arm)
     ]
-    text = "\n".join(
-        f"{r['arm']}:{r['run_id']} {r['state']} {len(r['tasks_done'])} unit(s)" for r in runs
-    )
+    text = "\n".join(_status_line(r) for r in runs)
     _emit(args, {"experiment": args.experiment, "runs": runs}, text or "no runs")
     return 0
 

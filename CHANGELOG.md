@@ -6,9 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **`agenttrial status` says where a run is.** `stub:run-01 finished, 2 of 2 tasks done`, or `a:run-01 running task_03 (loop-1 try 2), 2 of 23 tasks done`. Before it printed only the state and a count (`partial 11 unit(s)`). `--json` gains `tasks_total`, `task` and `tries`.
+- **Fewer false "secret" findings on ordinary code.** The key-prefix shape needs a real prefix separator (`sk-`, `sk_`, `ghp_`, `xoxb-`, `AKIA` with 16 more characters, and so on), so identifiers such as `skipWhitespace` or `skuOrderRulesResult` are no longer reported; the `assignment` shape skips an unquoted lowercase-or-camelCase value without a digit (`IdempotencyKey: idempotencyKey`) but still hides quoted values, values with a digit and `NAME=value` lines of upper-case variable names.
+
+### Removed
+
+- A branch in `flowio/running.py` for a check code (`PASS_ENV_UNSET`) that nothing raises.
+
 ### Fixed
 
-- **Docs, after an outside review of 1.0.0:** a stage `error` inside a loop is exit `7` (infrastructure error), not `6`; `--max-tries` replaces the limit of every loop, nested ones too (up to N x N turns); `--tasks` accepts one task id and its start and end rules are listed; `max_duration_ms` belongs to a scenario, not a step; `run_hook` and `INVARIANT_HOOK` work only in the Python blueprint; whole numbers must be written without a decimal point in non-Python programs; the report has no `cost` column when no stage reported cost; `scenarios.md` no longer claims digest pinning or inherited-task rows; `record.jsonl` lists the `forked` event and the `unenforced` field.
+- **`run` printed no progress.** The docs promised a progress line per finished task, but the command printed only the plan and the last line, so a long run looked silent until it ended. It now prints, on standard error, a line for every stage that ends and one for every finished task ([what you see while it runs](docs/reference/observability.md#2-what-you-see-while-it-runs)).
+- **Docs, after an outside review of 1.0.0:** a stage `error` inside a loop is exit `7` (infrastructure error), not `6`; `--max-tries` replaces the limit of every loop, nested ones too (up to N x N turns); `--tasks` accepts one task id and its start and end rules are listed; `max_duration_ms` belongs to a scenario, not a step; `run_hook` and `INVARIANT_HOOK` work only in the Python blueprint; whole numbers must be written without a decimal point in non-Python programs; the report has no `cost` column when no stage reported cost; `scenarios.md` no longer claims digest pinning or inherited-task rows; `record.jsonl` lists the `forked` event and the `unenforced` field; a `--tasks` range never runs the `finish` steps of a flow, even when it ends at the last task.
 
 ## [1.0.0] - 2026-12-30
 

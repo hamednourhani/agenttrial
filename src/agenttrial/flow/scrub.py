@@ -23,7 +23,12 @@ _SECRET_NAME = re.compile(r"(?i)key|token|secret|passw")
 _SHAPES: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "key-prefix",
-        re.compile(r"\b(?:sk|pk|rk|ghp|gho|ghs|glpat|xox[abprs]|AKIA|AIza)[-_A-Za-z0-9]{12,}"),
+        # a prefix with its separator (`sk-`, `ghp_`), or a fixed-shape key: not any word that
+        # starts with `sk` (`skipWhitespace`, `skuOrderRulesResult`)
+        re.compile(
+            r"\b(?:(?:sk|pk|rk)[-_]|ghp_|gho_|ghs_|glpat-|xox[abprs]-)[A-Za-z0-9_-]{12,}"
+            r"|\bAKIA[0-9A-Z]{16}\b|\bAIza[0-9A-Za-z_-]{35}\b"
+        ),
     ),
     ("bearer", re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{12,}")),
     ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}")),
@@ -40,6 +45,14 @@ _SHAPES: tuple[tuple[str, re.Pattern[str]], ...] = (
         re.compile(r"\b(?=[A-Za-z0-9+/_-]*\d)(?=[A-Za-z0-9+/_-]*[g-zG-Z])[A-Za-z0-9+/_-]{40,}\b"),
     ),
 )
+
+
+def _looks_like_a_secret_value(m: re.Match[str]) -> bool:
+    """`name = value` is hidden when the value is quoted, has a digit, or the name is an
+    environment-style one (`API_KEY`). A bare word after a `key` field in code is not."""
+    name = m.group(0)[: m.start("sep") - m.start(0)]
+    quoted = any(c in m.group("sep") for c in "\"'")
+    return quoted or any(c.isdigit() for c in m.group("value")) or name == name.upper()
 
 
 @dataclass(frozen=True)
@@ -110,9 +123,12 @@ class Scrubber:
             hits = [0]
 
             def hide(m: re.Match[str], label: str = label, hits: list[int] = hits) -> str:
-                hits[0] += 1
                 if label == "assignment":
+                    if not _looks_like_a_secret_value(m):
+                        return m.group(0)  # code such as `IdempotencyKey: idempotencyKey`
+                    hits[0] += 1
                     return m.group(0).replace(m.group("value"), "[secret]")
+                hits[0] += 1
                 return "[secret]"
 
             text = shape.sub(hide, text)
