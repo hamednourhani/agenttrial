@@ -1,79 +1,262 @@
 # Architecture
 
-This page explains how `agenttrial` works: what a flow is, how the runner executes it, what a stage can see, how an experiment is created and frozen, how resume and fork behave, what the threat model covers, and how the repository is laid out. Read it top to bottom once. Terms are defined in the [glossary](GLOSSARY.md). The reasons behind each choice are in the ADRs (0001-0024) and in the design record [RFC-0004](design/0004-flow-runner-and-stage-model.md).
+The high-level design of `agenttrial`: what the parts are, who owns what, and how they connect. It does not repeat the how-to pages. For commands see the [reference](reference/cli.md); for the words see the [glossary](GLOSSARY.md); for why each choice was made see the [ADRs](adr/README.md) (0001-0024) and the design record [RFC-0004](design/0004-flow-runner-and-stage-model.md).
 
-## 1. What it is
+## 1. The idea in one picture
 
-`agenttrial` runs a **flow** (a list of **stages**) for every **task** of a **suite**, records exactly what each stage wrote, and lets you compare setups (**arms**) of the same flow. The flow is data: YAML files. The runner does not know what a stage does. "Agent", "gate", "smoke check", "judge" and "report" are just stages.
+`agenttrial` is a small, blind **runner** that executes a **flow** (stages in order, with loops) for every task of a suite, and records exactly what happened. Everything that gives the experiment its meaning (what a stage does, which language, which model, what counts as a pass) lives **outside** the runner, in files and programs you can swap.
 
-A suite holds only the content of an experiment (tasks, hidden checks, brief) and **names a blueprint**; the blueprint holds how it runs (flow, stages, environments, the programs and images). The tool ships one dummy blueprint, [starter](../blueprints/starter/README.md); the ready-made ones (for example an agent that builds a program task by task while hidden scenarios are re-run after every task) are in the `agenttrial-blueprints` repository.
+```mermaid
+flowchart TB
+    subgraph you["What you write"]
+        SU["Suite<br/>tasks, hidden checks, brief"]
+        AR["Arm (treatment)<br/>what differs in one setup"]
+    end
+    subgraph bp["Blueprint: how this kind of experiment runs"]
+        FL["Flow<br/>stages in order, loops, who may see what"]
+        ST["Stage files<br/>command, environment, time limit"]
+        EN["Environment files<br/>host or container, image"]
+        PR["Programs and images<br/>the code a stage runs"]
+    end
+    subgraph tool["agenttrial: the tool"]
+        CO["Compiler<br/>checks that the pieces fit"]
+        RU["Runner<br/>runs the flow, records, resumes"]
+        EC["Environment components<br/>host, container"]
+    end
+    SU --> CO
+    AR --> CO
+    FL --> CO
+    ST --> CO
+    EN --> CO
+    CO --> RU
+    RU --> EC
+    EC --> PR
+```
 
-It is not a coding agent, not a hosted service, and not a repository of benchmark suites (suites live in their own repositories).
+Three rules shape the whole design:
 
-## 2. The files: kinds
+1. **The flow is data.** A flow is a YAML file listing stage names. Adding a judge, a linter or a report is a new stage file, not a code change.
+2. **The runner is blind.** It reads a short, reviewed list of names (a stage's `status`, its time limit, a loop's tries) and nothing else. It does not know which stage writes code, which one judges, or whether a model exists. A test fails if its source names a stage purpose ([ADR-0023](adr/0023-the-runner-is-blind-to-stages.md)).
+3. **Frozen before it runs.** The suite, the blueprint and each arm are copied and hashed before the first stage starts. A run reads only the frozen copy, so what ran can always be explained.
 
-Every file is a **kind** with a version and the same envelope (`kind`, `version`, `name`, `spec`). Schemas are in [schemas/](../schemas/README.md).
+## 2. Separation of concerns
 
-| Kind | What it is |
-| --- | --- |
-| `Suite` | The tasks, the data (files) the stages may use, and the name of its blueprint. Treatment-neutral. It holds nothing about how it runs. |
-| `Blueprint` | How a kind of experiment runs: the default flow, where the task text is placed, and which workspace names a suite must supply (`needs`). Its folder also holds the flow, stage and environment files, the programs and the images. |
-| `Flow` | The order of the stages, per task and once per run, and which folders each stage may read and write. A `loop` repeats its stages (and the loops inside it) until all of them pass. |
-| `Stage` | One step: the command to run, its environment variables, its timeout. |
-| `Environment` | Where a stage runs: `host` (no isolation: nothing is enforced, it only warns and proposes a container), `container` (Docker), `stub` (tests). |
-| `Treatment` | What one arm changes: stage settings, which stages are off, extra files. Never the stages themselves or their order. |
-| `FlowState`, `Provenance` | What the runner writes about a run and an experiment. |
+Each question has exactly one owner. This is what keeps the runner small and the rest flexible.
 
-## 3. The runner
+| Question | Owner | The runner knows it? |
+| --- | --- | --- |
+| What are the tasks, and what are the hidden checks? | the **suite** | no: it only places the suite's files in the workspace |
+| Which stages run, in what order, with which loops? | the **flow** (in a blueprint) | yes, as names and order only |
+| Who may read or write which folder? | the **flow**, enforced by the **environment** | yes, as lists of paths |
+| What does a stage do? In which language? | the stage's **program** | no |
+| Where does a stage run (this machine, a container, which image)? | the **environment** file and component | by name only |
+| Which model, endpoint, prices, extra files for this setup? | the **arm** (treatment) | no: it merges the arm over the stage's `run` block without opening it |
+| What is a pass? | the stage, by writing `status` | yes: `pass`, `fail`, `error`, `skipped` |
+| How many tries, how long may a task take? | the flow (`max_tries`, `task_timeout_seconds`) | yes: it counts and watches a clock |
+| How much may a model spend? | the stage that spends (its own budget) | no |
+| What happened? | the **record** the runner writes | writes it, never judges it |
+
+The result: a new language, a new kind of check, a new model provider or an experiment with no model at all needs **no change to the runner**.
+
+## 3. The kinds and how they connect
+
+Every file is a *kind* with the same envelope (`kind`, `version`, `name`, `spec`). Field by field: [files reference](reference/files.md).
 
 ```mermaid
 flowchart LR
-    C["compile<br/>(suite + arm)"] --> P["plan shown,<br/>confirmed"]
-    P --> F["freeze<br/>(hash)"]
-    F --> T["for each task:<br/>run the stages"]
-    T --> R["record<br/>verbatim"]
+    Suite -->|"names"| Blueprint
+    Blueprint -->|"default"| Flow
+    Flow -->|"lists"| Stage
+    Stage -->|"runs in"| Environment
+    Treatment["Treatment (an arm)"] -.->|"turns off, or merges into run block"| Stage
+    Stage -->|"writes"| Result["stage-result"]
+    Runner -->|"writes"| State["FlowState, record, Provenance"]
 ```
 
-- **Phase 1, blind.** The runner runs the stages in order and records each result. It knows folders, statuses and numbers; it does not know what is right.
-- **Phase 2, loops.** A `loop` runs its stages in order. A stage whose status is not `pass` sends the loop back to its start (try 2, 3, ...) and the stages after it do not run in that try. A loop may hold other loops: a fail inside the inner loop repeats only the inner loop, and an inner loop that runs out of `max_tries` counts as a failed try of the loop around it. Running out of tries in the outermost loop is a **stall**: the run stops, keeps everything, and resumes with the same command. Stages before or after the loop run once. Worked examples with diagrams: [Loops](concepts/loops.md).
-- **Brakes.** A task has a time limit and a loop has a try limit; the runner reads no result for either. A brake stops a task and notes why; it is not a fail. A stage that spends keeps its own budget.
-- **Retries.** A stage can be retried for the outcomes the flow names (for example a timeout), from a clean copy of its folders.
+| Kind | Lives in | Role |
+| --- | --- | --- |
+| `Suite` | the suite folder | content; names one blueprint |
+| `Blueprint` | the blueprint folder | the default flow, the task file, and what a suite must supply (`needs`) |
+| `Flow` | the blueprint | the order of stages in three phases (`setup`, `task`, `finish`), loops, and per stage the folders it may `read` and `write` |
+| `Stage` | the blueprint | one step: environment, command, timeout, retry |
+| `Environment` | the blueprint | where a stage runs |
+| `Treatment` | an arm folder | what differs in one setup; it never adds a stage |
+| `stage-result`, `FlowState`, `Provenance` | written during a run | what a stage said; where the run is; what was frozen |
 
-The runner talks to a stage only through the `Environment` contract: a command, the folders to expose, environment variables, a timeout, limits. A stage writes `result.json` (`status`, `summary`, optional `details` and `usage`) and the runner stores it per attempt.
+## 4. How a suite and a blueprint fit
 
-**The runner is blind** ([ADR-0023](adr/0023-the-runner-is-blind-to-stages.md)). It runs the stages a flow lists, in order, and loops where the flow says so; it does not know which stage writes code, which judges, or whether a model exists. There is no command-line flag that changes a stage. What a stage is lives in its own file; what differs between arms is a treatment folder; a secret is a host variable a stage names in its `run.pass_env`. The `run` block is opaque to the runner; only the stage's environment reads it. A test fails if the runner's source names a stage purpose.
+A suite and a blueprint are written by different people at different times. They meet in one place: the **workspace**, a shared folder tree for a run, with folder names both sides agree on.
 
-## 4. What a stage can see
+```mermaid
+flowchart LR
+    subgraph suite["Suite"]
+        S1["files: from prompts to prompts"]
+        S2["files: from files/checks to checks"]
+        S3["tasks: task_01, task_02"]
+    end
+    subgraph bpn["Blueprint"]
+        N["needs: prompts, checks"]
+        F1["agent reads: task.md, prompts, feedback<br/>agent writes: code"]
+        F2["gate reads: code, checks<br/>gate writes: feedback/gate"]
+    end
+    subgraph ws["Workspace of one run"]
+        W["task.md  prompts/  checks/  code/  feedback/"]
+    end
+    S1 --> W
+    S2 --> W
+    S3 -->|"current task text"| W
+    N -.->|"must be supplied"| S1
+    W --> F1
+    W --> F2
+```
 
-There is **one shared workspace** per run. The flow lists, per stage, the folders it may `read` and `write`, and which earlier stages' `results` it receives. The environment enforces the list (a container mounts only those folders; the network is the stage's own `run` setting, off by default). The runner shows this as an access matrix before the run and asks you to confirm it (`--yes` skips the question).
+- The blueprint **declares** what it needs (`needs`). The suite **supplies** those names (`files`).
+- The compiler checks the pair before anything is created: every needed name supplied, every path a stage reads provided by suite data or by an earlier stage, no stage writing into suite data, no stage listed twice. A bad pair is exit 3 with every problem listed ([check codes](reference/observability.md#5-check-codes)).
+- The runner puts only the **current** task's text in the workspace, so a stage never sees a later task.
+- A suite never holds a flow, a stage or an environment. Changing how an experiment runs never touches its tasks and checks, and one blueprint serves any number of suites that supply what it needs.
 
-This is how hidden scenarios stay hidden: the stage that writes the code does not list the checks folder, so it is not mounted. **The host environment enforces nothing.** A stage on it can read and write anything this user can, whatever its lists say. The flow must accept that with `unenforced`, and the plan prints a warning that proposes a container environment. Use the host only for trusted, harmless stages (for example a report that only reads), never for a stage that runs a model or generated code.
+Blueprints exist to make this easy: a blueprint is a ready-made, tested set of stages, programs and images for one kind of experiment, so a suite author writes only content. The tool itself ships one dummy blueprint; the real ones live in their own repository.
 
-The runner snapshots the workspace in git, in a folder outside the workspace, after each attempt. Only folders that some stage may write are tracked, and suite data never enters that git.
+## 5. What happens, from files to results
 
-## 5. Experiments, arms and freezing
+```mermaid
+sequenceDiagram
+    actor U as You
+    participant C as Compiler
+    participant E as Experiment folder
+    participant R as Runner
+    participant V as Environment
+    participant P as Stage program
+    U->>C: validate or build (suite, blueprint)
+    C->>C: check the pair, build the plan
+    C->>E: freeze snapshot, prepare environments, record hashes
+    U->>R: run (arm)
+    R->>E: read only the frozen copy
+    R->>R: apply the arm, compile, show the access plan
+    U-->>R: confirm
+    R->>E: freeze the arm and the flow hash
+    loop every task, every stage
+        R->>V: call the stage (command, folders, variables, timeout)
+        V->>P: start it
+        P->>V: result.json (status, summary, details, usage)
+        V->>R: outcome
+        R->>E: scrub, then record verbatim
+    end
+    R->>E: state, git snapshots, results
+    U->>R: report
+    R->>E: REPORT.md from the record
+```
 
-An **experiment** is one folder under your runs root, made by `agenttrial build`. `build` reads the suite and the blueprint it names, compiles them together (a bad pair creates nothing), freezes a copy of the suite in `snapshot/` and of the whole blueprint in `snapshot/blueprint/` (with file hashes in `provenance.yaml`), creates the arm, prepares the environments (a container builds its image from the blueprint; images are not pinned by id, so a rebuild on another machine can differ slightly) and checks the machine. `run` then reads only the frozen copy, so it needs neither source folder. An **arm** is the flow plus one treatment, frozen and hashed when first built; a **run** is one replicate of an arm. Repeating `build` on the same inputs changes nothing and repeating `run` resumes; a changed suite, blueprint or arm is refused, because a frozen thing never changes. To test something else, make a new arm.
+- **`build`** turns two folders into one frozen experiment. It is done once. It checks the pair, copies the suite and the whole blueprint into `snapshot/`, prepares every environment (a container builds its image) and checks the machine.
+- **`run`** makes an arm the first time (the arm folder is checked and frozen when you confirm the plan), then runs it. Repeating the command resumes. It never reads the original suite or blueprint folders.
+- **`report`** reads only the record, so it can run at any time, also on a stopped run.
 
-A run starts from the frozen snapshot only. A **fork** starts a new run from another run's workspace after a chosen task (`--fork-from`), in the same or another experiment.
+## 6. The runner
 
-## 6. Resume, locks and exit codes
+### One task, stage by stage
 
-- A run holds a lock file (with its process id) while it runs; a second run on it is refused (exit 5).
-- Stalls and infrastructure errors are resumable (exit 6 and 7). A stalled task restarts from the git snapshot taken at its start, and the earlier attempt's results are kept aside.
-- Runs made by the 0.x line are recognized, named, and refused (exit 5). Open them with 0.7.x.
+```mermaid
+flowchart TD
+    A["next stage in the flow"] --> B{"turned off by the arm?"}
+    B -->|"yes"| S["record skipped, counts as passed"]
+    B -->|"no"| C["check inputs, call the environment"]
+    C --> D["read result.json: status and summary only"]
+    D --> E["scrub and record verbatim"]
+    E --> F{"status"}
+    F -->|"pass"| G["go on"]
+    F -->|"fail"| H["back to the start of this loop: next try"]
+    F -->|"error"| X["stall the task now"]
+    S --> G
+    G --> I{"more stages?"}
+    I -->|"yes"| A
+    I -->|"no"| J["save the task: git snapshot of the folders stages may write"]
+```
 
-## 7. Threat model, in short
+A **loop** repeats its stages until all of them pass; a loop can hold loops. A loop that runs out of tries fails the loop around it; the outermost one running out is a **stall**: the run stops, keeps everything, and the same command resumes it. The cases are drawn in [how loops work](concepts/loops.md).
 
-A stage is trusted to try, not to behave (the one that runs a model most of all). It runs in a container with no extra capabilities, a read-only root file system, only the listed folders mounted, and no network unless its stage asks for it. Secrets are passed by name, never written to files, and the scrubber removes local paths from everything recorded, and one mandatory last step hides secret-looking values without knowing any variable name (best effort); a planted canary test proves the canary part. A `host` stage has none of this: it is not isolated, the plan says so, and we recommend a container.
+### What the runner owns
 
-## 8. Repository layout
+- **Order and loops:** stages in order; `loop` groups with their own `max_tries` (10 when left out).
+- **Brakes that read no result:** a try limit per loop and an active-time limit per task. A brake stops a task and says why; it is not a fail.
+- **Retries:** a stage may be run again for the outcomes the flow names (`error`, `timeout`), from a clean copy of its folders. A `fail` is never retried; that is the loop's job.
+- **State and snapshots:** a small `FlowState` file (separate from the logs) says where the run is. After each task the folders stages may write are committed to a git folder kept outside the workspace; a stalled task restarts from the snapshot taken at its start.
+- **Recording:** one line per stage run in `record.jsonl`, the stage's own words stored verbatim after scrubbing; a mandatory last step hides secrets in the whole run folder.
+- **Locks:** one writer per run.
+
+### What the runner never does
+
+It never opens a `run` block, never reads a result's `details` or `usage`, counts no tokens, prices nothing, names no stage, and has no flag that changes a stage. Whatever stages report under `usage` is stored as it came, and the report adds the numbers up by name.
+
+## 7. The stage contract
+
+Between the runner and any stage sits one narrow, language-neutral interface, so a stage can be written in any language and run anywhere an environment exists.
+
+```mermaid
+flowchart LR
+    R["Runner"] -->|"StageCall: command, folders to expose,<br/>variables, timeout, limits"| V["Environment component"]
+    V -->|"starts it with only those folders"| P["Stage program"]
+    P -->|"writes result.json"| V
+    V -->|"Outcome: exited, timed out or crashed"| R
+```
+
+| Direction | What crosses |
+| --- | --- |
+| runner to stage | the current task (`AGENTTRIAL_UNIT`), the try and the attempt, the workspace and result folders, the `results` of earlier stages the flow lists, and the variables of the stage's own `run` block |
+| stage to runner | one `result.json`: `status`, one-line `summary`, and optional free-form `details` and `usage` |
+| environment to runner | an outcome: it exited (with a code), timed out, or crashed |
+
+An environment component implements six small operations: check a `run` block, list what it needs from the machine, prepare (build images), describe itself for the plan, say what scopes it can enforce, and run one call. Two ship with the tool: `host` and `container`. A third kind (a remote runner, say) is another component registered by type name, not a runner change.
+
+A missing, broken or too-slow result is an **infrastructure error**, never a task fail, so a broken machine cannot look like a bad model.
+
+## 8. Access and isolation
+
+All stages of a run share **one workspace**. The flow lists, per stage, the folders it may `read` and `write`, and which earlier stages' results it receives. The plan prints this as a table before anything runs.
+
+- **Hidden checks stay hidden by listing, not by trust.** The stage that writes the code does not list `checks`, so in a container it is not mounted at all.
+- **The container environment enforces** read and write lists (only listed folders are mounted), a read-only root, no extra capabilities, and no network unless the stage's `run` block asks. Secrets reach a stage by **name** (`-e NAME`); no part of the tool holds or prints a value.
+- **The host environment enforces nothing.** A stage there can reach anything the user can. The flow must say so (`unenforced`), and the plan warns. Use it only for trusted, harmless stages.
+- **Scrubbing** replaces local paths as each stage ends, and one last mandatory step hides secret-looking values everywhere in the run folder, best effort. Planted canaries prove the check works.
+
+The threat model in short: a stage is trusted to try, not to behave. Isolation and scrubbing limit the damage; they are not a guarantee against a determined stage on the host.
+
+## 9. Experiments, arms and runs on disk
+
+```mermaid
+flowchart TB
+    EXP["Experiment: one folder under the runs root<br/>built once from one suite and one blueprint"]
+    EXP --> SNAP["snapshot/<br/>frozen suite and blueprint, never edited"]
+    EXP --> ARMS["arms/<br/>one frozen treatment folder per arm"]
+    EXP --> RUNS["runs/arm/run-NN/<br/>state, record, results, git snapshots, REPORT.md"]
+    EXP --> WS["workspaces/ and code/<br/>the work and a clean export"]
+    ARMS --> RUNS
+    RUNS -.->|"fork: start from another run's code after a task"| RUNS
+```
+
+- An **arm** is the flow plus one treatment, frozen when it first runs. It can change settings in a stage's `run` block, turn a stage off, and add files and folder access; it cannot add a stage or reorder the flow. That is why two arms of one experiment differ in exactly what their folders say.
+- A **run** is one replicate of an arm. A **fork** starts a new run from another run's workspace after a chosen task.
+- Frozen things never change: a different suite or blueprint for an existing experiment, or a different folder for an existing arm, is refused (exit 5). To test something else, make a new arm.
+- Versioned schemas guard every file kind; released schemas are frozen by a hash snapshot, and a change needs a new version and an ADR.
+
+## 10. Where to change what
+
+| You want to ... | You change | The runner changes? |
+| --- | --- | --- |
+| support another language | a blueprint: stage programs and images | no |
+| add a stage (a judge, a linter, a report) | a stage file, and a line in the flow | no |
+| try a different model, a guide, a setting | an arm folder | no |
+| change how many tries a task gets | `max_tries` in the flow, or `--max-tries` for one run | no |
+| make a different flow shape | the flow file (nest loops, drop a stage) | no |
+| add a kind of environment (remote machine) | a new environment component, registered by type name | no, only the registry in the composition root |
+| let the runner read one more name | `contract.py` and its test list, in a reviewed change with an ADR | yes, deliberately hard |
+
+## 11. Code layout and dependency direction
 
 ```
 src/agenttrial/
-  flow/        the runner core: standard library only, no I/O assumptions (INV-02, INV-03)
-  flowio/      YAML loader, experiments on disk, containers, locks, report, CLI
-blueprints/    the starter blueprint (a dummy: host environment, stdlib programs); real ones are in the agenttrial-blueprints repository
+  flow/        the runner core: standard library only, no file-format or engine assumptions
+  flowio/      YAML loading, experiments on disk, the container component, locks, report, the CLI
+blueprints/    the starter blueprint (a dummy: host environment, stdlib programs); real ones are in agenttrial-blueprints
 schemas/       # 9 YAML schemas, frozen by a hash snapshot, with examples
 examples/      the starter suite, which runs for free
 docs/          start, how-to, reference, concepts, ADRs, design record
@@ -81,4 +264,19 @@ tests/         flow/, flowio/, architecture/ (governance), docs/, schemas/, repo
 .claude/       skills for users (suite-design, blueprint-design, run-experiment) and contributors (gatekeep)
 ```
 
-Dependency direction: `flow/` imports only the standard library; `flowio/` imports `flow/` (and PyYAML in one file); blueprint programs import nothing from `agenttrial`, because they run inside images (or, for the starter, on the host) that have only their own libraries.
+```mermaid
+flowchart LR
+    CLI["flowio: CLI, composition root"] --> IO["flowio: loading, experiments, report, container"]
+    IO --> CORE["flow: compile, runner, loops, scrub, host"]
+    PROG["Blueprint programs"] -.->|"no import, they run inside images"| CORE
+```
+
+| Module (in `flow/`) | Job |
+| --- | --- |
+| `compile`, `model`, `arm`, `kinds`, `paths` | check the pieces, apply an arm, produce one frozen, hashed flow |
+| `runner`, `loops`, `stagerun`, `attempt` | run stages in order, loops, one attempt of one stage |
+| `environment`, `host`, `process` | the environment contract and the host component |
+| `recording`, `state`, `snapshot`, `scrub`, `redact` | the record, the run state, git snapshots, scrubbing |
+| `plan`, `preflight`, `contract` | the access plan, machine checks, the reviewed list of names the runner reads |
+
+The direction is enforced by tests: `flow/` never imports `flowio/` (import-linter), the runner uses only names on the reviewed list, and blueprint programs import nothing from `agenttrial`. The composition root (`flowio/cli.py` with `flowio/registry.py`) is the only place that chooses which environments exist.

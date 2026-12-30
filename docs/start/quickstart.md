@@ -2,7 +2,7 @@
 
 Run a whole experiment in about five minutes, for free. No model, no key and no Docker: a fake agent gives fixed answers, so you can see every part of the tool work.
 
-**Before you start:** [install agenttrial](install.md) from a clone (this page uses the example files in the repository). If you installed with pip, create the files shown [at the end of this page](#the-starter-files) instead.
+**Before you start:** [install agenttrial](install.md) from a clone and activate its environment (this page uses the example files in the repository). If you installed with pip, create the files shown [at the end of this page](#the-starter-files) instead.
 
 ## What you will run
 
@@ -21,7 +21,7 @@ for each task (two tasks):
 ## 1. Check the suite
 
 ```bash
-uv run agenttrial validate examples/starter --blueprint blueprints/starter
+agenttrial validate examples/starter --blueprint blueprints/starter
 ```
 
 It prints `valid`. If something is wrong it lists every problem at once, each with a code.
@@ -29,7 +29,7 @@ It prints `valid`. If something is wrong it lists every problem at once, each wi
 ## 2. Look at the plan
 
 ```bash
-uv run agenttrial inspect examples/starter --blueprint blueprints/starter
+agenttrial inspect examples/starter --blueprint blueprints/starter
 ```
 
 Part of what it prints:
@@ -51,7 +51,7 @@ The plan also warns that these two stages run directly on your machine, where no
 ## 3. Build the experiment
 
 ```bash
-uv run agenttrial build --suite examples/starter --blueprint blueprints/starter \
+agenttrial build --suite examples/starter --blueprint blueprints/starter \
   --runs-root ~/runs --experiment try-01
 ```
 
@@ -71,7 +71,7 @@ Next: agenttrial run --runs-root ~/runs --experiment try-01 --arm stub
 ## 4. Run an arm
 
 ```bash
-uv run agenttrial run --runs-root ~/runs --experiment try-01 --arm stub --yes
+agenttrial run --runs-root ~/runs --experiment try-01 --arm stub --yes
 ```
 
 It ends with `done: 2 task(s) finished`. Without `--yes`, it shows the plan and asks you to confirm first.
@@ -79,7 +79,7 @@ It ends with `done: 2 task(s) finished`. Without `--yes`, it shows the plan and 
 Now run the arm that fails on purpose:
 
 ```bash
-uv run agenttrial run --runs-root ~/runs --experiment try-01 --arm wrong --yes
+agenttrial run --runs-root ~/runs --experiment try-01 --arm wrong --yes
 ```
 
 It ends with `stalled` and exit code 6: task 1 used all 3 tries without a pass. Nothing is lost. Running the same command again would try the task again (see [resume a run](../how-to/resume-a-run.md)).
@@ -87,8 +87,8 @@ It ends with `stalled` and exit code 6: task 1 used all 3 tries without a pass. 
 ## 5. See the results
 
 ```bash
-uv run agenttrial status --runs-root ~/runs --experiment try-01
-uv run agenttrial report --runs-root ~/runs --experiment try-01
+agenttrial status --runs-root ~/runs --experiment try-01
+agenttrial report --runs-root ~/runs --experiment try-01
 ```
 
 `status` prints one line per run:

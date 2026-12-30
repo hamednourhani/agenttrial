@@ -15,7 +15,7 @@ agenttrial [--json] [--version] <command> ...
 | [`status`](#status) | one line per run |
 | [`report`](#report) | write `REPORT.md` for every run |
 
-In a clone, put `uv run` in front: `uv run agenttrial ...`. `python -m agenttrial.flowio` also works.
+In a clone, activate the environment first (see [install](../start/install.md)), or put `uv run` in front. `python -m agenttrial.flowio` also works.
 
 ## Global flags
 

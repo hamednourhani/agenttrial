@@ -6,7 +6,7 @@
 - **Design record:** [RFC-0004](../design/0004-flow-runner-and-stage-model.md), section 4 (rule 1); walk-through in [scenarios](../scenarios.md).
 
 ## Context
-Hidden tests only work if the agent cannot read them. Today this holds for the agent's path-jailed file tools, but code running in a gate subprocess is not OS-sandboxed ([architecture, section 4](../architecture.md#4-what-a-stage-can-see)). In a generic flow the guarantee cannot depend on "the gate comes after the agent", and a stage must not be able to grant itself access. The runner must also know nothing about what a stage is (agent, gate, judge).
+Hidden tests only work if the agent cannot read them. Today this holds for the agent's path-jailed file tools, but code running in a gate subprocess is not OS-sandboxed ([architecture, section 4](../architecture.md#8-access-and-isolation)). In a generic flow the guarantee cannot depend on "the gate comes after the agent", and a stage must not be able to grant itself access. The runner must also know nothing about what a stage is (agent, gate, judge).
 
 ## Decision
 1. **One workspace per run.** All paths are relative to its root. Suite data (tasks, prompts, hidden files) is placed in the workspace at declared paths before the first task. The workspace persists across tasks, so task 2 continues from task 1's files; a fork starts from a copy of the workspace as it was at the end of a task.

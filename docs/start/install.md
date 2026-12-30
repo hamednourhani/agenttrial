@@ -34,7 +34,13 @@ cd agenttrial
 uv sync
 ```
 
-In a clone, put `uv run` in front of every command: `uv run agenttrial --version`.
+`uv sync` puts the command in the clone's own environment. Activate it once per terminal, and every page of these docs works as written:
+
+```bash
+source .venv/bin/activate
+```
+
+Or skip activating and put `uv run` in front of a command: `uv run agenttrial --help`.
 
 ## Check that it works
 

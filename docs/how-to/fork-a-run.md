@@ -54,7 +54,7 @@ Examples:
 On the free starter experiment from the [quick start](../start/quickstart.md):
 
 ```bash
-uv run agenttrial run --runs-root ~/runs --experiment try-01 \
+agenttrial run --runs-root ~/runs --experiment try-01 \
   --arm stub --run-id run-02 --fork-from stub:run-01@task_01 --yes
 ```
 
