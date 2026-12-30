@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-30
+
+The README links work on PyPI. No code change: the only difference from 1.0.1 is the README (and its test), which PyPI shows on the project page.
+
 ### Fixed
 
 - **The README links work on PyPI.** PyPI shows the README as it is and does not resolve relative links, so every link in it (quick start, how-to pages, license, changelog) led to a 404 there. They are now absolute links to `main` on GitHub, and a test fails if a relative link comes back or a target is missing.
