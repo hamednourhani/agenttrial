@@ -11,8 +11,8 @@ agenttrial status \
 ```
 
 ```
-stub:run-01 finished 2 unit(s)
-wrong:run-01 stalled 0 unit(s)
+stub:run-01 finished, 2 of 2 tasks done
+wrong:run-01 stalled task_01 (loop-1 try 3), 0 of 2 tasks done
 ```
 
 One line per run: `<arm>:<run>`, its state, and how many tasks finished.

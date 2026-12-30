@@ -233,8 +233,8 @@ agenttrial status \
 ```
 
 ```
-stub:run-01 finished 2 unit(s)
-wrong:run-01 stalled 0 unit(s)
+stub:run-01 finished, 2 of 2 tasks done
+wrong:run-01 stalled task_01 (loop-1 try 3), 0 of 2 tasks done
 ```
 
 | State | Meaning |
@@ -246,7 +246,7 @@ wrong:run-01 stalled 0 unit(s)
 | `stalled` | a task used all its tries |
 | `finished` | every task is done |
 
-With `--json`: `{"experiment": ..., "runs": [{"arm", "run_id", "state", "tasks_done"}, ...]}`.
+A stalled, interrupted or running run also names the task it is on and its tries per loop. With `--json`: `{"experiment": ..., "runs": [{"arm", "run_id", "state", "tasks_done", "tasks_total", "task", "tries"}, ...]}` (`task` is null and `tries` empty when the run is not on a task).
 
 ## report
 

@@ -15,9 +15,10 @@ my-blueprint/
   programs/             the code the stages run, in any language
   images/<x>/Dockerfile the images the container environments build
   README.md             what it does, a picture of the flow, the stages, the report columns
+  VERSION               optional: the release version (the ready-made blueprints have one)
 ```
 
-`agenttrial` itself knows no stage. "agent", "gate" or "reviewer" are names you choose; what a stage does is only in its program.
+The tool never reads `VERSION`, but a build copies and hashes every file of the blueprint, so a run records which version it ran on. `agenttrial` itself knows no stage. "agent", "gate" or "reviewer" are names you choose; what a stage does is only in its program.
 
 ## 1. Start from a copy
 

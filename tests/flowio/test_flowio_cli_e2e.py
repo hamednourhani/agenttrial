@@ -74,6 +74,37 @@ def test_a_secret_in_a_stage_summary_is_not_shown_in_the_progress_lines(
     assert "sk-abcdefghij" not in err
 
 
+def test_status_says_where_the_run_is_and_how_many_tasks_the_flow_has(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    runs, _, _ = built(tmp_path)
+    argv = ["status", "--runs-root", str(runs), "--experiment", "e"]
+    assert run(runs, "--tasks", "task_01..task_02") == 0
+    capsys.readouterr()
+    assert main(argv) == 0
+    assert capsys.readouterr().out.strip() == "a:run-01 partial, 2 of 3 tasks done"
+    assert run(runs) == 0
+    capsys.readouterr()
+    assert main(argv) == 0
+    assert capsys.readouterr().out.strip() == "a:run-01 finished, 3 of 3 tasks done"
+
+
+def test_status_names_the_task_and_the_tries_of_a_stalled_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    suite, blueprint = make_suite(tmp_path, tasks=2)
+    agent_file = blueprint / "stages" / "agent.yaml"
+    agent_file.write_text(stage("agent", "agent.py", {"TRIES_NEEDED": "9"}), encoding="utf-8")
+    runs = tmp_path / "runs"
+    assert build(runs, suite, blueprint) == 0
+    assert run(runs) == 6
+    capsys.readouterr()
+    assert main(["status", "--runs-root", str(runs), "--experiment", "e"]) == 0
+    assert capsys.readouterr().out.strip() == (
+        "a:run-01 stalled task_01 (loop-1 try 3), 0 of 2 tasks done"
+    )
+
+
 def test_tasks_range_stops_early_and_the_next_call_continues(tmp_path: Path) -> None:
     runs, _, _ = built(tmp_path)
     assert run(runs, "--tasks", "task_01..task_02") == 0

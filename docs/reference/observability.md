@@ -23,7 +23,7 @@ The design reasons are in [ADR-0006](../adr/0006-operator-observability-and-no-s
 
   The same facts are in `results/record.jsonl`; the lines only let you watch a long run. A stage's own output goes to its `log.txt`, which is written when the stage ends.
 - **A last line:** `done: N task(s) finished`, or why it stopped (for example `E_STALLED: the task stalled (max_tries); the run can be resumed`). The [exit code](cli.md#exit-codes) says the same.
-- **`agenttrial status`**, at any time, from another terminal.
+- **`agenttrial status`**, at any time, from another terminal: each run's state, the task it is on and its tries, and how many tasks are done (`a:run-01 running task_03 (loop-1 try 2), 2 of 23 tasks done`).
 
 ## 3. What lands on disk
 

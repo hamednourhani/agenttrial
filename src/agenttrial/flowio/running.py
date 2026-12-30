@@ -190,9 +190,7 @@ def _exit_for(summary: RunSummary) -> tuple[int, str, dict[str, str] | None]:
 
 def _problems(req: RunRequest, exc: PreflightError | CompileError | LoadError) -> RunOutcome:
     codes = {p.code for p in exc.problems}
-    if "PASS_ENV_UNSET" in codes:
-        code = 2
-    elif codes & {"REQUIREMENT", "ENV_TYPE_MISSING", "GIT_MISSING"}:
+    if codes & {"REQUIREMENT", "ENV_TYPE_MISSING", "GIT_MISSING"}:
         code = 7  # the machine, not the suite, is the problem
     else:
         code = 3
@@ -317,7 +315,11 @@ def _execute(req: RunRequest) -> RunOutcome:
 
 
 def run_status(exp: Experiment, prov: dict[str, Any], arm: str, run_id: str) -> dict[str, Any]:
-    """One run's state for `status`: created, partial, running, interrupted, stalled, finished."""
+    """One run's state for `status`: created, partial, running, interrupted, stalled, finished.
+
+    Also where the run is: the task it works on (running, interrupted or stalled), its tries per
+    loop, and how many tasks the flow has.
+    """
     run_dir = exp.run_dir(arm, run_id)
     done = _read_done(run_dir) if (run_dir / "state.yaml").is_file() else []
     state = (
@@ -325,6 +327,7 @@ def run_status(exp: Experiment, prov: dict[str, Any], arm: str, run_id: str) -> 
         if done or (run_dir / "state.yaml").is_file()
         else None
     )
+    flow = compile_flow(assemble_bundle(exp, prov, arm), arm)
     if RunLock.is_held(exp.root, arm, run_id):
         label = "running"
     elif state is None:
@@ -332,9 +335,15 @@ def run_status(exp: Experiment, prov: dict[str, Any], arm: str, run_id: str) -> 
     elif state.stalled:
         label = "stalled"
     else:
-        flow = compile_flow(assemble_bundle(exp, prov, arm), arm)
         every = [t.id for t in flow.tasks] + (["finish"] if flow.phase("finish") else [])
         every += ["setup"] if flow.phase("setup") else []
         finished = all(u in done for u in every)
         label = "finished" if finished else "interrupted" if state.position else "partial"
-    return {"state": label, "tasks_done": done}
+    here = label in ("running", "interrupted", "stalled") and state is not None and state.task
+    return {
+        "state": label,
+        "tasks_done": done,
+        "tasks_total": len(flow.tasks),
+        "task": state.task if here and state is not None else None,
+        "tries": dict(state.tries) if here and state is not None else {},
+    }
