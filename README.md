@@ -3,7 +3,11 @@
 [![CI](https://github.com/hamednourhani/agenttrial/actions/workflows/ci.yml/badge.svg)](https://github.com/hamednourhani/agenttrial/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/agenttrial?cacheSeconds=3600)](https://pypi.org/project/agenttrial/)
 [![Python](https://img.shields.io/pypi/pyversions/agenttrial)](https://pypi.org/project/agenttrial/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/hamednourhani/agenttrial/blob/main/LICENSE)
+[![Last commit](https://img.shields.io/github/last-commit/hamednourhani/agenttrial)](https://github.com/hamednourhani/agenttrial/commits/main)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![Pyright](https://img.shields.io/badge/type%20checked-pyright-blue)](https://github.com/microsoft/pyright)
+[![Docs](https://img.shields.io/badge/docs-read-blue)](https://github.com/hamednourhani/agenttrial/blob/main/docs/README.md)
 
 **Find out, with evidence, whether a change to your AI workflow actually helps.**
 

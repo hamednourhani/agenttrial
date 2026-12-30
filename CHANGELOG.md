@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-30
+
+The last relative link in the README works on PyPI, and the README header has four more badges (last commit, Ruff, Pyright, docs).
+
+### Fixed
+
+- **The license badge in the README linked to `LICENSE` relatively.** 1.0.2 fixed the other links on the PyPI page but missed this one, because the badge is an image inside a link and the README test only matched links without an image inside. The link is absolute now, and the test looks at every link target, including those around images.
+
 ## [1.0.2] - 2026-12-30
 
 The README links work on PyPI. No code change: the only difference from 1.0.1 is the README (and its test), which PyPI shows on the project page.
