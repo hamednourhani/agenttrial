@@ -1,6 +1,6 @@
 # Scenarios: does the proposed design hold?
 
-Each scenario below is walked through the design ([ADR-0013](adr/0013-flow-runner-and-stage-model.md) to [ADR-0022](adr/0022-loops-deciding-stage-and-stalls.md)) so the whole picture can be checked at once. Every scenario ends with a verdict: **Works**, or **Hole** (the design does not answer it yet, with the question to decide).
+Each scenario below is walked through the design ([ADR-0013](adr/0013-flow-runner-and-stage-model.md) to [ADR-0024](adr/0024-suites-name-a-blueprint-and-build-comes-before-run.md)) so the whole picture can be checked at once. Every scenario ends with a verdict: **Works**, or **Hole** (the design does not answer it yet, with the question to decide).
 
 ## The model in one screen
 
@@ -20,10 +20,10 @@ Each scenario below is walked through the design ([ADR-0013](adr/0013-flow-runne
 
 ---
 
-## S1. Today's experiment, written as a flow (phase 1)
+## S1. Today's experiment, written as a flow
 
 The flow above, for two tasks. Runner: runs the three stages in order for task 1, then task 2; keeps each attempt's result; writes its state file before and after each stage; records `pass`, `fail` or `error` as returned.
-**Verdict: Works** for one pass per task. "Try again until the gate passes" is phase 2 (S4).
+**Verdict: Works** for one pass per task. "Try again until the gate passes" is S4.
 
 ## S2. Task 2 continues the code of task 1
 
@@ -35,7 +35,7 @@ The workspace is shared and persists, so `src/` from task 1 is still there when 
 `scenarios/` is in the workspace but only `tests` lists it in `read`. The agent's stage sees `task.md`, `prompts/` and `src/` and nothing else. Editing a stage file changes nothing; editing the **flow** is what grants access, and the plan matrix shows every path against every stage before the run.
 **Verdict: Works.** The protection is that access is granted in one place and shown before the run. The runner does not know which data is secret.
 
-## S4. The gate fails and the agent must try again (phase 2)
+## S4. The gate fails and the agent must try again
 
 Today's loop: the gate says fail, the agent gets capped feedback, tries again, up to N tries. In this model the gate writes a capped `feedback/` folder into the workspace, and the agent's `read` list includes it on the next try.
 ```yaml
@@ -63,7 +63,7 @@ The blueprint's flow lists a `judge` stage before `tests`: `{read: [task.md, src
 - `plain`: `stages: {judge: {enabled: false}}`; the judge is recorded as skipped.
 
 The plan for each arm shows which stages run. Hashes differ; the report lists the difference. An ask-and-fix judge (the agent reads `judge/`) needs loops (S4).
-**Verdict: Works** for report-only. **Hole (phase 2)** for ask-fix (S4).
+**Verdict: Works** for report-only. ask-fix is S4 (a loop).
 
 ## S8. Comparing two models
 
@@ -77,12 +77,12 @@ A `persist` stage reads `report/`, needs the network and a password: `run.pass_e
 
 ## S10. No container engine on this machine
 
-Stages with a container environment fail the preflight with every problem listed. Host stages run but nothing enforces their lists (the host is not isolated), so each must carry `unenforced: [read, write]`, and the plan proposes a container instead. The plan prints it in red; the run log and the report record it.
+Stages with a container environment fail the preflight with every problem listed. Host stages run but nothing enforces their lists (the host is not isolated), so each must carry `unenforced: [read, write]`, and the plan proposes a container instead. The plan prints it as a warning; the run log records it.
 **Verdict: Works.**
 
 ## S11. Fork from task 3 of an existing arm
 
-A new arm starts from a copy of the workspace as it was at the end of task 3 of arm `plain`, with its own flow (for example with a judge). The report marks tasks 1 to 3 as inherited.
+A new arm starts from a copy of the workspace as it was at the end of task 3 of arm `plain`, with the same suite and blueprint but its own arm (for example one that turns a stage off). The new run copies the code, not the results: its report has rows only for the tasks it ran itself, and its "Tasks finished" count includes the inherited tasks.
 **Verdict: Works**, given that the runner snapshots the workspace at the end of every task (needed for retries as well).
 
 ## S12. Logs are turned off
@@ -98,12 +98,12 @@ A canary is placed in a path only the agent stage can read. The agent writes it 
 ## S14. A flow with no loop (observe only)
 
 Only `agent` and `report`. Nothing repeats; every result is recorded; no pass or fail label exists for the task.
-**Verdict: Works** (this is exactly phase 1).
+**Verdict: Works** (a flow with no loop).
 
 ## S15. An image tag moved after the experiment started
 
-Tags are resolved to digests once at the start and frozen in the arm's hash. A resume uses the same digest. A changed flow or environment file is refused ("frozen").
-**Verdict: Works.**
+The runner checks that the image exists (`image inspect`) and uses the tag as written. It does **not** resolve tags to digests, so a moved tag changes what a later run uses. A changed flow or environment file is refused ("frozen").
+**Verdict: Hole.** Pinning is up to the blueprint author.
 
 ---
 
@@ -111,7 +111,7 @@ Tags are resolved to digests once at the start and frozen in the arm's hash. A r
 
 | # | Open point | Needs | When |
 |---|---|---|---|
-| S5, S11 | Workspace snapshots at the end of each task, and restoring write paths before a retry | a snapshot and restore rule | the walking skeleton (phase 1) |
+| S5, S11 | Workspace snapshots at the end of each task, and restoring write paths before a retry | a snapshot and restore rule | the first version of the runner |
 | S4, S7 | Loops (also nested) and feedback to the agent | `loop` group, a capped `feedback/` folder written by the gate | built (ADR-0022) |
 
 Everything else works with the design as written.

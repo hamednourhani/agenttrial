@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **Docs, after an outside review of 1.0.0:** a stage `error` inside a loop is exit `7` (infrastructure error), not `6`; `--max-tries` replaces the limit of every loop, nested ones too (up to N x N turns); `--tasks` accepts one task id and its start and end rules are listed; `max_duration_ms` belongs to a scenario, not a step; `run_hook` and `INVARIANT_HOOK` work only in the Python blueprint; whole numbers must be written without a decimal point in non-Python programs; the report has no `cost` column when no stage reported cost; `scenarios.md` no longer claims digest pinning or inherited-task rows; `record.jsonl` lists the `forked` event and the `unenforced` field.
+
 ## [1.0.0] - 2026-12-30
 
 The flow runner replaces the 0.x engine. Runs and suites made with 0.x are not readable by 1.0 (see the two BREAKING entries below); open them with 0.7.x.

@@ -86,7 +86,7 @@ Every stage run is a line with `"event": "stage"`:
  "usage": "not reported", "check": null, "cause": null, "loop": "loop-1"}
 ```
 
-`status` and `summary` are the stage's own words. `check` is set only when the runner itself had to say something (for example `RT_TIMEOUT` when the stage took too long). With [jq](https://jqlang.org/) you can ask questions:
+`status` and `summary` are the stage's own words. `check` is set only when the runner itself had to say something (for example `RT_TIMEOUT` when the stage took too long). With [jq](https://jqlang.org/) (optional; the file is plain JSON lines, so any language can read it) you can ask questions:
 
 ```bash
 cd ~/runs/try-01/runs/stub/run-01

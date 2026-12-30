@@ -44,11 +44,12 @@ The design reasons are in [ADR-0006](../adr/0006-operator-observability-and-no-s
 
 | `event` | Meaning |
 | --- | --- |
-| `stage` | one stage run: `unit`, `stage`, `loop`, `try`, `attempt`, `status`, `summary`, `seconds`, `exit_code`, `usage`, `check`, `cause`, `findings` |
+| `stage` | one stage run: `unit`, `stage`, `loop`, `try`, `attempt`, `status`, `summary`, `seconds`, `exit_code`, `usage`, `check`, `cause`, `findings`, `unenforced` (the access lists the stage opted out of; empty in a container) |
 | `try` | a loop started a try |
 | `decided` | a loop passed |
 | `exhausted` | a loop used all its tries |
 | `stop` | the run stopped: `reason` and `check` (for example `RT_LOOP_STALLED`) |
+| `forked` | the run started from another run's code: `inherited` (the tasks taken over) and `commit` |
 | `limits` | the limits of this invocation (`max_tries`, task range) |
 | `redaction` | the last secret-hiding pass: how many files changed, how many findings |
 
@@ -111,7 +112,7 @@ A code never changes; its wording may get clearer. The same list is in the sourc
 | `RT_SKIPPED` | the stage was turned off by the arm, or not reached |
 | `RT_BRAKE_TASK_TIMEOUT` | the task used its `task_timeout_seconds` and stopped (not a fail) |
 | `RT_LOOP_STALLED` | the outer loop used all its tries without a pass (exit 6, resumable) |
-| `RT_LOOP_STAGE_ERROR` | a stage inside a loop said `error` (exit 6, resumable) |
+| `RT_LOOP_STAGE_ERROR` | a stage inside a loop said `error` (exit 7, infrastructure error, resumable) |
 | `RT_ATTEMPTS_EXHAUSTED` | an attempt was interrupted too often; interrupted attempts count, so nothing repeats forever |
 | `RT_FROZEN_MISMATCH` | a resume with a different flow or arm than the frozen one is refused |
 | `RT_NOT_CONFIRMED` | the plan was not confirmed, so nothing ran |
