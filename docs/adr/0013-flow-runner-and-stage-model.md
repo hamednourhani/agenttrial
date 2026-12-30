@@ -1,6 +1,6 @@
 # ADR-0013: Flow Runner and Stage Model
 
-- **Status:** Proposed (accepted when the 1.0 branch is merged)
+- **Status:** Accepted
 - **Date:** 2026-12-28
 - **Enforced by:** `test_no_adapter_vendor_or_tool_names_in_the_flow`, `test_the_runner_only_talks_to_environments_through_the_contract`, `test_two_tasks_run_end_to_end`, `test_every_v1_schema_has_an_owner_in_the_skeleton`.
 - **Design record:** [RFC-0004](../design/0004-flow-runner-and-stage-model.md), sections 3.1 to 3.8.

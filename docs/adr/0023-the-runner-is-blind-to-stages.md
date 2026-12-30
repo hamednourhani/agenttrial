@@ -1,6 +1,6 @@
 # ADR-0023: The Runner Is Blind to Stages and Their Settings
 
-- **Status:** Proposed (accepted when the 1.0 branch is merged)
+- **Status:** Accepted
 - **Date:** 2026-12-29
 - **Enforced by:** `tests/flow/test_flow_blindness.py` (`test_the_core_uses_only_keys_on_the_reviewed_list`, `test_the_core_only_passes_a_run_block_along_and_never_opens_it`, `test_the_schemas_hold_exactly_the_names_in_the_contract`, `test_renaming_every_stage_changes_nothing_the_runner_does`, `test_whatever_a_stage_reports_in_usage_and_details_is_stored_and_never_acted_on`), `tests/flow/test_flow_architecture.py` (`test_the_tool_names_no_stage_and_no_stage_purpose`, `test_the_command_line_has_no_flag_that_changes_a_stage`), `tests/flowio/test_flowio_cli_e2e.py` (arms come from folders).
 - **Refines:** [ADR-0013](0013-flow-runner-and-stage-model.md), [ADR-0014](0014-stage-interface-and-configuration.md), [ADR-0018](0018-arms-and-freeze.md).

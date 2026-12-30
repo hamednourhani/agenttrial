@@ -6,7 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-Version 1.0.0 (not released yet).
+## [1.0.0] - 2026-12-30
+
+The flow runner replaces the 0.x engine. Runs and suites made with 0.x are not readable by 1.0 (see the two BREAKING entries below); open them with 0.7.x.
 
 ### Changed
 - **Documentation reorganized by purpose.** New pages to get started ([install](docs/start/install.md), [quick start](docs/start/quickstart.md)), task pages in [docs/how-to/](docs/README.md#how-to-guides) (run an experiment, compare setups, resume, fork, read the results, design a suite, make a blueprint, use an AI assistant), and reference pages with an example for every command and flag ([commands](docs/reference/cli.md)) and every file kind ([files](docs/reference/files.md)). The README shows what the tool does and links to each page; install steps moved to the install page. `docs/guides/` is gone: its pages moved to `docs/start/`, `docs/how-to/` and `docs/concepts/`. Stale facts were fixed on the way (the check code list now matches the source, the suite guide no longer describes the 0.x layout).

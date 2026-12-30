@@ -1,6 +1,6 @@
 # ADR-0022: Loops, Nested Loops and Stalls (Phase 2)
 
-- **Status:** Proposed (accepted when the 1.0 branch is merged)
+- **Status:** Accepted
 - **Date:** 2026-12-29
 - **Enforced by:** `tests/flow/test_flow_loops.py`, `tests/flow/test_flow_nested_loops.py`, check codes `RT_LOOP_STALLED`, `RT_LOOP_STAGE_ERROR`.
 - **Design record:** [RFC-0004](../design/0004-flow-runner-and-stage-model.md) section 3.7 (phase 2).

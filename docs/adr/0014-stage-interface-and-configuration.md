@@ -1,6 +1,6 @@
 # ADR-0014: Stage Interface and Configuration
 
-- **Status:** Proposed (accepted when the 1.0 branch is merged)
+- **Status:** Accepted
 - **Date:** 2026-12-28
 - **Enforced by:** `test_bad_results_are_infrastructure_errors_not_task_failures`, `test_a_missing_declared_input_stops_the_stage_from_running`, `test_example_files_match_their_yaml_schemas`.
 - **Design record:** [RFC-0004](../design/0004-flow-runner-and-stage-model.md), sections 3.3 and 3.6.
