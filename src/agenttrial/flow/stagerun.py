@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,8 @@ from agenttrial.flow.model import CompiledFlow, Entry, Unit
 from agenttrial.flow.recording import Recorder
 from agenttrial.flow.redact import read_text
 from agenttrial.flow.scrub import Finding, Scrubber
+
+logger = logging.getLogger(__name__)
 
 
 class StageExecutor:
@@ -26,6 +29,7 @@ class StageExecutor:
         self.flow, self.recorder, self.registry = flow, recorder, registry
         self.workspace, self.clock = workspace, clock
         self.scrubber = Scrubber()
+        self.shown = Scrubber()  # what a progress line may show: the same hiding as the last step
         self._phase = {e.stage: e.phase for e in flow.entries}
 
     def _inputs(self, unit: Unit, entry: Entry) -> tuple[dict[str, Path], str | None]:
@@ -184,3 +188,6 @@ class StageExecutor:
                 "seconds": round(seconds, 3),
             }
         )
+        where = f"{unit.name} {entry.stage}" + (f" try {rnd}" if rnd else "")
+        shown, _ = self.shown.text(str(result["summary"]), where)
+        logger.info("%s: %s (%s) %.0fs", where, result["status"], shown, seconds)

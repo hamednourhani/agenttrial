@@ -168,7 +168,7 @@ Runs one arm of a built experiment, or continues it. It reads only the frozen ex
 | `--arm` | the arm's name | (required) |
 | `--treatment` | the arm's folder (with a `treatment.yaml` whose `name` equals `--arm`). Only needed the first time the arm runs. | the suite's `treatments/<arm>/` |
 | `--run-id` | which run of the arm | `run-01` |
-| `--tasks` | run only a range of tasks: `task_01..task_03`, or one task, `task_02` (same as `task_02..task_02`). The range must start at the next unfinished task or earlier (otherwise exit 2), must not be backwards (exit 2) and must name known tasks (exit 4); a range that is already finished is refused (exit 5). | all tasks |
+| `--tasks` | run only a range of tasks: `task_01..task_03`, or one task, `task_02` (same as `task_02..task_02`). The range must start at the next unfinished task or earlier (otherwise exit 2), must not be backwards (exit 2) and must name known tasks (exit 4); a range that is already finished is refused (exit 5). A range never runs the flow's `finish` steps, even when it ends at the last task: run again without `--tasks` to run them. | all tasks |
 | `--fork-from` | start from another run's code: `[<experiment>/]<arm>[:<run_id>][@<task_id>]` ([fork a run](../how-to/fork-a-run.md)) | no fork |
 | `--max-tries` | tries for every loop in the flow, for this invocation (`--max-iters` is an old name for it) | each loop's own `max_tries`, or 10. It replaces the limit of every loop, nested ones too: with an inner loop of 4 and an outer loop of 10, `--max-tries 12` allows up to 12 x 12 = 144 agent turns per task |
 | `--yes` | do not ask to confirm the plan | ask |

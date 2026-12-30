@@ -40,6 +40,40 @@ def test_a_full_run_exports_code_reports_and_reads_as_done(
     assert "regression" not in report
 
 
+def test_a_run_prints_a_progress_line_for_every_stage_and_every_finished_task(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    runs, _, _ = built(tmp_path)
+    capsys.readouterr()
+    assert run(runs) == 0
+    lines = capsys.readouterr().err.splitlines()
+    assert sum(1 for line in lines if " task_02 " in line and " finished " not in line) >= 1
+    assert [line.split(" ", 1)[1] for line in lines if line.endswith(" finished so far)")] == [
+        "task_01 finished (1 finished so far)",
+        "task_02 finished (2 finished so far)",
+        "task_03 finished (3 finished so far)",
+    ]
+
+
+def test_a_secret_in_a_stage_summary_is_not_shown_in_the_progress_lines(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    suite, blueprint = make_suite(tmp_path, tasks=1)
+    agent = suite / "files/scripts/agent.py"
+    leaky = agent.read_text(encoding="utf-8").replace(
+        '"summary": "turn"', '"summary": "sk-" + "abcdefghij1234567890"'
+    )
+    assert leaky != agent.read_text(encoding="utf-8")
+    agent.write_text(leaky, encoding="utf-8")
+    runs = tmp_path / "runs"
+    assert build(runs, suite, blueprint) == 0
+    capsys.readouterr()
+    assert run(runs) == 0
+    err = capsys.readouterr().err
+    assert "task_01 agent" in err
+    assert "sk-abcdefghij" not in err
+
+
 def test_tasks_range_stops_early_and_the_next_call_continues(tmp_path: Path) -> None:
     runs, _, _ = built(tmp_path)
     assert run(runs, "--tasks", "task_01..task_02") == 0

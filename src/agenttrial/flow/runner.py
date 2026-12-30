@@ -104,6 +104,7 @@ class FlowRunner(LoopWalker):
             self.state = self._prepare()
             self.store.save(self.state)  # a crash from here on resumes instead of being refused
         self.exec.scrubber = self._make_scrubber()
+        self.exec.shown = self._full_scrubber()
         self._record_limits()
         try:
             self._run_units()
@@ -229,10 +230,10 @@ class FlowRunner(LoopWalker):
         canaries, paths = self._scrub_inputs()
         return Scrubber(None, canaries, paths)
 
-    def _redact_everything(self) -> None:
-        """The mandatory last step: hide secrets in all that was recorded, best effort."""
+    def _full_scrubber(self) -> Scrubber:
+        """All the hiding the runner can do: its canaries, paths, shell values and shapes."""
         canaries, paths = self._scrub_inputs()
-        full = Scrubber(
+        return Scrubber(
             None,
             canaries,
             paths,
@@ -240,6 +241,10 @@ class FlowRunner(LoopWalker):
             guess=True,
             shell_env=self.environ,
         )
+
+    def _redact_everything(self) -> None:
+        """The mandatory last step: hide secrets in all that was recorded, best effort."""
+        full = self._full_scrubber()
         changed, found = redact_run(self.run_dir, self.workspace, self.flow.tracked_paths(), full)
         self.recorder.append_findings("run", "redaction", 0, found)
         self.recorder.append_record(
@@ -278,6 +283,7 @@ class FlowRunner(LoopWalker):
         st.tasks_done.append(unit.name)
         st.position, st.stages = None, {}
         self.store.save(st)
+        logger.info("%s finished (%d finished so far)", unit.name, len(st.tasks_done))
 
     def _advance(self) -> None:
         now = self.clock()

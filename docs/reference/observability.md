@@ -11,7 +11,17 @@ The design reasons are in [ADR-0006](../adr/0006-operator-observability-and-no-s
 ## 2. What you see while it runs
 
 - **The plan, before anything starts:** which stage may read and write which folder, where each stage runs, which have a network, which variables they take from your shell, and warnings (for example a stage on the host, where nothing is enforced). Without `--yes`, you confirm it first. `agenttrial inspect` prints the same plan without running.
-- **Progress lines** on standard error, one per finished task.
+- **Progress lines** on standard error: one for every stage that ends, and one for every finished task, each with the time. They show the stage, its try inside a loop, the status and summary the stage wrote, and the seconds it took:
+
+  ```text
+  01:52:55 task_01 agent try 1: pass (turn completed) 102s
+  01:53:07 task_01 smoke try 1: pass (smoke check passed) 12s
+  01:53:19 task_01 gate try 1: pass (13/13 active scenarios pass) 11s
+  01:53:19 task_01 metrics: pass (metrics collected) 1s
+  01:53:19 task_01 finished (1 finished so far)
+  ```
+
+  The same facts are in `results/record.jsonl`; the lines only let you watch a long run. A stage's own output goes to its `log.txt`, which is written when the stage ends.
 - **A last line:** `done: N task(s) finished`, or why it stopped (for example `E_STALLED: the task stalled (max_tries); the run can be resumed`). The [exit code](cli.md#exit-codes) says the same.
 - **`agenttrial status`**, at any time, from another terminal.
 

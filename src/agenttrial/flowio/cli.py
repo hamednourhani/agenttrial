@@ -11,6 +11,7 @@ import importlib.metadata
 import json
 import logging
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -99,7 +100,31 @@ def _confirm(args: argparse.Namespace) -> Any:
     return ask
 
 
+def _show_progress() -> Callable[[], None]:
+    """Print the runner's progress lines on standard error; returns the function that stops it."""
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setFormatter(logging.Formatter("%(asctime)s %(message)s", "%H:%M:%S"))
+    log = logging.getLogger("agenttrial.flow")
+    previous = log.level
+    log.addHandler(handler)
+    log.setLevel(logging.INFO)
+
+    def stop() -> None:
+        log.removeHandler(handler)
+        log.setLevel(previous)
+
+    return stop
+
+
 def _run(args: argparse.Namespace) -> int:
+    stop = _show_progress()
+    try:
+        return _run_shown(args)
+    finally:
+        stop()
+
+
+def _run_shown(args: argparse.Namespace) -> int:
     req = RunRequest(
         runs_root=Path(args.runs_root),
         experiment_id=args.experiment,
