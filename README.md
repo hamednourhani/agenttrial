@@ -83,7 +83,12 @@ The names in this picture belong to one ready-made blueprint. The tool knows non
 
 ## Ready-made blueprints
 
-Blueprints for Python, Go, Java and TypeScript are in [agenttrial-blueprints](https://github.com/hamednourhani/agenttrial-blueprints), each with an example suite and a free arm that needs no model. Real suites are in [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites). This repository ships only a dummy blueprint, `starter`, to try the tool.
+Ready-made blueprints are in [agenttrial-blueprints](https://github.com/hamednourhani/agenttrial-blueprints), each with an example suite and a free arm that needs no model. There are two families:
+
+- **Coding blueprints:** a model builds a program task by task, in Python, Go, Java or TypeScript, and a gate re-checks every task so far. One variant adds an LLM judge before the gate.
+- **Bench blueprints:** a model answers fixed cases and a scorer with no model compares the answers with a hidden key. The use case (finding bugs, puzzles, prompt injection) is the suite.
+
+Real suites are in [agenttrial-suites](https://github.com/hamednourhani/agenttrial-suites) and published runs in [agenttrial-runs](https://github.com/hamednourhani/agenttrial-runs). This repository ships only a dummy blueprint, `starter`, to try the tool.
 
 ## The parts
 
