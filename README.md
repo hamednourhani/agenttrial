@@ -1,4 +1,4 @@
-# agenttrial
+# <img src="https://raw.githubusercontent.com/hamednourhani/agenttrial/main/docs/assets/logo/icon-128.png" width="40" height="40" alt="" align="top"> agenttrial
 
 [![CI](https://github.com/hamednourhani/agenttrial/actions/workflows/ci.yml/badge.svg)](https://github.com/hamednourhani/agenttrial/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/agenttrial?cacheSeconds=3600)](https://pypi.org/project/agenttrial/)

@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- A logo, beside the name in the README, with SVG and PNG files in several sizes in `docs/assets/logo/`.
+
 ## [1.0.3] - 2026-12-30
 
 The last relative link in the README works on PyPI, and the README header has four more badges (last commit, Ruff, Pyright, docs).
